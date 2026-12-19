@@ -8,7 +8,7 @@ MAX_BYTES = 20 * 1024 * 1024
 METADATA_COLUMNS = ["Runtime", "Genres", "Poster_URL", "TMDB_Rating", "Language"]
 
 
-def read_export(content, filename):
+def read_export(content, filename, allow_empty=False):
     if len(content) > MAX_BYTES:
         raise ValueError("Choose an export smaller than 20 MB.")
     if filename.lower().endswith(".zip"):
@@ -38,14 +38,14 @@ def read_export(content, filename):
         frame = pd.read_csv(BytesIO(content), encoding="utf-8-sig")
     except (pd.errors.ParserError, pd.errors.EmptyDataError, UnicodeError) as error:
         raise ValueError("This CSV could not be read. Choose diary.csv from your Letterboxd export.") from error
-    return normalize_diary(frame)
+    return normalize_diary(frame, allow_empty=allow_empty)
 
 
-def normalize_diary(frame):
+def normalize_diary(frame, allow_empty=False):
     required = {"Name", "Year", "Rating", "Watched Date"}
     if not required.issubset(frame.columns):
         raise ValueError("This is not a Letterboxd diary. Missing columns: " + ", ".join(sorted(required - set(frame.columns))) + ".")
-    if frame.empty:
+    if frame.empty and not allow_empty:
         raise ValueError("This diary has no entries yet.")
     frame = frame.copy()
     frame["Name"] = frame["Name"].fillna("").astype(str).str.strip()

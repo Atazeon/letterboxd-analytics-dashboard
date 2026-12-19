@@ -12,11 +12,25 @@ Letterboxd's diary export doesn't contain posters, runtimes, or genres. The app 
 
 Lookups run in batches of up to 100 unique films. For larger diaries, use **Load more movie details** to continue. Results are reused for rewatches and cached for one day. Failed requests can be retried without losing the uploaded diary. Films that can't be matched still appear in diary and rating statistics; missing posters use text instead. Hours and genre counts use only entries with available metadata, and the dashboard reports coverage.
 
+## Recommendations
+
+Choose **Recommendations** after uploading an export, then select **Find recommendations**. The example diary can be used here too.
+
+A full ZIP supplies `ratings.csv`, `watched.csv`, and `watchlist.csv` alongside the diary. Current ratings take precedence over older diary ratings. Rewatches count once in the taste profile, and watched but unrated films are excluded from unseen picks without being treated as likes or dislikes. A diary CSV works too, but cannot exclude films missing from that diary.
+
+The engine samples up to eight higher-rated films and four low-rated films, relative to your average across all uniquely rated films. It finds candidates through TMDB's related movies and your watchlist, then weighs shared genres, directors, leading cast, languages, and decades. TMDB community ratings have a smaller influence. The candidate pool preserves picks from different favorites. Repeated franchises, directors, and source favorites receive a diversity penalty.
+
+Results include up to 12 films with posters, runtime, a synopsis, TMDB community ratings, and explanations. Filter by maximum runtime or watchlist only, and optionally allow rewatches. Unknown runtimes are excluded when a runtime limit is set. Unreleased films and adult-flagged titles are excluded. These are suggestions, not predicted ratings or compatibility percentages.
+
+For a small or unrated history, add up to three favorite films as `Title (Year)`. They are treated as strong likes and watched films. Lookups are bounded: up to 50 recent eligible watchlist films and 60 candidate detail checks per request. The screen reports how many rated films were matched and when the watchlist was sampled. If nothing matches, try broader filters or another favorite.
+
+Personalized results stay in the visitor's session. Only public movie API responses are shared in the one-day metadata cache.
+
 ## Upload privacy
 
 Uploads are held in memory for the visitor's Streamlit session. The app never writes uploaded diaries to disk or GitHub. Each visitor has separate upload state. The shared cache contains only movie metadata, not ratings, watched dates, reviews, or complete diaries.
 
-Only the active `diary.csv` is read from ZIP files; deleted and orphaned entries are ignored. Uploads and uncompressed diaries are limited to 20 MB.
+Diary charts read the active `diary.csv`. Recommendations also read the active ratings, watched, and watchlist CSV files. Reviews, deleted entries, and orphaned entries are ignored. Uploads and uncompressed diaries are limited to 20 MB; the additional recommendation files have a combined 20 MB uncompressed limit.
 
 ## Run locally
 
@@ -39,7 +53,7 @@ For automatic movie lookups, create a `.env` file in the repository root:
 TMDB_API_KEY=your_tmdb_api_key
 ```
 
-The example works without a key. Uploaded diaries still show ratings and viewing trends when TMDB is unavailable.
+The example diary charts work without a key. Recommendations require a TMDB key. Uploaded diaries still show ratings and viewing trends when TMDB is unavailable.
 
 ## Streamlit deployment
 

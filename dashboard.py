@@ -8,6 +8,9 @@ from dotenv import load_dotenv
 
 from movie_metadata import MetadataError, fetch_movie_metadata
 
+from export_profile import make_profile, read_profile
+from recommendation_ui import render_recommendations
+
 from diary_data import add_known_metadata, normalize_diary, read_export
 
 load_dotenv(Path(__file__).with_name(".env"))
@@ -102,6 +105,8 @@ with upload_column:
 with example_column:
     st.button("See an example", on_click=show_example, width="stretch", type="primary" if source == "example" else "secondary")
 
+view = st.radio("Explore", ["Diary", "Recommendations"], horizontal=True)
+
 if source == "example":
     st.caption("Example diary: Atazeon on Letterboxd. Upload your own export to explore your viewing history.")
     df = normalize_diary(pd.read_csv(example_path))
@@ -110,18 +115,35 @@ else:
         st.write("Open Letterboxd → Settings → Import & Export → Export your data. Download the ZIP, then upload it here. You can also upload diary.csv from inside the ZIP.")
         st.link_button("Open Letterboxd settings", "https://letterboxd.com/settings/data/")
     upload = st.file_uploader("Upload your Letterboxd export", type=["zip", "csv"], help="Upload a ZIP or diary.csv, up to 20 MB.", key="diary_upload")
-    st.caption("Your upload is processed in this browser session on the server. It isn't saved to the repository or shared with other visitors. Only diary.csv is read from ZIP exports. Movie titles and release years are sent to TMDB to find posters and details; ratings, watched dates, and reviews aren't sent.")
+    st.caption("Your upload is processed in this browser session on the server. It isn't saved to the repository or shared with other visitors. Diary charts use diary.csv. Recommendations also read ratings.csv, watched.csv, and watchlist.csv when present. Other files, including reviews, are ignored. Movie titles and release years are sent to TMDB to find posters and details; ratings, watched dates, and reviews aren't sent.")
     if upload is None:
         st.info("Upload your export to get started, or select See an example to explore Atazeon's diary.")
         st.stop()
     try:
-        df = read_export(upload.getvalue(), upload.name)
+        df = read_export(upload.getvalue(), upload.name, allow_empty=view == "Recommendations")
         df = add_known_metadata(df, normalize_diary(pd.read_csv(example_path)))
     except ValueError as error:
         st.error(str(error))
         st.stop()
-    df = enrich_upload(df, hashlib.sha256(upload.getvalue()).hexdigest())
+    if view == "Diary":
+        df = enrich_upload(df, hashlib.sha256(upload.getvalue()).hexdigest())
     st.caption("Showing your uploaded diary. Rewatches count as separate entries.")
+
+if view == "Recommendations":
+    try:
+        if source == "example":
+            profile = make_profile(df)
+            context = "example-" + hashlib.sha256(example_path.read_bytes()).hexdigest()
+            full_export = False
+        else:
+            profile = read_profile(upload.getvalue(), upload.name, df)
+            context = hashlib.sha256(upload.getvalue()).hexdigest()
+            full_export = upload.name.lower().endswith(".zip")
+        render_recommendations(profile, context, get_api_key(), full_export)
+    except ValueError as error:
+        st.error(str(error))
+    st.caption("This product uses the TMDB API but is not endorsed or certified by TMDB.")
+    st.stop()
 
 st.divider()
 st.subheader("Quick stats")

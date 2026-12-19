@@ -1,0 +1,158 @@
+import io
+import unittest
+from datetime import date
+from pathlib import Path
+from unittest.mock import patch
+from zipfile import ZipFile
+
+import pandas as pd
+from streamlit.testing.v1 import AppTest
+
+from diary_data import normalize_diary
+from export_profile import make_profile, read_profile
+from movie_metadata import MetadataError
+from recommendations import rank_movies, recommend, resolve_movie, watched_movie
+
+
+def film(title, year=2000, rating=5, **kwargs):
+    return {'title':title,'year':year,'rating':rating,'date':'2026-01-01',**kwargs}
+
+
+def movie(identifier, title, year=2000, runtime=110, genre=1, director=1, collection=None):
+    return {'id':identifier,'title':title,'original_title':title,'release_date':f'{year}-01-01', 'runtime':runtime,
+            'genres':[{'id':genre,'name':'Drama' if genre==1 else 'Horror'}], 'credits':{'crew':[{'id':director,'name':f'Director {director}','job':'Director'}],'cast':[]},
+            'original_language':'en','vote_count':1000,'vote_average':7.5,'adult':False,'poster_path':None,'overview':'A test synopsis.', 'belongs_to_collection':{'id':collection} if collection else None}
+
+
+class RecommendationTests(unittest.TestCase):
+    def diary(self):
+        return normalize_diary(pd.DataFrame([{'Name':'Favorite','Year':2000,'Rating':5,'Watched Date':'2025-01-01'}, {'Name':'Favorite','Year':2000,'Rating':4,'Watched Date':'2026-01-01'}]))
+
+    def test_full_export_uses_current_ratings_and_all_watched(self):
+        buffer=io.BytesIO()
+        with ZipFile(buffer,'w') as archive:
+            archive.writestr('diary.csv','unused by this parser')
+            archive.writestr('ratings.csv','Date,Name,Year,Rating\n2026-01-01,Favorite,2000,2\n')
+            archive.writestr('watched.csv','Date,Name,Year\n2026-01-01,Seen elsewhere,2001\n')
+            archive.writestr('watchlist.csv','Date,Name,Year\n2026-01-01,Unseen,2002\n')
+            archive.writestr('deleted/ratings.csv','invalid')
+        profile=read_profile(buffer.getvalue(),'export.zip',self.diary())
+        self.assertEqual(profile['rated'][0]['rating'],2)
+        self.assertEqual({item['title'] for item in profile['watched']},{'Favorite','Seen elsewhere'})
+        self.assertEqual(profile['watchlist'][0]['title'],'Unseen')
+
+    def test_rewatches_do_not_inflate_profile(self):
+        profile=make_profile(self.diary())
+        self.assertEqual(len(profile['rated']),1)
+        self.assertEqual(profile['rated'][0]['rating'],4)
+        self.assertEqual(len(profile['watched']),1)
+
+    def test_ratings_file_is_authoritative(self):
+        ratings=pd.DataFrame(columns=['Name','Year','Rating'])
+        self.assertFalse(make_profile(self.diary(),ratings=ratings)['rated'])
+
+    def test_watched_alias_and_year_difference(self):
+        item=movie(1,'English title',2001)
+        item['original_title']='Original title'
+        self.assertTrue(watched_movie(item,[film('Original title',2000)]))
+        self.assertFalse(watched_movie(item,[film('Different title',2001)]))
+
+    def test_runtime_future_and_seen_are_excluded(self):
+        seed=movie(1,'Favorite')
+        candidates=[movie(2,'Seen',2002),movie(3,'Too long',2003,150),movie(4,'Unknown runtime',2004,0),movie(5,'Future',2099),movie(6,'Good pick',2006,90)]
+        result=rank_movies(candidates,[(seed,5)],5,{},set(),[film('Seen',2002)],max_runtime=120,today=date(2026,1,1))
+        self.assertEqual([item['id'] for item in result],[6])
+        rewatches=rank_movies(candidates,[(seed,5)],5,{},set(),[film('Seen',2002)],max_runtime=120,allow_rewatches=True,today=date(2026,1,1))
+        self.assertEqual({item['id'] for item in rewatches},{2,6})
+
+    def test_taste_outweighs_community_popularity(self):
+        liked=movie(1,'Liked',genre=1,director=1)
+        disliked=movie(2,'Disliked',genre=2,director=2)
+        fitting=movie(3,'Fits',genre=1,director=1)
+        popular=movie(4,'Popular',genre=2,director=2)
+        popular['vote_average']=9.5
+        popular['vote_count']=100000
+        result=rank_movies([popular,fitting],[(liked,5),(disliked,1)],3,{}, {4}, [])
+        self.assertEqual(result[0]['id'],3)
+        self.assertTrue(any('Director 1' in reason and 'Liked' in reason for reason in result[0]['reasons']))
+        self.assertFalse(any('Disliked' in reason for reason in result[0]['reasons']))
+
+    def test_franchise_penalty_improves_variety(self):
+        seed=movie(1,'Favorite')
+        first=movie(2,'Sequel 1',collection=10)
+        second=movie(3,'Sequel 2',collection=10)
+        other=movie(4,'Different film',collection=20)
+        result=rank_movies([first,second,other],[(seed,5)],5,{},set(),[],limit=2)
+        self.assertEqual({item['belongs_to_collection']['id'] for item in result},{10,20})
+
+    def test_different_favorites_get_represented(self):
+        seed=movie(1,'Favorite')
+        candidates=[movie(2,'From second favorite'),movie(3,'From first favorite'),movie(4,'Also from first favorite')]
+        links={2:['Second favorite'],3:['First favorite'],4:['First favorite']}
+        result=rank_movies(candidates,[(seed,5)],5,links,set(),[],limit=2)
+        self.assertIn(2,[item['id'] for item in result])
+
+    def test_empty_diary_can_use_export_ratings(self):
+        diary=normalize_diary(pd.DataFrame(columns=['Name','Year','Rating','Watched Date']),allow_empty=True)
+        ratings=pd.DataFrame([{'Name':'Favorite','Year':2000,'Rating':5}])
+        self.assertEqual(len(make_profile(diary,ratings=ratings)['rated']),1)
+
+    def fake_catalog(self):
+        seed=movie(1,'Favorite')
+        seen=movie(2,'Seen',2002)
+        pick=movie(3,'Watchlist pick',2003)
+        other=movie(4,'Other pick',2004)
+        seed['recommendations']={'results':[seen,pick,other]}
+        catalog={item['id']:item for item in [seed,seen,pick,other]}
+        def get(path,**params):
+            if path=='search/movie':
+                return {'results':[item for item in catalog.values() if item['title']==params['query']]}
+            return catalog[int(path.split('/')[1])]
+        return get
+
+    def test_end_to_end_watchlist_only_and_watched_exclusion(self):
+        profile={'rated':[film('Favorite')], 'watched':[film('Favorite'),film('Seen',2002)], 'watchlist':[film('Watchlist pick',2003),film('Seen',2002)]}
+        result=recommend(profile,self.fake_catalog(),watchlist_only=True)
+        self.assertEqual([item['title'] for item in result['movies']],['Watchlist pick'])
+        result=recommend(profile,self.fake_catalog())
+        self.assertEqual({item['title'] for item in result['movies']},{'Watchlist pick','Other pick'})
+        self.assertTrue(all(item['reasons'] for item in result['movies']))
+
+    def test_no_rating_history_asks_for_favorites(self):
+        result=recommend({'rated':[],'watched':[],'watchlist':[]},lambda *args: self.fail('No API request expected'))
+        self.assertFalse(result['movies'])
+        self.assertIn('favorite',result['notes'][0])
+
+    def test_wrong_search_match_not_used(self):
+        self.assertIsNone(resolve_movie(film('Favorite'),lambda *args,**kwargs:{'results':[movie(1,'Unrelated')]}))
+
+    def test_recommendation_ui_and_session_isolation(self):
+        script=str(Path(__file__).resolve().parents[1]/'dashboard.py')
+        result={'movies':[{**movie(4,'Recommendation',2004),'reasons':['Because you liked Favorite.']}], 'notes':['A test profile.']}
+        with patch.dict('os.environ',{'TMDB_API_KEY':'test-key'}), patch('recommendation_ui.recommend',return_value=result) as engine:
+            app=AppTest.from_file(script).run()
+            app.button[1].click().run()
+            app.radio[0].set_value('Recommendations').run()
+            self.assertFalse(app.exception)
+            next(button for button in app.button if button.label=='Find recommendations').click().run()
+            self.assertFalse(app.exception)
+            self.assertEqual(engine.call_count,1)
+            self.assertTrue(any('Recommendation (2004)' in heading.value for heading in app.subheader))
+            other=AppTest.from_file(script).run()
+            other.button[1].click().run()
+            other.radio[0].set_value('Recommendations').run()
+            self.assertFalse(any('Recommendation (2004)' in heading.value for heading in other.subheader))
+
+    def test_ui_api_failure_is_retryable(self):
+        script=str(Path(__file__).resolve().parents[1]/'dashboard.py')
+        with patch.dict('os.environ',{'TMDB_API_KEY':'test-key'}), patch('recommendation_ui.recommend',side_effect=MetadataError('Temporarily unavailable')):
+            app=AppTest.from_file(script).run()
+            app.button[1].click().run()
+            app.radio[0].set_value('Recommendations').run()
+            next(button for button in app.button if button.label=='Find recommendations').click().run()
+            self.assertFalse(app.exception)
+            self.assertTrue(app.warning)
+
+
+if __name__=='__main__':
+    unittest.main()

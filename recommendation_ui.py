@@ -1,0 +1,96 @@
+import hashlib
+import re
+
+import streamlit as st
+
+from movie_metadata import MetadataError, tmdb_get, title_key
+from recommendations import recommend
+
+
+@st.cache_data(ttl=86400, max_entries=2000, show_spinner=False)
+def public_movie_data(path, params, _api_key):
+    return tmdb_get(path, _api_key, **dict(params))
+
+
+def render_recommendations(profile, context, api_key, full_export=False):
+    st.subheader("Find your next movie")
+    st.write("Picks based on films you liked, with a reason for each recommendation.")
+    st.caption(f"{len(profile['rated'])} uniquely rated films · {len(profile['watched'])} watched films · {len(profile['watchlist'])} watchlist films")
+    if not full_export:
+        st.info("This profile uses diary entries only. A full Letterboxd ZIP also includes ratings, watched films without diary entries, and your watchlist.")
+    if len(profile["rated"]) < 5:
+        st.info("A few more favorites will help. With a small history, picks lean more on films similar to your favorites.")
+    with st.form("recommendation_options"):
+        runtime_label = st.selectbox("Maximum runtime", ["Any length", "90 minutes", "120 minutes", "150 minutes", "180 minutes"])
+        watchlist_only = st.checkbox("Watchlist only", disabled=not profile["watchlist"])
+        allow_rewatches = st.checkbox("Allow rewatches")
+        favorites = st.text_area("Add favorite films (optional)", placeholder="Arrival (2016)\nSpirited Away (2001)", help="Up to three films, one per line, with the release year in parentheses. These are treated as favorites and excluded from unseen picks.")
+        submitted = st.form_submit_button("Find recommendations", type="primary")
+    fingerprint = hashlib.sha256(repr((context, runtime_label, watchlist_only, allow_rewatches, favorites)).encode()).hexdigest()
+    if submitted:
+        st.session_state.pop("recommendations", None)
+        if not api_key:
+            st.warning("Recommendations aren't available right now because the app's movie service isn't configured. Your diary is still available.")
+            return
+        manual = []
+        lines = [line.strip() for line in favorites.splitlines() if line.strip()]
+        if len(lines) > 3:
+            st.error("Add up to three favorite films.")
+            return
+        for line in lines:
+            match = re.fullmatch(r"(.+?)\s*\((\d{4})\)", line)
+            if not match or not 1800 <= int(match[2]) <= 2200:
+                st.error("Use Title (Year) for each favorite, for example Arrival (2016).")
+                return
+            manual.append({"title":match[1].strip(), "year":int(match[2]), "rating":5.0, "date":""})
+        existing = {(title_key(film["title"]), film["year"]) for film in manual}
+        active_profile = {
+            "rated": [film for film in profile["rated"] if (title_key(film["title"]), film["year"]) not in existing] + manual,
+            "watched": profile["watched"] + manual,
+            "watchlist": profile["watchlist"],
+        }
+        max_runtime = None if runtime_label == "Any length" else int(runtime_label.split()[0])
+        progress = st.empty()
+        try:
+            result = recommend(
+                active_profile,
+                lambda path, **params: public_movie_data(path, tuple(sorted(params.items())), api_key),
+                max_runtime=max_runtime, watchlist_only=watchlist_only, allow_rewatches=allow_rewatches,
+                progress=lambda text: progress.info(text),
+            )
+        except MetadataError as error:
+            st.warning(str(error))
+            st.info("Your upload is unchanged. Try Find recommendations again in a moment.")
+            return
+        finally:
+            progress.empty()
+        st.session_state["recommendations"] = {"fingerprint": fingerprint, "result": result}
+    saved = st.session_state.get("recommendations", {})
+    if saved.get("fingerprint") != fingerprint:
+        st.caption("Choose your settings, then find recommendations. Your ratings stay in this session; TMDB receives only movie lookup requests.")
+        return
+    result = saved["result"]
+    for note in result["notes"]:
+        st.caption(note)
+    if not result["movies"]:
+        return
+    st.caption("These are taste-based suggestions, not predicted ratings. Community scores below come from TMDB.")
+    movies = result["movies"]
+    for start in range(0, len(movies), 3):
+        for column, movie in zip(st.columns(3), movies[start:start + 3]):
+            with column:
+                with st.container(border=True):
+                    poster = movie.get("poster_path")
+                    if poster:
+                        st.image("https://image.tmdb.org/t/p/w500" + poster, width=220)
+                    st.subheader(f"{movie['title']} ({movie['release_date'][:4]})", anchor=False)
+                    runtime = movie.get("runtime")
+                    runtime_text = f"{runtime} min" if runtime else "Runtime unavailable"
+                    score = f"TMDB {movie['vote_average']:.1f}/10" if movie.get("vote_count", 0) > 0 else "No TMDB rating yet"
+                    st.caption(f"{runtime_text} · {score}")
+                    for reason in movie["reasons"]:
+                        st.write(reason)
+                    overview = movie.get("overview") or "No synopsis available."
+                    with st.expander("Synopsis"):
+                        st.write(overview)
+                    st.link_button("View on TMDB", f"https://www.themoviedb.org/movie/{movie['id']}")
