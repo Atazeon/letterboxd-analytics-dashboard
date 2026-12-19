@@ -11,7 +11,7 @@ from streamlit.testing.v1 import AppTest
 from diary_data import normalize_diary
 from export_profile import make_profile, read_profile
 from movie_metadata import MetadataError
-from recommendations import rank_movies, recommend, resolve_movie, watched_movie
+from recommendations import movie_age_rating, rank_movies, recommend, resolve_movie, watched_movie
 
 
 def film(title, year=2000, rating=5, **kwargs):
@@ -126,6 +126,18 @@ class RecommendationTests(unittest.TestCase):
             item["release_dates"] = {"results": [{"iso_3166_1": "US", "release_dates": [{"certification": rating}]}]}
         result = rank_movies(candidates, [(seed, 5)], 5, {}, set(), [], max_age_rating="PG-13")
         self.assertEqual([(m["title"], m["age_rating"]) for m in result], [("PG film", "PG")])
+
+    def test_age_rating_equivalents_and_us_priority(self):
+        releases = lambda country, label: {"iso_3166_1": country, "release_dates": [{"certification": label}]}
+        for regions, expected in [
+            ([releases("US", "G")], (0, "G")),
+            ([releases("US", "PG")], (0, "PG")),
+            ([releases("US", "TV-MA")], (2, "TV-MA")),
+            ([releases("GB", "15")], (2, "15 (GB)")),
+            ([releases("CA", "14A"), releases("AU", "MA 15+")], (2, "MA 15+ (AU)")),
+            ([releases("GB", "18"), releases("US", "R")], (2, "R")),
+        ]:
+            self.assertEqual(movie_age_rating({"release_dates": {"results": regions}}), expected)
 
     def fake_catalog(self):
         seed=movie(1,'Favorite')

@@ -22,8 +22,8 @@ def render_recommendations(profile, context, api_key, full_export=False):
         st.info("A few more favorites will help. With a small history, picks lean more on films similar to your favorites.")
     with st.form(f"recommendation_options_{context}"):
         age_rating = st.selectbox(
-            "Maximum age rating (U.S.)", ["Any rating", *AGE_RATINGS],
-            help="Movies without a known U.S. rating are skipped when you set a limit.",
+            "Maximum age rating", ["Any rating", *AGE_RATINGS],
+            help="Uses U.S. film and TV ratings first, then approximate equivalents from the UK, Canada, and Australia. Movies without a supported rating are skipped when you set a limit.",
         )
         watchlist_filter = st.selectbox(
             "Watchlist", ["Include watchlist films", "Watchlist only", "Exclude watchlist films"],
@@ -94,7 +94,7 @@ def render_recommendations(profile, context, api_key, full_export=False):
                     runtime = movie.get("runtime")
                     runtime_text = f"{runtime} min" if runtime else "Runtime unavailable"
                     score = f"TMDB {movie['vote_average']:.1f}/10" if movie.get("vote_count", 0) > 0 else "No TMDB rating yet"
-                    rating = movie.get("age_rating") or "U.S. rating unavailable"
+                    rating = movie.get("age_rating") or "Age rating unavailable"
                     st.caption(f"{rating} · {runtime_text} · {score}")
                     for reason in movie["reasons"]:
                         st.write(reason)

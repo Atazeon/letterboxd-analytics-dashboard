@@ -42,18 +42,38 @@ def is_superhero_movie(movie):
     return any(company["name"].casefold() in studios for company in movie.get("production_companies", []))
 
 
-AGE_RATINGS = ("G", "PG", "PG-13", "R", "NC-17")
+AGE_RATINGS = ("G / PG", "PG-13", "R", "NC-17")
+
+RATING_GROUPS = {
+    "US": (("G", "PG", "TV-Y", "TV-Y7", "TV-Y7-FV", "TV-G", "TV-PG"),
+           ("PG-13", "TV-14"), ("R", "TV-MA"), ("NC-17",)),
+    "GB": (("U", "PG"), ("12", "12A"), ("15",), ("18", "R18")),
+    "AU": (("G", "PG"), (), ("M", "MA15+", "MA 15+"), ("R18+", "R 18+", "X18+")),
+    "CA": (("G", "PG"), ("14A", "13+"), ("18A", "16+"), ("R", "18+")),
+}
+
+RATING_TIERS = {
+    (region, label): tier
+    for region, groups in RATING_GROUPS.items()
+    for tier, labels in enumerate(groups)
+    for label in labels
+}
 
 
-def us_age_rating(movie):
-    releases = movie.get("release_dates", {}).get("results", [])
-    ratings = [
-        release.get("certification", "").strip()
-        for region in releases if region["iso_3166_1"] == "US"
-        for release in region["release_dates"]
-    ]
-    return max((rating for rating in ratings if rating in AGE_RATINGS),
-               key=AGE_RATINGS.index, default=None)
+def movie_age_rating(movie):
+    matches = []
+    for region in movie.get("release_dates", {}).get("results", []):
+        country = region["iso_3166_1"]
+        for release in region["release_dates"]:
+            label = release.get("certification", "").strip().upper()
+            tier = RATING_TIERS.get((country, label))
+            if tier is not None:
+                matches.append((tier, country, label))
+    if not matches:
+        return None, None
+    domestic = [match for match in matches if match[1] == "US"]
+    tier, country, label = max(domestic or matches)
+    return tier, label if country == "US" else f"{label} ({country})"
 
 
 def rank_movies(candidates, rated_movies, mean_rating, source_links, watchlist_ids, watched, max_runtime=None, allow_rewatches=False, today=None, limit=12, max_age_rating=None):
@@ -87,8 +107,8 @@ def rank_movies(candidates, rated_movies, mean_rating, source_links, watchlist_i
             continue
         if movie.get("adult") or release_day > today or (not allow_rewatches and watched_movie(movie, watched)):
             continue
-        age_rating = us_age_rating(movie)
-        if max_age_rating and (age_rating is None or AGE_RATINGS.index(age_rating) > AGE_RATINGS.index(max_age_rating)):
+        rating_tier, age_rating = movie_age_rating(movie)
+        if max_age_rating and (rating_tier is None or rating_tier > AGE_RATINGS.index(max_age_rating)):
             continue
         runtime = movie.get("runtime") or 0
         if max_runtime is not None and not 0 < runtime <= max_runtime:
