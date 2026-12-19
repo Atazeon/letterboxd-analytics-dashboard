@@ -23,7 +23,7 @@ def render_recommendations(profile, context, api_key, full_export=False):
     with st.form(f"recommendation_options_{context}"):
         age_rating = st.selectbox(
             "Maximum age rating", ["Any rating", *AGE_RATINGS],
-            help="Uses U.S. film and TV ratings first, then approximate equivalents from the UK, Canada, and Australia. Known ratings above R are always excluded. Movies without a supported rating are skipped when you set a limit.",
+            help="Uses U.S. film and TV ratings first, then approximate equivalents from the UK, Canada, and Australia. R and NC-17 share the highest option. Movies without a supported rating are skipped when you set a limit.",
         )
         watchlist_filter = st.selectbox(
             "Watchlist", ["Include watchlist films", "Watchlist only", "Exclude watchlist films"],
