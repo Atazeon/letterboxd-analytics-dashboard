@@ -21,6 +21,11 @@ def render_saved_profiles(api_key):
     st.subheader("Saved profiles")
     url = os.environ.get("PROFILE_DATABASE_URL", "")
     if not url:
+        try:
+            url = st.secrets.get("PROFILE_DATABASE_URL", "")
+        except (FileNotFoundError, st.errors.StreamlitSecretNotFoundError):
+            pass
+    if not url:
         st.info("Saved profiles are unavailable on this deployment. You can still upload a ZIP to find recommendations.")
         return
 
