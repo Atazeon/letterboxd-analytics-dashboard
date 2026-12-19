@@ -1,0 +1,81 @@
+from io import BytesIO
+from pathlib import PurePosixPath
+from zipfile import BadZipFile, ZipFile
+
+import pandas as pd
+
+MAX_BYTES = 20 * 1024 * 1024
+METADATA_COLUMNS = ["Runtime", "Genres", "Poster_URL", "TMDB_Rating", "Language"]
+
+
+def read_export(content, filename):
+    if len(content) > MAX_BYTES:
+        raise ValueError("Choose an export smaller than 20 MB.")
+    if filename.lower().endswith(".zip"):
+        try:
+            with ZipFile(BytesIO(content)) as archive:
+                candidates = [
+                    item for item in archive.infolist()
+                    if not item.is_dir()
+                    and PurePosixPath(item.filename).name.lower() == "diary.csv"
+                    and not {part.lower() for part in PurePosixPath(item.filename).parts[:-1]}
+                    & {"deleted", "orphaned", "__macosx"}
+                ]
+                if len(candidates) != 1:
+                    raise ValueError("The ZIP must contain one diary.csv. Use the original Letterboxd export or upload diary.csv directly.")
+                member = candidates[0]
+                if member.file_size > MAX_BYTES:
+                    raise ValueError("The diary inside this ZIP is larger than 20 MB.")
+                with archive.open(member) as stream:
+                    content = stream.read(MAX_BYTES + 1)
+                if len(content) > MAX_BYTES:
+                    raise ValueError("The diary inside this ZIP is larger than 20 MB.")
+        except (BadZipFile, RuntimeError, NotImplementedError, OSError) as error:
+            raise ValueError("This ZIP could not be read. Upload the original export or diary.csv.") from error
+    elif not filename.lower().endswith(".csv"):
+        raise ValueError("Choose a Letterboxd ZIP export or diary.csv.")
+    try:
+        frame = pd.read_csv(BytesIO(content), encoding="utf-8-sig")
+    except (pd.errors.ParserError, pd.errors.EmptyDataError, UnicodeError) as error:
+        raise ValueError("This CSV could not be read. Choose diary.csv from your Letterboxd export.") from error
+    return normalize_diary(frame)
+
+
+def normalize_diary(frame):
+    required = {"Name", "Year", "Rating", "Watched Date"}
+    if not required.issubset(frame.columns):
+        raise ValueError("This is not a Letterboxd diary. Missing columns: " + ", ".join(sorted(required - set(frame.columns))) + ".")
+    if frame.empty:
+        raise ValueError("This diary has no entries yet.")
+    frame = frame.copy()
+    frame["Name"] = frame["Name"].fillna("").astype(str).str.strip()
+    if frame["Name"].eq("").any():
+        raise ValueError("Some diary entries have no movie title. Check the CSV and try again.")
+    years = pd.to_numeric(frame["Year"], errors="coerce")
+    frame["Year"] = years.where(years.between(1800, 2200) & years.mod(1).eq(0)).astype("Int64")
+    ratings = pd.to_numeric(frame["Rating"], errors="coerce")
+    frame["Rating"] = ratings.where(ratings.between(0.5, 5) & ratings.mul(2).mod(1).eq(0))
+    frame["Watched Date"] = pd.to_datetime(frame["Watched Date"], format="%Y-%m-%d", errors="coerce")
+    frame["Runtime"] = pd.to_numeric(frame.get("Runtime", pd.Series(index=frame.index, dtype=float)), errors="coerce")
+    frame["Runtime"] = frame["Runtime"].where(frame["Runtime"].between(1, 10000))
+    for column in ("Genres", "Poster_URL", "Language"):
+        if column not in frame:
+            frame[column] = pd.NA
+    frame["Genres"] = frame["Genres"].astype("string").str.strip().replace("", pd.NA)
+    frame["Poster_URL"] = frame["Poster_URL"].where(
+        frame["Poster_URL"].fillna("").astype(str).str.match(r"^https://image\.tmdb\.org/t/p/[A-Za-z0-9_/.-]+$")
+    )
+    return frame.sort_values("Watched Date", ascending=False, na_position="last").reset_index(drop=True)
+
+
+def add_known_metadata(frame, example):
+    result = frame.copy()
+    known = example.drop_duplicates(["Name", "Year"]).set_index(["Name", "Year"])
+    keys = pd.MultiIndex.from_frame(result[["Name", "Year"]])
+    for column in METADATA_COLUMNS:
+        if column not in result:
+            result[column] = pd.NA
+        if column in known:
+            values = pd.Series(known[column].reindex(keys).to_numpy(), index=result.index)
+            result[column] = values if result[column].isna().all() else result[column].where(result[column].notna(), values)
+    return result

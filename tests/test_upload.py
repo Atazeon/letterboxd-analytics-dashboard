@@ -1,0 +1,135 @@
+import io
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+from zipfile import ZipFile
+
+import pandas as pd
+from streamlit.testing.v1 import AppTest
+
+from diary_data import add_known_metadata, normalize_diary, read_export
+from movie_metadata import MetadataError, fetch_movie_metadata
+
+HEADER = 'Name,Year,Rating,Watched Date\n'
+
+
+class Upload(io.BytesIO):
+    name = 'diary.csv'
+
+
+class DiaryTests(unittest.TestCase):
+    def setUp(self):
+        environment = patch.dict('os.environ', {'TMDB_API_KEY':'test-key'})
+        environment.start()
+        self.addCleanup(environment.stop)
+
+    def test_original_export_ignores_deleted_diaries(self):
+        buffer = io.BytesIO()
+        with ZipFile(buffer, 'w') as archive:
+            archive.writestr('diary.csv', HEADER + 'Arrival,2016,5,2026-12-01\nArrival,2016,4,2026-12-02\n')
+            archive.writestr('deleted/diary.csv', 'not a diary')
+            archive.writestr('orphaned/diary.csv', 'not a diary')
+        frame = read_export(buffer.getvalue(), 'letterboxd.zip')
+        self.assertEqual(len(frame), 2)
+        self.assertEqual(frame.iloc[0]['Rating'], 4)
+
+    def test_invalid_uploads(self):
+        for content, name in [(b'bad zip', 'export.zip'), (b'', 'diary.csv'), (b'Name,Rating\nTest,5\n', 'ratings.csv'), (HEADER.encode(), 'diary.csv')]:
+            with self.subTest(name=name, content=content), self.assertRaises(ValueError):
+                read_export(content, name)
+
+    def test_no_diary_in_zip(self):
+        buffer = io.BytesIO()
+        with ZipFile(buffer, 'w') as archive:
+            archive.writestr('deleted/diary.csv', HEADER)
+        with self.assertRaisesRegex(ValueError, 'one diary.csv'):
+            read_export(buffer.getvalue(), 'export.zip')
+
+    def test_unrated_and_invalid_dates(self):
+        frame = read_export((HEADER + 'Arrival,2016,,bad-date\nAlien,1979,7,2026-12-01\n').encode(), 'diary.csv')
+        self.assertEqual(len(frame), 2)
+        self.assertTrue(frame['Rating'].isna().all())
+        self.assertEqual(frame['Watched Date'].isna().sum(), 1)
+
+    def test_metadata_does_not_copy_example_ratings(self):
+        frame = read_export((HEADER + 'Arrival,2016,2,2026-12-01\nArrival,2016,3,2026-12-02\n').encode(), 'diary.csv')
+        example = normalize_diary(pd.DataFrame([{'Name':'Arrival','Year':2016,'Rating':5,'Watched Date':'2020-01-01','Runtime':116,'Genres':'Drama','Poster_URL':'https://image.tmdb.org/t/p/w500/a.jpg'}]))
+        result = add_known_metadata(frame, example)
+        self.assertEqual(result['Rating'].tolist(), [3, 2])
+        self.assertEqual(result['Runtime'].tolist(), [116, 116])
+        self.assertEqual(example['Rating'].tolist(), [5])
+
+    def test_app_landing_example_and_independent_session(self):
+        app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / 'dashboard.py')).run()
+        self.assertFalse(app.exception)
+        self.assertEqual(len(app.metric), 0)
+        app.button[1].click().run()
+        self.assertFalse(app.exception)
+        self.assertEqual(app.metric[0].value, '79')
+        self.assertEqual(app.metric[1].value, '3.72 / 5')
+        other = AppTest.from_file(str(Path(__file__).resolve().parents[1] / 'dashboard.py')).run()
+        self.assertEqual(len(other.metric), 0)
+        app.button[0].click().run()
+        self.assertEqual(len(app.metric), 0)
+
+    def test_uploaded_new_movie_gets_metadata(self):
+        upload = Upload((HEADER + 'Arrival,2016,5,2026-12-01\nArrival,2016,4,2026-12-02\n').encode())
+        details = {'Runtime':116, 'Genres':'Drama, Science Fiction', 'Poster_URL':'https://image.tmdb.org/t/p/w500/a.jpg', 'TMDB_Rating':8, 'Language':'en'}
+        with patch('streamlit.file_uploader', return_value=upload), patch('movie_metadata.fetch_movie_metadata', return_value=details) as fetch:
+            app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / 'dashboard.py')).run(timeout=20)
+            self.assertFalse(app.exception)
+            self.assertEqual(app.metric[0].value, '2')
+            self.assertEqual(app.metric[1].value, '4.50 / 5')
+            self.assertEqual(app.metric[3].value, '3.9')
+            self.assertEqual(fetch.call_count, 1)
+            app.run()
+            self.assertEqual(fetch.call_count, 1)
+
+    def test_api_failure_keeps_diary(self):
+        upload = Upload((HEADER + 'Unknown film,2026,5,2026-12-01\n').encode())
+        with patch('streamlit.file_uploader', return_value=upload), patch('movie_metadata.fetch_movie_metadata', side_effect=MetadataError('TMDB unavailable')):
+            app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / 'dashboard.py')).run(timeout=20)
+            self.assertFalse(app.exception)
+            self.assertEqual(app.metric[0].value, '1')
+            self.assertTrue(app.warning)
+
+    def test_invalid_upload_shows_error(self):
+        with patch('streamlit.file_uploader', return_value=Upload(b'Not,a,diary\n1,2,3\n')):
+            app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / 'dashboard.py')).run()
+            self.assertFalse(app.exception)
+            self.assertTrue(app.error)
+            self.assertFalse(app.metric)
+
+    def test_missing_key_keeps_upload_usable(self):
+        upload = Upload((HEADER + 'New movie,2026,,2026-12-01\n').encode())
+        with patch.dict('os.environ', {'TMDB_API_KEY':''}), patch('dotenv.load_dotenv'), patch('streamlit.file_uploader', return_value=upload):
+            app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / 'dashboard.py')).run()
+            self.assertFalse(app.exception)
+            self.assertEqual(app.metric[0].value, '1')
+            self.assertEqual(app.metric[1].value, 'Not rated')
+            self.assertTrue(app.warning)
+
+    def test_zip_uncompressed_size_limit(self):
+        buffer = io.BytesIO()
+        with ZipFile(buffer, 'w') as archive:
+            archive.writestr('diary.csv', HEADER + 'Arrival,2016,5,2026-12-01\n')
+        with patch('diary_data.MAX_BYTES', len(HEADER)):
+            with self.assertRaises(ValueError):
+                read_export(buffer.getvalue(), 'export.zip')
+
+    def test_tmdb_does_not_fall_back_to_wrong_film(self):
+        response = unittest.mock.Mock(status_code=200)
+        response.json.return_value = {'results':[{'title':'Different film','release_date':'2016-01-01','id':1}]}
+        with patch('movie_metadata.requests.get', return_value=response) as get:
+            self.assertEqual(fetch_movie_metadata('Arrival', 2016, 'test-key'), {})
+            self.assertEqual(get.call_count, 1)
+
+    def test_api_key_not_in_errors(self):
+        response = unittest.mock.Mock(status_code=401)
+        with patch('movie_metadata.requests.get', return_value=response), self.assertRaises(MetadataError) as error:
+            fetch_movie_metadata('Arrival', 2016, 'private-test-key')
+        self.assertNotIn('private-test-key', str(error.exception))
+
+
+if __name__ == '__main__':
+    unittest.main()
