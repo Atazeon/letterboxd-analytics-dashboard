@@ -175,7 +175,6 @@ class RecommendationTests(unittest.TestCase):
             app.button[1].click().run()
             self.assertFalse(app.exception)
             self.assertFalse(app.checkbox[0].value)
-            self.assertTrue(app.checkbox[0].disabled)
 
     def test_ui_api_failure_is_retryable(self):
         script=str(Path(__file__).resolve().parents[1]/'dashboard.py')

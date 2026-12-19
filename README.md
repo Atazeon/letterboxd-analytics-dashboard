@@ -14,7 +14,7 @@ Lookups run in batches of up to 100 unique films. For larger diaries, use **Load
 
 ## Recommendations
 
-Choose **Recommendations** after uploading an export, then select **Find recommendations**. The example diary can be used here too.
+Choose **Recommendations** after uploading an export, then select **Find recommendations**. The example uses Atazeon's diary, ratings, watched history, and watchlist.
 
 A full ZIP supplies `ratings.csv`, `watched.csv`, and `watchlist.csv` alongside the diary. Current ratings take precedence over older diary ratings. Rewatches count once in the taste profile, and watched but unrated films are excluded from unseen picks without being treated as likes or dislikes. A diary CSV works too, but cannot exclude films missing from that diary.
 
@@ -67,7 +67,7 @@ Visitors do not need their own API keys. Keep `.env` and `.streamlit/secrets.tom
 
 ## Update the example
 
-`diary.csv` and `final_enriched_diary.csv` are Atazeon's example data. To replace the example, update `diary.csv`, configure a TMDB key locally, and run `python api_test.py`. This overwrites `final_enriched_diary.csv`. Visitor uploads never change these files.
+`diary.csv` and `final_enriched_diary.csv` are Atazeon's example data. To replace the example, update `diary.csv`, configure a TMDB key locally, and run `python api_test.py`. This overwrites `final_enriched_diary.csv`. Also refresh example-export.zip with the matching diary.csv, ratings.csv, watched.csv, and watchlist.csv. Visitor uploads never change these files.
 
 ## Checks
 

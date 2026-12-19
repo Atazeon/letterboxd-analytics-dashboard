@@ -8,7 +8,7 @@ from dotenv import load_dotenv
 
 from movie_metadata import MetadataError, fetch_movie_metadata
 
-from export_profile import make_profile, read_profile
+from export_profile import read_profile
 from recommendation_ui import render_recommendations
 
 from diary_data import add_known_metadata, normalize_diary, read_export
@@ -132,9 +132,11 @@ else:
 if view == "Recommendations":
     try:
         if source == "example":
-            profile = make_profile(df)
-            context = "example-" + hashlib.sha256(example_path.read_bytes()).hexdigest()
-            full_export = False
+            archive = example_path.with_name("example-export.zip")
+            content = archive.read_bytes()
+            profile = read_profile(content, archive.name, df)
+            context = "example-" + hashlib.sha256(content).hexdigest()
+            full_export = True
         else:
             profile = read_profile(upload.getvalue(), upload.name, df)
             context = hashlib.sha256(upload.getvalue()).hexdigest()
