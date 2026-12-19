@@ -22,12 +22,16 @@ def render_recommendations(profile, context, api_key, full_export=False):
         st.info("A few more favorites will help. With a small history, picks lean more on films similar to your favorites.")
     with st.form(f"recommendation_options_{context}"):
         runtime_label = st.selectbox("Maximum runtime", ["Any length", "90 minutes", "120 minutes", "150 minutes", "180 minutes"])
-        watchlist_only = st.checkbox("Watchlist only", disabled=not profile["watchlist"], key=f"watchlist_only_{context}")
-        watchlist_only = watchlist_only and bool(profile["watchlist"])
+        watchlist_filter = st.selectbox(
+            "Watchlist", ["Include watchlist films", "Watchlist only", "Exclude watchlist films"],
+            disabled=not profile["watchlist"], key=f"watchlist_filter_{context}",
+        )
+        watchlist_only = bool(profile["watchlist"]) and watchlist_filter == "Watchlist only"
+        exclude_watchlist = bool(profile["watchlist"]) and watchlist_filter == "Exclude watchlist films"
         allow_rewatches = st.checkbox("Allow rewatches")
         favorites = st.text_area("Add favorite films (optional)", placeholder="Arrival (2016)\nSpirited Away (2001)", help="Up to three films, one per line, with the release year in parentheses. These are treated as favorites and excluded from unseen picks.")
         submitted = st.form_submit_button("Find recommendations", type="primary")
-    fingerprint = hashlib.sha256(repr((context, runtime_label, watchlist_only, allow_rewatches, favorites)).encode()).hexdigest()
+    fingerprint = hashlib.sha256(repr((context, runtime_label, watchlist_only, exclude_watchlist, allow_rewatches, favorites)).encode()).hexdigest()
     if submitted:
         st.session_state.pop("recommendations", None)
         if not api_key:
@@ -57,7 +61,7 @@ def render_recommendations(profile, context, api_key, full_export=False):
                 active_profile,
                 lambda path, **params: public_movie_data(path, tuple(sorted(params.items())), api_key),
                 max_runtime=max_runtime, watchlist_only=watchlist_only, allow_rewatches=allow_rewatches,
-                progress=lambda text: progress.info(text),
+                progress=lambda text: progress.info(text), exclude_watchlist=exclude_watchlist,
             )
         except MetadataError as error:
             st.warning(str(error))

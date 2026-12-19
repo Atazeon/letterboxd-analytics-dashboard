@@ -139,6 +139,8 @@ class RecommendationTests(unittest.TestCase):
         result=recommend(profile,self.fake_catalog())
         self.assertEqual({item['title'] for item in result['movies']},{'Watchlist pick','Other pick'})
         self.assertTrue(all(item['reasons'] for item in result['movies']))
+        result = recommend(profile, self.fake_catalog(), exclude_watchlist=True)
+        self.assertEqual([item['title'] for item in result['movies']], ['Other pick'])
 
     def test_no_rating_history_asks_for_favorites(self):
         result=recommend({'rated':[],'watched':[],'watchlist':[]},lambda *args: self.fail('No API request expected'))
@@ -191,12 +193,12 @@ class RecommendationTests(unittest.TestCase):
         with patch('streamlit.file_uploader',return_value=UploadedExport(buffer.getvalue())), patch('recommendation_ui.recommend',return_value={'movies':[],'notes':[]}):
             app=AppTest.from_file(script).run()
             app.radio[0].set_value('Recommendations').run()
-            app.checkbox[0].check()
+            app.selectbox[1].select("Watchlist only")
             next(button for button in app.button if button.label=='Find recommendations').click().run()
-            self.assertTrue(app.checkbox[0].value)
+            self.assertEqual(app.selectbox[1].value, "Watchlist only")
             app.button[1].click().run()
             self.assertFalse(app.exception)
-            self.assertFalse(app.checkbox[0].value)
+            self.assertEqual(app.selectbox[1].value, "Include watchlist films")
 
     def test_ui_api_failure_is_retryable(self):
         script=str(Path(__file__).resolve().parents[1]/'dashboard.py')

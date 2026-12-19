@@ -143,7 +143,7 @@ def rank_movies(candidates, rated_movies, mean_rating, source_links, watchlist_i
     return selected
 
 
-def recommend(profile, get, max_runtime=None, watchlist_only=False, allow_rewatches=False, progress=None):
+def recommend(profile, get, max_runtime=None, watchlist_only=False, allow_rewatches=False, progress=None, exclude_watchlist=False):
     report = progress or (lambda text: None)
     ratings = profile["rated"]
     seen = watched_index(profile["watched"])
@@ -179,6 +179,9 @@ def recommend(profile, get, max_runtime=None, watchlist_only=False, allow_rewatc
                     sources[entry["id"]].append(movie["title"])
     watchlist_ids = set()
     watchlist = [film for film in profile["watchlist"] if allow_rewatches or (title_key(film["title"]), film["year"]) not in seen]
+    watchlist_keys = watched_index(watchlist) if exclude_watchlist else set()
+    if exclude_watchlist:
+        watchlist = []
     watchlist = sorted(watchlist, key=lambda film: film["date"], reverse=True)
     for index, film in enumerate(watchlist[:50]):
         report(f"Checking your watchlist: {index + 1} of {min(len(watchlist), 50)} films")
@@ -203,6 +206,7 @@ def recommend(profile, get, max_runtime=None, watchlist_only=False, allow_rewatc
         return (sum(genre_affinity[genre] for genre in genres) / max(len(genres), 1) * 0.1
                 + 0.35 * min(len(sources.get(movie["id"], [])), 3)
                 + 0.5 * (quality - 6.5) + 0.15 * (movie["id"] in watchlist_ids))
+    eligible = [movie for movie in eligible if not watched_movie(movie, watchlist_keys)]
     eligible.sort(key=initial_score, reverse=True)
     shortlist = {}
     for movie, rating in rated_movies:
@@ -216,7 +220,9 @@ def recommend(profile, get, max_runtime=None, watchlist_only=False, allow_rewatc
     candidates = []
     for index, match in enumerate(shortlist.values()):
         report(f"Comparing possible picks: {index + 1} of {len(shortlist)} films")
-        candidates.append(get(f"movie/{match['id']}", append_to_response="credits,alternative_titles,keywords"))
+        details = get(f"movie/{match['id']}", append_to_response="credits,alternative_titles,keywords")
+        if not watched_movie(details, watchlist_keys):
+            candidates.append(details)
     movies = rank_movies(candidates, rated_movies, mean_rating, sources, watchlist_ids, seen, max_runtime, allow_rewatches)
     sample_label = "film" if len(rated_movies) == 1 else "films"
     notes.insert(0, f"Based on {len(rated_movies)} matched {sample_label}, with your full rating history as the baseline.")
