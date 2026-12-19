@@ -97,6 +97,18 @@ class RecommendationTests(unittest.TestCase):
         ratings=pd.DataFrame([{'Name':'Favorite','Year':2000,'Rating':5}])
         self.assertEqual(len(make_profile(diary,ratings=ratings)['rated']),1)
 
+    def test_superhero_picks_are_capped_across_studios(self):
+        seed = movie(1, "Favorite")
+        candidates = [movie(i, f"Pick {i}") for i in range(2, 16)]
+        for item in candidates[:7]:
+            item["keywords"] = {"keywords": [{"name": "superhero"}]}
+        candidates[6]["keywords"] = {}
+        candidates[6]["production_companies"] = [{"name": "DC Studios"}]
+        links = {item["id"]: ["Favorite"] for item in candidates[:7]}
+        result = rank_movies(candidates, [(seed, 5)], 5, links, set(), [])
+        self.assertEqual(sum(item["id"] < 9 for item in result), 3)
+        self.assertEqual(len(result), 10)
+
     def fake_catalog(self):
         seed=movie(1,'Favorite')
         seen=movie(2,'Seen',2002)

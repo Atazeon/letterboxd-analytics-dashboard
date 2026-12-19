@@ -33,6 +33,15 @@ def features(movie):
     }
 
 
+def is_superhero_movie(movie):
+    keywords = movie.get("keywords", {}).get("keywords", [])
+    if any("superhero" in item["name"].casefold() for item in keywords):
+        return True
+    studios = {"marvel studios", "marvel entertainment", "marvel enterprises",
+               "marvel animation", "dc comics", "dc entertainment", "dc studios"}
+    return any(company["name"].casefold() in studios for company in movie.get("production_companies", []))
+
+
 def rank_movies(candidates, rated_movies, mean_rating, source_links, watchlist_ids, watched, max_runtime=None, allow_rewatches=False, today=None, limit=12):
     today = today or date.today()
     watched = watched if isinstance(watched, set) else watched_index(watched)
@@ -97,6 +106,7 @@ def rank_movies(candidates, rated_movies, mean_rating, source_links, watchlist_i
     collections = Counter()
     directors = Counter()
     source_counts = Counter()
+    superhero_count = 0
     while ranked and len(selected) < limit:
         def adjusted(movie):
             collection = (movie.get("belongs_to_collection") or {}).get("id")
@@ -106,9 +116,13 @@ def rank_movies(candidates, rated_movies, mean_rating, source_links, watchlist_i
             if sources:
                 penalty += 0.8 * min(source_counts[source] for source in sources)
             return movie["score"] - penalty
-        best = max(ranked, key=lambda movie: (adjusted(movie), movie["id"]))
+        eligible = ranked if superhero_count < 3 else [movie for movie in ranked if not is_superhero_movie(movie)]
+        if not eligible:
+            break
+        best = max(eligible, key=lambda movie: (adjusted(movie), movie["id"]))
         ranked.remove(best)
         selected.append(best)
+        superhero_count += is_superhero_movie(best)
         collection = (best.get("belongs_to_collection") or {}).get("id")
         if collection:
             collections[collection] += 1
@@ -190,7 +204,7 @@ def recommend(profile, get, max_runtime=None, watchlist_only=False, allow_rewatc
     candidates = []
     for index, match in enumerate(shortlist.values()):
         report(f"Comparing possible picks: {index + 1} of {len(shortlist)} films")
-        candidates.append(get(f"movie/{match['id']}", append_to_response="credits,recommendations,similar,alternative_titles"))
+        candidates.append(get(f"movie/{match['id']}", append_to_response="credits,alternative_titles,keywords"))
     movies = rank_movies(candidates, rated_movies, mean_rating, sources, watchlist_ids, seen, max_runtime, allow_rewatches)
     sample_label = "film" if len(rated_movies) == 1 else "films"
     notes.insert(0, f"Based on {len(rated_movies)} matched {sample_label}, with your full rating history as the baseline.")
