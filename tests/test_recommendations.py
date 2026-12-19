@@ -126,6 +126,9 @@ class RecommendationTests(unittest.TestCase):
             item["release_dates"] = {"results": [{"iso_3166_1": "US", "release_dates": [{"certification": rating}]}]}
         result = rank_movies(candidates, [(seed, 5)], 5, {}, set(), [], max_age_rating="PG-13")
         self.assertEqual([(m["title"], m["age_rating"]) for m in result], [("PG film", "PG")])
+        candidates[1]["release_dates"]["results"][0]["release_dates"][0]["certification"] = "NC-17"
+        result = rank_movies(candidates, [(seed, 5)], 5, {}, set(), [])
+        self.assertEqual({m["title"] for m in result}, {"PG film", "Unknown"})
 
     def test_age_rating_equivalents_and_us_priority(self):
         releases = lambda country, label: {"iso_3166_1": country, "release_dates": [{"certification": label}]}

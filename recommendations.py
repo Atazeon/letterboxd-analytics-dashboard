@@ -42,7 +42,7 @@ def is_superhero_movie(movie):
     return any(company["name"].casefold() in studios for company in movie.get("production_companies", []))
 
 
-AGE_RATINGS = ("G / PG", "PG-13", "R", "NC-17")
+AGE_RATINGS = ("G / PG", "PG-13", "R")
 
 RATING_GROUPS = {
     "US": (("G", "PG", "TV-Y", "TV-Y7", "TV-Y7-FV", "TV-G", "TV-PG"),
@@ -108,6 +108,8 @@ def rank_movies(candidates, rated_movies, mean_rating, source_links, watchlist_i
         if movie.get("adult") or release_day > today or (not allow_rewatches and watched_movie(movie, watched)):
             continue
         rating_tier, age_rating = movie_age_rating(movie)
+        if rating_tier is not None and rating_tier > AGE_RATINGS.index("R"):
+            continue
         if max_age_rating and (rating_tier is None or rating_tier > AGE_RATINGS.index(max_age_rating)):
             continue
         runtime = movie.get("runtime") or 0
