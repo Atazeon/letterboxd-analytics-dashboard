@@ -101,12 +101,27 @@ def render_recommendations(profile, context, api_key, full_export=False):
                     overview = movie.get("overview") or "No synopsis available."
                     with st.expander("Synopsis"):
                         st.write(overview)
-                    letterboxd, tmdb = st.columns(2)
-                    letterboxd.link_button(
-                        "Letterboxd", f"https://letterboxd.com/tmdb/{movie['id']}",
-                        icon=":material/open_in_new:", help="Open in Letterboxd",
-                    )
-                    tmdb.link_button(
-                        "TMDB", f"https://www.themoviedb.org/movie/{movie['id']}",
-                        icon=":material/open_in_new:", help="Open in TMDB",
-                    )
+                    movie_id = int(movie["id"])
+                    st.html(f"""
+                        <style>
+                            .movie-site-links {{
+                                display: flex;
+                                flex-wrap: wrap;
+                                gap: .5rem;
+                            }}
+                            .movie-site-links a {{
+                                display: inline-block;
+                                max-width: 100%;
+                                padding: .35rem .65rem;
+                                border: 1px solid currentColor;
+                                border-radius: .5rem;
+                                overflow-wrap: anywhere;
+                            }}
+                        </style>
+                        <div class="movie-site-links">
+                            <a href="https://letterboxd.com/tmdb/{movie_id}" target="_blank"
+                               rel="noopener noreferrer">Letterboxd <span aria-hidden="true">↗</span></a>
+                            <a href="https://www.themoviedb.org/movie/{movie_id}" target="_blank"
+                               rel="noopener noreferrer">TMDB <span aria-hidden="true">↗</span></a>
+                        </div>
+                    """)
