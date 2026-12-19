@@ -101,5 +101,6 @@ def render_recommendations(profile, context, api_key, full_export=False):
                     overview = movie.get("overview") or "No synopsis available."
                     with st.expander("Synopsis"):
                         st.write(overview)
-                    st.link_button("Open in Letterboxd", f"https://letterboxd.com/tmdb/{movie['id']}")
-                    st.link_button("View on TMDB", f"https://www.themoviedb.org/movie/{movie['id']}")
+                    letterboxd, tmdb = st.columns(2)
+                    letterboxd.link_button("Open in Letterboxd", f"https://letterboxd.com/tmdb/{movie['id']}")
+                    tmdb.link_button("Open in TMDB", f"https://www.themoviedb.org/movie/{movie['id']}")
