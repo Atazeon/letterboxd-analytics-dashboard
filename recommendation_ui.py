@@ -102,5 +102,11 @@ def render_recommendations(profile, context, api_key, full_export=False):
                     with st.expander("Synopsis"):
                         st.write(overview)
                     letterboxd, tmdb = st.columns(2)
-                    letterboxd.link_button("Open in Letterboxd", f"https://letterboxd.com/tmdb/{movie['id']}")
-                    tmdb.link_button("Open in TMDB", f"https://www.themoviedb.org/movie/{movie['id']}")
+                    letterboxd.link_button(
+                        "Letterboxd", f"https://letterboxd.com/tmdb/{movie['id']}",
+                        icon=":material/open_in_new:", help="Open in Letterboxd",
+                    )
+                    tmdb.link_button(
+                        "TMDB", f"https://www.themoviedb.org/movie/{movie['id']}",
+                        icon=":material/open_in_new:", help="Open in TMDB",
+                    )
