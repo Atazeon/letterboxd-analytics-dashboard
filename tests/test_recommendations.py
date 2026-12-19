@@ -119,6 +119,14 @@ class RecommendationTests(unittest.TestCase):
         self.assertEqual(sum(item["genres"][0]["id"] == 1 for item in result), 3)
         self.assertIn(9, [item["id"] for item in result])
 
+    def test_age_rating_limit_excludes_unknown_and_higher_ratings(self):
+        seed = movie(1, "Favorite")
+        candidates = [movie(i, title) for i, title in enumerate(("PG film", "R film", "Unknown"), 2)]
+        for item, rating in zip(candidates, ("PG", "R")):
+            item["release_dates"] = {"results": [{"iso_3166_1": "US", "release_dates": [{"certification": rating}]}]}
+        result = rank_movies(candidates, [(seed, 5)], 5, {}, set(), [], max_age_rating="PG-13")
+        self.assertEqual([(m["title"], m["age_rating"]) for m in result], [("PG film", "PG")])
+
     def fake_catalog(self):
         seed=movie(1,'Favorite')
         seen=movie(2,'Seen',2002)

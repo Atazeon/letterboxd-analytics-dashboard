@@ -4,7 +4,7 @@ import re
 import streamlit as st
 
 from movie_metadata import MetadataError, tmdb_get, title_key
-from recommendations import recommend
+from recommendations import AGE_RATINGS, recommend
 
 
 @st.cache_data(ttl=86400, max_entries=2000, show_spinner=False)
@@ -21,7 +21,10 @@ def render_recommendations(profile, context, api_key, full_export=False):
     if len(profile["rated"]) < 5:
         st.info("A few more favorites will help. With a small history, picks lean more on films similar to your favorites.")
     with st.form(f"recommendation_options_{context}"):
-        runtime_label = st.selectbox("Maximum runtime", ["Any length", "90 minutes", "120 minutes", "150 minutes", "180 minutes"])
+        age_rating = st.selectbox(
+            "Maximum age rating (U.S.)", ["Any rating", *AGE_RATINGS],
+            help="Movies without a known U.S. rating are skipped when you set a limit.",
+        )
         watchlist_filter = st.selectbox(
             "Watchlist", ["Include watchlist films", "Watchlist only", "Exclude watchlist films"],
             disabled=not profile["watchlist"], key=f"watchlist_filter_{context}",
@@ -31,7 +34,7 @@ def render_recommendations(profile, context, api_key, full_export=False):
         allow_rewatches = st.checkbox("Allow rewatches")
         favorites = st.text_area("Add favorite films (optional)", placeholder="Arrival (2016)\nSpirited Away (2001)", help="Up to three films, one per line, with the release year in parentheses. These are treated as favorites and excluded from unseen picks.")
         submitted = st.form_submit_button("Find recommendations", type="primary")
-    fingerprint = hashlib.sha256(repr((context, runtime_label, watchlist_only, exclude_watchlist, allow_rewatches, favorites)).encode()).hexdigest()
+    fingerprint = hashlib.sha256(repr((context, age_rating, watchlist_only, exclude_watchlist, allow_rewatches, favorites)).encode()).hexdigest()
     if submitted:
         st.session_state.pop("recommendations", None)
         if not api_key:
@@ -54,13 +57,12 @@ def render_recommendations(profile, context, api_key, full_export=False):
             "watched": profile["watched"] + manual,
             "watchlist": profile["watchlist"],
         }
-        max_runtime = None if runtime_label == "Any length" else int(runtime_label.split()[0])
         progress = st.empty()
         try:
             result = recommend(
                 active_profile,
                 lambda path, **params: public_movie_data(path, tuple(sorted(params.items())), api_key),
-                max_runtime=max_runtime, watchlist_only=watchlist_only, allow_rewatches=allow_rewatches,
+                max_age_rating=None if age_rating == "Any rating" else age_rating, watchlist_only=watchlist_only, allow_rewatches=allow_rewatches,
                 progress=lambda text: progress.info(text), exclude_watchlist=exclude_watchlist,
             )
         except MetadataError as error:
@@ -92,7 +94,8 @@ def render_recommendations(profile, context, api_key, full_export=False):
                     runtime = movie.get("runtime")
                     runtime_text = f"{runtime} min" if runtime else "Runtime unavailable"
                     score = f"TMDB {movie['vote_average']:.1f}/10" if movie.get("vote_count", 0) > 0 else "No TMDB rating yet"
-                    st.caption(f"{runtime_text} · {score}")
+                    rating = movie.get("age_rating") or "U.S. rating unavailable"
+                    st.caption(f"{rating} · {runtime_text} · {score}")
                     for reason in movie["reasons"]:
                         st.write(reason)
                     overview = movie.get("overview") or "No synopsis available."

@@ -42,7 +42,21 @@ def is_superhero_movie(movie):
     return any(company["name"].casefold() in studios for company in movie.get("production_companies", []))
 
 
-def rank_movies(candidates, rated_movies, mean_rating, source_links, watchlist_ids, watched, max_runtime=None, allow_rewatches=False, today=None, limit=12):
+AGE_RATINGS = ("G", "PG", "PG-13", "R", "NC-17")
+
+
+def us_age_rating(movie):
+    releases = movie.get("release_dates", {}).get("results", [])
+    ratings = [
+        release.get("certification", "").strip()
+        for region in releases if region["iso_3166_1"] == "US"
+        for release in region["release_dates"]
+    ]
+    return max((rating for rating in ratings if rating in AGE_RATINGS),
+               key=AGE_RATINGS.index, default=None)
+
+
+def rank_movies(candidates, rated_movies, mean_rating, source_links, watchlist_ids, watched, max_runtime=None, allow_rewatches=False, today=None, limit=12, max_age_rating=None):
     today = today or date.today()
     watched = watched if isinstance(watched, set) else watched_index(watched)
     affinity = defaultdict(lambda: defaultdict(float))
@@ -73,6 +87,9 @@ def rank_movies(candidates, rated_movies, mean_rating, source_links, watchlist_i
             continue
         if movie.get("adult") or release_day > today or (not allow_rewatches and watched_movie(movie, watched)):
             continue
+        age_rating = us_age_rating(movie)
+        if max_age_rating and (age_rating is None or AGE_RATINGS.index(age_rating) > AGE_RATINGS.index(max_age_rating)):
+            continue
         runtime = movie.get("runtime") or 0
         if max_runtime is not None and not 0 < runtime <= max_runtime:
             continue
@@ -101,7 +118,7 @@ def rank_movies(candidates, rated_movies, mean_rating, source_links, watchlist_i
         score += (quality - 6.5) * 0.5
         if not reasons:
             continue
-        ranked.append({**movie, "score": score, "reasons": reasons[:2], "features": movie_features})
+        ranked.append({**movie, "age_rating": age_rating, "score": score, "reasons": reasons[:2], "features": movie_features})
     selected = []
     collections = Counter()
     directors = Counter()
@@ -143,7 +160,7 @@ def rank_movies(candidates, rated_movies, mean_rating, source_links, watchlist_i
     return selected
 
 
-def recommend(profile, get, max_runtime=None, watchlist_only=False, allow_rewatches=False, progress=None, exclude_watchlist=False):
+def recommend(profile, get, max_runtime=None, watchlist_only=False, allow_rewatches=False, progress=None, exclude_watchlist=False, max_age_rating=None):
     report = progress or (lambda text: None)
     ratings = profile["rated"]
     seen = watched_index(profile["watched"])
@@ -220,12 +237,12 @@ def recommend(profile, get, max_runtime=None, watchlist_only=False, allow_rewatc
     candidates = []
     for index, match in enumerate(shortlist.values()):
         report(f"Comparing possible picks: {index + 1} of {len(shortlist)} films")
-        details = get(f"movie/{match['id']}", append_to_response="credits,alternative_titles,keywords")
+        details = get(f"movie/{match['id']}", append_to_response="credits,alternative_titles,keywords,release_dates")
         if not watched_movie(details, watchlist_keys):
             candidates.append(details)
-    movies = rank_movies(candidates, rated_movies, mean_rating, sources, watchlist_ids, seen, max_runtime, allow_rewatches)
+    movies = rank_movies(candidates, rated_movies, mean_rating, sources, watchlist_ids, seen, max_runtime, allow_rewatches, max_age_rating=max_age_rating)
     sample_label = "film" if len(rated_movies) == 1 else "films"
     notes.insert(0, f"Based on {len(rated_movies)} matched {sample_label}, with your full rating history as the baseline.")
     if not movies:
-        notes.append("No matches with these settings. Try a longer runtime, allow rewatches, or turn off Watchlist only.")
+        notes.append("No matches with these settings. Try changing the age rating or watchlist filter, or allow rewatches.")
     return {"movies": movies, "notes": notes}
