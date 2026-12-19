@@ -63,7 +63,7 @@ class ProfileStore:
                 (username_key(username),),
             ).fetchone()
 
-    def save(self, username, profile, share_watchlist, management_key=""):
+    def save(self, username, profile, share_watchlist):
         films = {
             group: [
                 {"title": film["title"], "year": film["year"],
@@ -73,25 +73,17 @@ class ProfileStore:
             ] if group != "watchlist" or share_watchlist else []
             for group, entries in profile.items()
         }
+        key = secrets.token_urlsafe(32)
+        digest = key_digest(key)
         with self.connect() as db:
-            if management_key.strip():
-                result = db.execute("""
-                    UPDATE letterboxd_profiles SET films = %s, updated_at = now()
-                    WHERE username = %s AND management_digest = %s
-                    RETURNING username
-                """, (Jsonb(films), username, key_digest(management_key))).fetchone()
-                if result is None:
-                    raise ValueError("That key does not match a saved profile for this username.")
-                return None
-            key = secrets.token_urlsafe(32)
-            result = db.execute("""
+            created = db.execute("""
                 INSERT INTO letterboxd_profiles (username, management_digest, films)
-                VALUES (%s, %s, %s) ON CONFLICT (username) DO NOTHING
-                RETURNING username
-            """, (username, key_digest(key), Jsonb(films))).fetchone()
-            if result is None:
-                raise ValueError("That username already has a saved profile. Enter its management key to update it.")
-            return key
+                VALUES (%s, %s, %s)
+                ON CONFLICT (username) DO UPDATE
+                SET films = EXCLUDED.films, updated_at = now()
+                RETURNING management_digest = %s
+            """, (username_key(username), digest, Jsonb(films), digest)).fetchone()[0]
+        return key if created else None
 
     def delete(self, username, key):
         with self.connect() as db:

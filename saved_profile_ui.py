@@ -49,10 +49,9 @@ def render_saved_profiles(api_key):
             content = upload.getvalue()
             username = export_username(content)
             st.write(f"Letterboxd username: **{username}**")
-            st.caption("Anyone with your username can use this profile for recommendations. The app saves film data and ratings for matching. The database stores no ZIP and leaves out reviews, account details, and watched dates.")
+            st.caption("Anyone with your username can use this profile for recommendations. A ZIP with the same username can replace this profile. The app saves film data and ratings for matching. The database stores no ZIP and leaves out reviews, account details, and watched dates.")
             with st.form("save_profile", clear_on_submit=True):
                 share_watchlist = st.checkbox("Include my watchlist")
-                key = st.text_input("Management key for an existing profile", type="password")
                 consent = st.checkbox("Allow anyone with my username to use this profile")
                 submitted = st.form_submit_button("Save profile")
             if submitted:
@@ -60,10 +59,10 @@ def render_saved_profiles(api_key):
                     st.error("Confirm username access to save your profile.")
                     return
                 diary = read_export(content, upload.name, allow_empty=True)
-                new_key = store.save(username, read_profile(content, upload.name, diary), share_watchlist, key)
+                new_key = store.save(username, read_profile(content, upload.name, diary), share_watchlist)
                 st.success(f"Saved {username}. You can now load it by username.")
                 if new_key:
-                    st.write("Copy this management key now. You’ll need it to replace or delete the profile.")
+                    st.write("Copy this management key now. You’ll need it to delete the profile.")
                     st.code(new_key)
         else:
             with st.form("delete_profile", clear_on_submit=True):
