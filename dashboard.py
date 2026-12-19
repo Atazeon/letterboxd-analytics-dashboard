@@ -112,12 +112,15 @@ if source == "example":
     df = normalize_diary(pd.read_csv(example_path))
 else:
     with st.expander("How to get your Letterboxd export"):
-        st.write("Open Letterboxd → Settings → Import & Export → Export your data. Download the ZIP, then upload it here. You can also upload diary.csv from inside the ZIP.")
+        st.write("Open Letterboxd → Settings → Import & Export → Export your data. Download the ZIP, then upload it here.")
         st.link_button("Open Letterboxd settings", "https://letterboxd.com/settings/data/")
-    upload = st.file_uploader("Upload your Letterboxd export", type=["zip", "csv"], help="Upload a ZIP or diary.csv, up to 20 MB.", key="diary_upload")
+    upload = st.file_uploader("Upload your Letterboxd export", type=["zip"], help="Upload the Letterboxd export ZIP, up to 20 MB.", key="diary_upload")
     st.caption("Your upload is processed in this browser session on the server. It isn't saved to the repository or shared with other visitors. Diary charts use diary.csv. Recommendations also read ratings.csv, watched.csv, and watchlist.csv when present. Other files, including reviews, are ignored. Movie titles and release years are sent to TMDB to find posters and details; ratings, watched dates, and reviews aren't sent.")
     if upload is None:
         st.info("Upload your export to get started, or select See an example to explore Atazeon's diary.")
+        st.stop()
+    if not upload.name.lower().endswith(".zip"):
+        st.error("Upload the ZIP downloaded from Letterboxd.")
         st.stop()
     try:
         df = read_export(upload.getvalue(), upload.name, allow_empty=view == "Recommendations")

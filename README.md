@@ -2,7 +2,7 @@
 
 Explore your Letterboxd diary at [letterboxdanalytics.streamlit.app](https://letterboxdanalytics.streamlit.app/).
 
-Upload the ZIP from Letterboxd's **Settings → Import & Export → Export your data**, or upload `diary.csv` directly. Select **See an example** to explore Atazeon's diary without uploading anything.
+Upload the ZIP from Letterboxd's **Settings → Import & Export → Export your data**. Select **See an example** to explore Atazeon's diary without uploading anything.
 
 The dashboard shows diary entries, average ratings, hours watched, monthly viewing trends, genre and rating distributions, and recent five-star favorites. Rewatches count separately. Unrated entries count toward the diary total but not the average rating.
 
@@ -16,7 +16,7 @@ Lookups run in batches of up to 100 unique films. For larger diaries, use **Load
 
 Choose **Recommendations** after uploading an export, then select **Find recommendations**. The example uses Atazeon's diary, ratings, watched history, and watchlist.
 
-A full ZIP supplies `ratings.csv`, `watched.csv`, and `watchlist.csv` alongside the diary. Current ratings take precedence over older diary ratings. Rewatches count once in the taste profile, and watched but unrated films are excluded from unseen picks without being treated as likes or dislikes. A diary CSV works too, but cannot exclude films missing from that diary.
+A full ZIP supplies `ratings.csv`, `watched.csv`, and `watchlist.csv` alongside the diary. Current ratings take precedence over older diary ratings. Rewatches count once in the taste profile, and watched but unrated films are excluded from unseen picks without being treated as likes or dislikes.
 
 The engine samples up to eight higher-rated films and four low-rated films, relative to your average across all uniquely rated films. It finds candidates through TMDB's related movies and your watchlist, then weighs shared genres, directors, leading cast, languages, and decades. TMDB community ratings have a smaller influence. The candidate pool preserves picks from different favorites. Repeated franchises, directors, and source favorites receive a diversity penalty.
 

@@ -14,7 +14,13 @@ HEADER = 'Name,Year,Rating,Watched Date\n'
 
 
 class Upload(io.BytesIO):
-    name = 'diary.csv'
+    name = 'letterboxd.zip'
+
+    def __init__(self, diary):
+        buffer = io.BytesIO()
+        with ZipFile(buffer, 'w') as archive:
+            archive.writestr('diary.csv', diary)
+        super().__init__(buffer.getvalue())
 
 
 class DiaryTests(unittest.TestCase):
@@ -92,6 +98,15 @@ class DiaryTests(unittest.TestCase):
             self.assertFalse(app.exception)
             self.assertEqual(app.metric[0].value, '1')
             self.assertTrue(app.warning)
+
+    def test_app_rejects_standalone_diary(self):
+        upload = io.BytesIO((HEADER + 'Arrival,2016,5,2026-12-01\n').encode())
+        upload.name = 'diary.csv'
+        with patch('streamlit.file_uploader', return_value=upload):
+            app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / 'dashboard.py')).run()
+            self.assertFalse(app.exception)
+            self.assertIn('Upload the ZIP', app.error[0].value)
+            self.assertFalse(app.metric)
 
     def test_invalid_upload_shows_error(self):
         with patch('streamlit.file_uploader', return_value=Upload(b'Not,a,diary\n1,2,3\n')):
