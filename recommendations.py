@@ -1,19 +1,11 @@
 from collections import Counter, defaultdict
 from datetime import date
 
-from movie_metadata import title_key
+from movie_metadata import find_movie, movie_names, title_key
 
 
 def resolve_movie(film, get):
-    results = get("search/movie", query=film["title"]).get("results", [])
-    matches = []
-    for movie in results:
-        release = movie.get("release_date", "")
-        if not release[:4].isdigit() or abs(int(release[:4]) - film["year"]) > 1:
-            continue
-        if title_key(film["title"]) in {title_key(movie.get("title", "")), title_key(movie.get("original_title", ""))}:
-            matches.append(movie)
-    return min(matches, key=lambda movie: abs(int(movie["release_date"][:4]) - film["year"])) if matches else None
+    return find_movie(film["title"], film["year"], get)
 
 
 def watched_index(watched):
@@ -24,7 +16,7 @@ def watched_movie(movie, watched):
     release = movie.get("release_date", "")
     if not release[:4].isdigit():
         return False
-    names = {title_key(movie.get("title", "")), title_key(movie.get("original_title", ""))}
+    names = movie_names(movie)
     year = int(release[:4])
     keys = watched if isinstance(watched, set) else watched_index(watched)
     return any((name, year) in keys for name in names)
@@ -147,7 +139,7 @@ def recommend(profile, get, max_runtime=None, watchlist_only=False, allow_rewatc
         match = resolve_movie(film, get)
         if not match:
             continue
-        movie = get(f"movie/{match['id']}", append_to_response="credits,recommendations,similar")
+        movie = get(f"movie/{match['id']}", append_to_response="credits,recommendations,similar,alternative_titles")
         if movie["id"] in {item[0]["id"] for item in rated_movies}:
             continue
         rated_movies.append((movie, film["rating"]))
@@ -198,9 +190,9 @@ def recommend(profile, get, max_runtime=None, watchlist_only=False, allow_rewatc
     candidates = []
     for index, match in enumerate(shortlist.values()):
         report(f"Comparing possible picks: {index + 1} of {len(shortlist)} films")
-        candidates.append(get(f"movie/{match['id']}", append_to_response="credits,recommendations,similar"))
+        candidates.append(get(f"movie/{match['id']}", append_to_response="credits,recommendations,similar,alternative_titles"))
     movies = rank_movies(candidates, rated_movies, mean_rating, sources, watchlist_ids, seen, max_runtime, allow_rewatches)
-    notes.insert(0, f"Built from {len(rated_movies)} matched, uniquely rated films, using your average across {len(ratings)} rated films as a baseline.")
+    notes.insert(0, f"Matched {len(rated_movies)} rated film(s) for the taste sample. Baseline: your average across {len(ratings)} uniquely rated film(s).")
     if not movies:
         notes.append("No matches with these settings. Try a longer runtime, allow rewatches, or turn off Watchlist only.")
     return {"movies": movies, "notes": notes}

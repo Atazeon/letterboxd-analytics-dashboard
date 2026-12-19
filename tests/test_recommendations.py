@@ -124,7 +124,22 @@ class RecommendationTests(unittest.TestCase):
         self.assertIn('favorite',result['notes'][0])
 
     def test_wrong_search_match_not_used(self):
-        self.assertIsNone(resolve_movie(film('Favorite'),lambda *args,**kwargs:{'results':[movie(1,'Unrelated')]}))
+        self.assertIsNone(resolve_movie(film('Favorite'),lambda *args,**kwargs:{'results':[movie(1,'Unrelated')], 'titles':[]}))
+
+    def test_alternate_title_resolves_without_guessing(self):
+        target=movie(63,'Twelve Monkeys',1995)
+        def get(path,**params):
+            if path=='search/movie':
+                return {'results':[target]}
+            self.assertEqual(path,'movie/63/alternative_titles')
+            return {'titles':[{'title':'12 Monkeys'}]}
+        self.assertEqual(resolve_movie(film('12 Monkeys',1995),get)['id'],63)
+
+    def test_alternate_title_in_watched_history_is_excluded(self):
+        candidate=movie(63,'Twelve Monkeys',1995)
+        candidate['alternative_titles']={'titles':[{'title':'12 Monkeys'}]}
+        self.assertTrue(watched_movie(candidate,[film('12 Monkeys',1995)]))
+        self.assertFalse(rank_movies([candidate],[(movie(1,'Favorite'),5)],5,{},set(),[film('12 Monkeys',1995)]))
 
     def test_recommendation_ui_and_session_isolation(self):
         script=str(Path(__file__).resolve().parents[1]/'dashboard.py')

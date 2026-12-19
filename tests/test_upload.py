@@ -122,7 +122,7 @@ class DiaryTests(unittest.TestCase):
         response.json.return_value = {'results':[{'title':'Different film','release_date':'2016-01-01','id':1}]}
         with patch('movie_metadata.requests.get', return_value=response) as get:
             self.assertEqual(fetch_movie_metadata('Arrival', 2016, 'test-key'), {})
-            self.assertEqual(get.call_count, 1)
+            self.assertEqual(get.call_count, 2)
 
     def test_api_key_not_in_errors(self):
         response = unittest.mock.Mock(status_code=401)

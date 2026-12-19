@@ -34,19 +34,31 @@ def tmdb_get(path, api_key, **params):
     raise MetadataError("Movie details are temporarily unavailable.")
 
 
+def movie_names(movie):
+    aliases = movie.get("alternative_titles", {}).get("titles", [])
+    titles = [movie.get("title", ""), movie.get("original_title", "")]
+    titles.extend(alias.get("title", "") for alias in aliases)
+    return {title_key(title) for title in titles if title}
+
+
+def find_movie(title, year, get):
+    results = get("search/movie", query=title).get("results", [])
+    nearby = [movie for movie in results if movie.get("release_date", "")[:4].isdigit() and abs(int(movie["release_date"][:4]) - year) <= 1]
+    nearby.sort(key=lambda movie: abs(int(movie["release_date"][:4]) - year))
+    for movie in nearby:
+        if title_key(title) in movie_names(movie):
+            return movie
+    for movie in nearby[:3]:
+        aliases = get(f"movie/{movie['id']}/alternative_titles")
+        if any(title_key(alias.get("title", "")) == title_key(title) for alias in aliases.get("titles", [])):
+            return movie
+    return None
+
+
 def fetch_movie_metadata(title, year, api_key):
-    results = tmdb_get("search/movie", api_key, query=title).get("results", [])
-    matches = []
-    for result in results:
-        date = result.get("release_date", "")
-        if not date[:4].isdigit() or abs(int(date[:4]) - year) > 1:
-            continue
-        names = [result.get("title", ""), result.get("original_title", "")]
-        if any(title_key(name) == title_key(title) for name in names):
-            matches.append(result)
-    if not matches:
+    best = find_movie(title, year, lambda path, **params: tmdb_get(path, api_key, **params))
+    if best is None:
         return {}
-    best = min(matches, key=lambda movie: abs(int(movie["release_date"][:4]) - year))
     details = tmdb_get(f"movie/{best['id']}", api_key)
     poster = details.get("poster_path")
     return {

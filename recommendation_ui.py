@@ -15,7 +15,7 @@ def public_movie_data(path, params, _api_key):
 def render_recommendations(profile, context, api_key, full_export=False):
     st.subheader("Find your next movie")
     st.write("Picks based on films you liked, with a reason for each recommendation.")
-    st.caption(f"{len(profile['rated'])} uniquely rated films · {len(profile['watched'])} watched films · {len(profile['watchlist'])} watchlist films")
+    st.caption(f"Rated films: {len(profile['rated'])} · Watched films: {len(profile['watched'])} · Watchlist: {len(profile['watchlist'])}")
     if not full_export:
         st.info("This profile uses diary entries only. A full Letterboxd ZIP also includes ratings, watched films without diary entries, and your watchlist.")
     if len(profile["rated"]) < 5:

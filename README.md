@@ -8,7 +8,7 @@ The dashboard shows diary entries, average ratings, hours watched, monthly viewi
 
 ## Movie details
 
-Letterboxd's diary export doesn't contain posters, runtimes, or genres. The app reuses known movie metadata from the example dataset and looks up other films through TMDB. Only titles and release years are sent to TMDB. Each match must have the same title or original title and a release year within one year of the diary entry.
+Letterboxd's diary export doesn't contain posters, runtimes, or genres. The app reuses known movie metadata from the example dataset and looks up other films through TMDB. Only titles and release years are sent to TMDB. Each match must have the same title, original title, or a verified TMDB alternate title, and a release year within one year of the diary entry.
 
 Lookups run in batches of up to 100 unique films. For larger diaries, use **Load more movie details** to continue. Results are reused for rewatches and cached for one day. Failed requests can be retried without losing the uploaded diary. Films that can't be matched still appear in diary and rating statistics; missing posters use text instead. Hours and genre counts use only entries with available metadata, and the dashboard reports coverage.
 
