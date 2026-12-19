@@ -76,3 +76,9 @@ python -m unittest discover -s tests -v
 ```
 
 This product uses the TMDB API but is not endorsed or certified by TMDB.
+
+## Saved profiles
+
+Set `PROFILE_DATABASE_URL` to a PostgreSQL connection string in the app's private environment or Streamlit Secrets, with TLS enabled for a hosted database. The database role needs permission to create and use the `letterboxd_profiles` table. Saved profiles become available when the database is configured.
+
+In **Saved profiles**, upload the full Letterboxd ZIP and opt into username lookup. Keep the management key shown on first save. Use it with a fresh export to replace a profile, or enter it with the username to delete the profile. Watchlist sharing is optional. The database stores film information for recommendations, the username, and the last update time. Raw ZIPs, watched dates, reviews, and other account fields stay out of the database.

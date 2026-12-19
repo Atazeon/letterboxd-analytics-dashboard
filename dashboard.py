@@ -10,6 +10,7 @@ from movie_metadata import MetadataError, fetch_movie_metadata
 
 from export_profile import read_profile
 from recommendation_ui import render_recommendations
+from saved_profile_ui import render_saved_profiles
 
 from diary_data import add_known_metadata, normalize_diary, read_export
 
@@ -105,7 +106,11 @@ with upload_column:
 with example_column:
     st.button("See an example", on_click=show_example, width="stretch", type="primary" if source == "example" else "secondary")
 
-view = st.radio("Explore", ["Diary", "Recommendations"], horizontal=True)
+view = st.radio("Explore", ["Diary", "Recommendations", "Saved profiles"], horizontal=True)
+
+if view == "Saved profiles":
+    render_saved_profiles(get_api_key())
+    st.stop()
 
 if source == "example":
     st.caption("Example diary: Atazeon on Letterboxd. Upload your own export to explore your viewing history.")
