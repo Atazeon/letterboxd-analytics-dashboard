@@ -100,6 +100,8 @@ class RecommendationTests(unittest.TestCase):
     def test_superhero_picks_are_capped_across_studios(self):
         seed = movie(1, "Favorite")
         candidates = [movie(i, f"Pick {i}") for i in range(2, 16)]
+        for item in candidates:
+            item["genres"].insert(0, {"id": item["id"] % 4 + 10, "name": "Lead genre"})
         for item in candidates[:7]:
             item["keywords"] = {"keywords": [{"name": "superhero"}]}
         candidates[6]["keywords"] = {}
@@ -108,6 +110,14 @@ class RecommendationTests(unittest.TestCase):
         result = rank_movies(candidates, [(seed, 5)], 5, links, set(), [])
         self.assertEqual(sum(item["id"] < 9 for item in result), 3)
         self.assertEqual(len(result), 10)
+
+    def test_lead_genre_cap_applies_even_when_all_candidates_fit(self):
+        seed = movie(1, "Favorite")
+        candidates = [movie(i, f"Drama {i}") for i in range(2, 9)]
+        candidates.append(movie(9, "Horror", genre=2))
+        result = rank_movies(candidates, [(seed, 5)], 5, {9: ["Favorite"]}, set(), [])
+        self.assertEqual(sum(item["genres"][0]["id"] == 1 for item in result), 3)
+        self.assertIn(9, [item["id"] for item in result])
 
     def fake_catalog(self):
         seed=movie(1,'Favorite')

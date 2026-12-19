@@ -107,6 +107,8 @@ def rank_movies(candidates, rated_movies, mean_rating, source_links, watchlist_i
     directors = Counter()
     source_counts = Counter()
     superhero_count = 0
+    lead_genres = Counter()
+    genre_counts = Counter()
     while ranked and len(selected) < limit:
         def adjusted(movie):
             collection = (movie.get("belongs_to_collection") or {}).get("id")
@@ -115,14 +117,24 @@ def rank_movies(candidates, rated_movies, mean_rating, source_links, watchlist_i
             sources = source_links.get(movie["id"], [])
             if sources:
                 penalty += 0.8 * min(source_counts[source] for source in sources)
+            genres = movie["features"]["genres"]
+            penalty += 0.45 * sum(genre_counts[key] for key, _ in genres) / max(1, len(genres))
             return movie["score"] - penalty
-        eligible = ranked if superhero_count < 3 else [movie for movie in ranked if not is_superhero_movie(movie)]
+        eligible = [
+            movie for movie in ranked
+            if (superhero_count < 3 or not is_superhero_movie(movie))
+            and (not movie["features"]["genres"] or lead_genres[movie["features"]["genres"][0][0]] < 3)
+        ]
         if not eligible:
             break
         best = max(eligible, key=lambda movie: (adjusted(movie), movie["id"]))
         ranked.remove(best)
         selected.append(best)
         superhero_count += is_superhero_movie(best)
+        genres = best["features"]["genres"]
+        if genres:
+            lead_genres[genres[0][0]] += 1
+            genre_counts.update(key for key, _ in genres)
         collection = (best.get("belongs_to_collection") or {}).get("id")
         if collection:
             collections[collection] += 1
