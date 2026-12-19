@@ -158,6 +158,25 @@ class RecommendationTests(unittest.TestCase):
             other.radio[0].set_value('Recommendations').run()
             self.assertFalse(any('Recommendation (2004)' in heading.value for heading in other.subheader))
 
+    def test_watchlist_filter_resets_when_switching_to_example(self):
+        buffer=io.BytesIO()
+        with ZipFile(buffer,'w') as archive:
+            archive.writestr('diary.csv','Name,Year,Rating,Watched Date\nSe7en,1995,5,2026-12-01\n')
+            archive.writestr('watchlist.csv','Name,Year\nUnseen,2000\n')
+        class UploadedExport(io.BytesIO):
+            name='export.zip'
+        script=str(Path(__file__).resolve().parents[1]/'dashboard.py')
+        with patch('streamlit.file_uploader',return_value=UploadedExport(buffer.getvalue())), patch('recommendation_ui.recommend',return_value={'movies':[],'notes':[]}):
+            app=AppTest.from_file(script).run()
+            app.radio[0].set_value('Recommendations').run()
+            app.checkbox[0].check()
+            next(button for button in app.button if button.label=='Find recommendations').click().run()
+            self.assertTrue(app.checkbox[0].value)
+            app.button[1].click().run()
+            self.assertFalse(app.exception)
+            self.assertFalse(app.checkbox[0].value)
+            self.assertTrue(app.checkbox[0].disabled)
+
     def test_ui_api_failure_is_retryable(self):
         script=str(Path(__file__).resolve().parents[1]/'dashboard.py')
         with patch.dict('os.environ',{'TMDB_API_KEY':'test-key'}), patch('recommendation_ui.recommend',side_effect=MetadataError('Temporarily unavailable')):

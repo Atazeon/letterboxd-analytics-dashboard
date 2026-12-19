@@ -192,7 +192,8 @@ def recommend(profile, get, max_runtime=None, watchlist_only=False, allow_rewatc
         report(f"Comparing possible picks: {index + 1} of {len(shortlist)} films")
         candidates.append(get(f"movie/{match['id']}", append_to_response="credits,recommendations,similar,alternative_titles"))
     movies = rank_movies(candidates, rated_movies, mean_rating, sources, watchlist_ids, seen, max_runtime, allow_rewatches)
-    notes.insert(0, f"Matched {len(rated_movies)} rated film(s) for the taste sample. Baseline: your average across {len(ratings)} uniquely rated film(s).")
+    sample_label = "film" if len(rated_movies) == 1 else "films"
+    notes.insert(0, f"Based on {len(rated_movies)} matched {sample_label}, with your full rating history as the baseline.")
     if not movies:
         notes.append("No matches with these settings. Try a longer runtime, allow rewatches, or turn off Watchlist only.")
     return {"movies": movies, "notes": notes}

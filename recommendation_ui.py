@@ -20,9 +20,10 @@ def render_recommendations(profile, context, api_key, full_export=False):
         st.info("This profile uses diary entries only. A full Letterboxd ZIP also includes ratings, watched films without diary entries, and your watchlist.")
     if len(profile["rated"]) < 5:
         st.info("A few more favorites will help. With a small history, picks lean more on films similar to your favorites.")
-    with st.form("recommendation_options"):
+    with st.form(f"recommendation_options_{context}"):
         runtime_label = st.selectbox("Maximum runtime", ["Any length", "90 minutes", "120 minutes", "150 minutes", "180 minutes"])
-        watchlist_only = st.checkbox("Watchlist only", disabled=not profile["watchlist"])
+        watchlist_only = st.checkbox("Watchlist only", disabled=not profile["watchlist"], key=f"watchlist_only_{context}")
+        watchlist_only = watchlist_only and bool(profile["watchlist"])
         allow_rewatches = st.checkbox("Allow rewatches")
         favorites = st.text_area("Add favorite films (optional)", placeholder="Arrival (2016)\nSpirited Away (2001)", help="Up to three films, one per line, with the release year in parentheses. These are treated as favorites and excluded from unseen picks.")
         submitted = st.form_submit_button("Find recommendations", type="primary")
