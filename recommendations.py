@@ -115,6 +115,8 @@ def rank_movies(candidates, rated_movies, mean_rating, source_links, watchlist_i
             continue
         score = 0
         reasons = []
+        if movie.get("series_starter"):
+            reasons.append("Start here. This is the first film in the series.")
         movie_features = features(movie)
         for group, values in movie_features.items():
             score += group_weights[group] * sum(affinity[group].get(key, 0) for key, _ in values) / max(1, len(values))
@@ -282,13 +284,49 @@ def recommend(profile, get, max_runtime=None, watchlist_only=False, allow_rewatc
         if len(shortlist) >= shortlist_limit:
             break
         shortlist[candidate["id"]] = candidate
-    candidates = []
+    details_by_id = {}
+
+    def details_for(movie_id):
+        if movie_id not in details_by_id:
+            details_by_id[movie_id] = get(
+                f"movie/{movie_id}",
+                append_to_response="credits,alternative_titles,keywords,release_dates",
+            )
+        return details_by_id[movie_id]
+
+    series_openers = {}
+    candidates = {}
     for index, match in enumerate(shortlist.values()):
         report(f"Comparing possible picks: {index + 1} of {len(shortlist)} films")
-        details = get(f"movie/{match['id']}", append_to_response="credits,alternative_titles,keywords,release_dates")
-        if not watched_movie(details, watchlist_keys):
-            candidates.append(details)
-    movies = rank_movies(candidates, rated_movies, mean_rating, sources, watchlist_ids, seen, max_runtime, allow_rewatches,
+        details = details_for(match["id"])
+        if watched_movie(details, watchlist_keys):
+            continue
+        collection = (details.get("belongs_to_collection") or {}).get("id")
+        if collection:
+            try:
+                if collection not in series_openers:
+                    parts = get(f"collection/{collection}").get("parts", [])
+                    series_openers[collection] = min(
+                        (part for part in parts if part.get("release_date")),
+                        key=lambda part: part["release_date"], default=None,
+                    )
+                opener = series_openers[collection]
+                if opener is None:
+                    continue
+                if opener["id"] != details["id"]:
+                    first = details_for(opener["id"])
+                    if not watched_movie(first, seen) and opener["id"] not in matched_positive_ids:
+                        if watchlist_only and opener["id"] not in watchlist_ids:
+                            continue
+                        if watched_movie(first, watchlist_keys):
+                            continue
+                        details = {**first, "series_starter": True}
+            except MetadataError:
+                continue
+        existing = candidates.get(details["id"], {})
+        if not existing.get("series_starter"):
+            candidates[details["id"]] = details
+    movies = rank_movies(candidates.values(), rated_movies, mean_rating, sources, watchlist_ids, seen, max_runtime, allow_rewatches,
                        limit=shortlist_limit if candidate_pool else 12, max_age_rating=max_age_rating, diversify=not candidate_pool)
     sample_label = "film" if len(rated_movies) == 1 else "films"
     notes.insert(0, f"Based on {len(rated_movies)} matched {sample_label}, with your full rating history as the baseline.")

@@ -247,6 +247,27 @@ class RecommendationTests(unittest.TestCase):
             self.assertFalse(app.exception)
             self.assertEqual(app.selectbox[1].value, "Include watchlist films")
 
+    def test_unseen_series_starts_with_first_film(self):
+        seed = movie(1, "Favorite")
+        first = movie(2, "First", 2001, collection=10)
+        sequel = movie(3, "Sequel", 2003, collection=10)
+        seed["recommendations"] = {"results": [sequel]}
+        catalog = {item["id"]: item for item in (seed, first, sequel)}
+
+        def get(path, **params):
+            if path == "search/movie":
+                return {"results": [seed]}
+            if path == "collection/10":
+                return {"parts": [sequel, first]}
+            return catalog[int(path.split("/")[1])]
+
+        profile = {"rated": [film("Favorite")], "watched": [film("Favorite")], "watchlist": []}
+        result = recommend(profile, get, allow_rewatches=True)
+        self.assertEqual([item["id"] for item in result["movies"]], [2])
+        self.assertIn("first film", result["movies"][0]["reasons"][0])
+        profile["watched"].append(film("First", 2001))
+        self.assertEqual([item["id"] for item in recommend(profile, get)["movies"]], [3])
+
     def test_franchise_note_uses_release_order_and_watched_history(self):
         first = movie(1, "The Godfather", 1972)
         second = movie(2, "The Godfather Part II", 1974)
