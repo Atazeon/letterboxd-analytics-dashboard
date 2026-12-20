@@ -156,7 +156,7 @@ def render_recommendations(profile, context, api_key, full_export=False):
                             """)
 
     if next_batch:
-        if st.button("More recommendations", key=f"more_{context}"):
+        if st.button("More recommendations", key=f"more_{context}", width="stretch"):
             batches.append(next_batch)
             st.rerun()
     else:
