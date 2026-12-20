@@ -28,7 +28,7 @@ def render_recommendations(profile, context, api_key):
         exclude_watchlist = bool(profile["watchlist"]) and watchlist_filter == "Exclude watchlist films"
         allow_rewatches = st.checkbox("Allow rewatches")
         submitted = st.form_submit_button("Find recommendations", type="primary", width="stretch")
-    fingerprint = hashlib.sha256(repr((context, age_rating, watchlist_only, exclude_watchlist, allow_rewatches)).encode()).hexdigest()
+    fingerprint = hashlib.sha256(repr(("even-batches", context, age_rating, watchlist_only, exclude_watchlist, allow_rewatches)).encode()).hexdigest()
     if submitted:
         st.session_state.pop("recommendations", None)
         if not api_key:
@@ -62,6 +62,9 @@ def render_recommendations(profile, context, api_key):
     st.caption("These are taste-based suggestions, not predicted ratings. Community scores below come from TMDB.")
     batches = saved["batches"]
     shown = [movie for batch in batches for movie in batch]
+    if not shown:
+        st.caption("Fewer than two varied picks match these settings. Try broadening your filters.")
+        return
     next_batch = recommendation_batch(result["movies"], shown)
 
     watched = watched_index(profile["watched"])

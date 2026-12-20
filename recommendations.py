@@ -390,7 +390,7 @@ def recommendation_batch(candidates, shown, limit=4):
         return False
 
     search(0, [], set())
-    return best
+    return best[:len(best) // 2 * 2]
 
 
 def franchise_note(movie, parts, watched):

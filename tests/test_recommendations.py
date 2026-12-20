@@ -230,7 +230,7 @@ class RecommendationTests(unittest.TestCase):
 
     def test_recommendation_ui_and_session_isolation(self):
         script=str(Path(__file__).resolve().parents[1]/'dashboard.py')
-        result={'movies':[{**movie(4,'Recommendation',2004),'reasons':['Because you liked Favorite.']}], 'notes':['A test profile.']}
+        result={'movies':[{**movie(i,title,2004),'reasons':['Because you liked Favorite.']} for i,title in [(4,'Recommendation'),(5,'Another pick')]], 'notes':['A test profile.']}
         with patch.dict('os.environ',{'TMDB_API_KEY':'test-key'}), patch('recommendation_ui.recommend',return_value=result) as engine:
             app=AppTest.from_file(script).run()
             app.button[0].click().run()
@@ -303,6 +303,8 @@ class RecommendationTests(unittest.TestCase):
         second = recommendation_batch(items, first)
         self.assertEqual([len(first), len(second)], [4, 4])
         self.assertFalse({m["id"] for m in first} & {m["id"] for m in second})
+        self.assertEqual(len(recommendation_batch(items[:-1], first)), 2)
+        self.assertEqual(recommendation_batch(items[:5], first), [])
         for batch in (first, second):
             self.assertEqual(len({m["features"]["genres"][0][0] for m in batch}), 4)
 
