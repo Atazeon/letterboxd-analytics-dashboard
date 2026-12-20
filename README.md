@@ -26,6 +26,12 @@ Lookups are bounded: up to 50 recent eligible watchlist films and 84 candidate d
 
 Personalized results stay in the visitor's session. Only public movie API responses are shared in the one-day metadata cache.
 
+## Movie night
+
+Open **Movie night · Pair two profiles** and enter two saved Letterboxd usernames. Check the profile summaries, then select **Find movie-night picks**. Each card explains why it fits both people. The engine ranks by the weaker of the two taste scores and uses shared watchlist interest as a tiebreaker. Only watchlists included when saving are used.
+
+Picks skip anything either person watched by default. The optional rewatch filter permits a film one person has seen. Sequels require both people to have seen the first film. Picks arrive in groups of four or two with no repeated titles. Each person needs at least one qualifying rating in their saved export.
+
 ## Upload privacy
 
 Uploads are held in memory for the visitor's Streamlit session. The app never writes uploaded diaries to disk or GitHub. Each visitor has separate upload state. The shared cache contains only movie metadata, not ratings, watched dates, reviews, or complete diaries.

@@ -1,0 +1,81 @@
+import psycopg
+import streamlit as st
+
+from movie_metadata import MetadataError
+from pairing import recommend_pair
+from recommendation_ui import public_movie_data, render_movie_batches
+from recommendations import AGE_RATINGS, recommendation_batch
+from saved_profile_ui import profile_store, render_profile_summary
+from saved_profiles import username_key
+
+
+def render_pairing(api_key):
+    with st.expander("Movie night · Pair two profiles"):
+        with st.form("pair_profiles"):
+            first, second = st.columns(2)
+            with first:
+                first_name = st.text_input("First saved username")
+            with second:
+                second_name = st.text_input("Second saved username")
+            loaded = st.form_submit_button("Load both profiles", width="stretch")
+        if loaded:
+            st.session_state.pop("movie_pair", None)
+            try:
+                names = (username_key(first_name), username_key(second_name))
+                if names[0] == names[1]:
+                    st.error("Enter two different saved usernames.")
+                    return
+                store = profile_store()
+                if store is None:
+                    st.info("Movie night needs saved profiles, which are unavailable right now.")
+                    return
+                records = tuple(store.load(name) for name in names)
+                missing = [name for name, record in zip(names, records) if record is None]
+                if missing:
+                    st.info("No saved profile for " + ", ".join(missing) + ". Save a Letterboxd ZIP first.")
+                    return
+                st.session_state["movie_pair"] = {"names": names, "records": records}
+            except ValueError as error:
+                st.error(str(error))
+                return
+            except psycopg.Error:
+                st.error("Could not load saved profiles. Try again shortly.")
+                return
+
+        pair = st.session_state.get("movie_pair")
+        if pair is None:
+            return
+        names, records = pair["names"], pair["records"]
+        with st.container(key="pair_summaries"):
+            for column, name, record in zip(st.columns(2), names, records):
+                with column:
+                    render_profile_summary(name, *record)
+        context = "-".join(names)
+        with st.form(f"pair_options_{context}"):
+            rating = st.selectbox("Maximum age rating for movie night", ["Any rating", *AGE_RATINGS])
+            rewatch = st.checkbox("Allow a rewatch for one person")
+            st.caption("By default, picks skip films either person has seen.")
+            submitted = st.form_submit_button("Find movie-night picks", type="primary", width="stretch")
+        if submitted:
+            pair.pop("result", None)
+            if not api_key:
+                st.warning("The movie service is unavailable right now.")
+                return
+            progress = st.empty()
+            try:
+                result = recommend_pair(
+                    names, [record[0] for record in records],
+                    lambda path, **params: public_movie_data(path, tuple(sorted(params.items())), api_key),
+                    max_age_rating=None if rating == "Any rating" else rating,
+                    allow_rewatch=rewatch, progress=progress.info,
+                )
+            except MetadataError as error:
+                st.warning(str(error))
+                return
+            finally:
+                progress.empty()
+            pair["result"] = result
+            pair["batches"] = [recommendation_batch(result["movies"], [])]
+        if "result" in pair:
+            render_movie_batches(pair["result"], pair["batches"], None, api_key, f"pair-{context}")
+            st.caption("This product uses the TMDB API but is not endorsed or certified by TMDB.")

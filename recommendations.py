@@ -191,10 +191,12 @@ def rank_movies(candidates, rated_movies, mean_rating, source_links, watchlist_i
     return selected
 
 
-def recommend(profile, get, max_runtime=None, watchlist_only=False, allow_rewatches=False, progress=None, exclude_watchlist=False, max_age_rating=None, candidate_pool=False):
+def recommend(profile, get, max_runtime=None, watchlist_only=False, allow_rewatches=False, progress=None, exclude_watchlist=False, max_age_rating=None, candidate_pool=False, partner=None):
     report = progress or (lambda text: None)
     ratings = profile["rated"]
-    seen = watched_index(profile["watched"])
+    own_seen = watched_index(profile["watched"])
+    partner_seen = watched_index(partner["watched"]) if partner is not None else set()
+    seen = own_seen | partner_seen
     if not ratings:
         return {"movies": [], "notes": ["Rate a film on Letterboxd and upload a fresh export to get recommendations."]}
     mean_rating = sum(film["rating"] for film in ratings) / len(ratings)
@@ -274,6 +276,7 @@ def recommend(profile, get, max_runtime=None, watchlist_only=False, allow_rewatc
         if (allow_rewatches or (movie_id not in matched_positive_ids and not watched_movie(movie, seen)))
         and (not watchlist_only or movie_id in watchlist_ids)
         and not watched_movie(movie, watchlist_keys)
+        and not (partner is not None and watched_movie(movie, own_seen) and watched_movie(movie, partner_seen))
     ]
 
     def initial_score(movie):
@@ -329,7 +332,9 @@ def recommend(profile, get, max_runtime=None, watchlist_only=False, allow_rewatc
                     continue
                 if opener["id"] != details["id"]:
                     first = details_for(opener["id"])
-                    if not watched_movie(first, seen) and opener["id"] not in matched_positive_ids:
+                    own_started = opener["id"] in matched_positive_ids or watched_movie(first, own_seen)
+                    partner_started = partner is None or watched_movie(first, partner_seen)
+                    if not (own_started and partner_started):
                         if watchlist_only and opener["id"] not in watchlist_ids:
                             continue
                         if watched_movie(first, watchlist_keys):
@@ -340,6 +345,14 @@ def recommend(profile, get, max_runtime=None, watchlist_only=False, allow_rewatc
         existing = candidates.get(details["id"], {})
         if not existing.get("series_starter"):
             candidates[details["id"]] = details
+    if partner is not None:
+        return {
+            "candidates": candidates,
+            "ratings": rated_movies,
+            "mean": mean_rating,
+            "sources": sources,
+            "watchlist_ids": watchlist_ids,
+        }
     movies = rank_movies(candidates.values(), rated_movies, mean_rating, sources, watchlist_ids, seen, max_runtime, allow_rewatches,
                        limit=shortlist_limit if candidate_pool else 12, max_age_rating=max_age_rating, diversify=not candidate_pool)
     sample_label = "film" if len(rated_movies) == 1 else "films"

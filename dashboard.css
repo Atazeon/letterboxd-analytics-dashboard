@@ -85,10 +85,12 @@
     [data-testid="stMainBlockContainer"] { padding-top: 2rem; }
     .movie-card-grid { grid-template-columns: minmax(0, 1fr); }
     [data-testid="stForm"] [data-testid="stHorizontalBlock"],
+    .st-key-pair_summaries [data-testid="stHorizontalBlock"],
     .st-key-diary_charts [data-testid="stHorizontalBlock"] {
         flex-direction: column;
     }
     [data-testid="stForm"] [data-testid="stColumn"],
+    .st-key-pair_summaries [data-testid="stColumn"],
     .st-key-diary_charts [data-testid="stColumn"] {
         width: 100% !important;
         flex: auto !important;

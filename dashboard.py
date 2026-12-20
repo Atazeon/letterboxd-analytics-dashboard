@@ -10,6 +10,7 @@ from dotenv import load_dotenv
 from movie_metadata import MetadataError, fetch_movie_metadata
 
 from export_profile import read_profile
+from pairing_ui import render_pairing
 from recommendation_ui import render_recommendations
 from saved_profile_ui import offer_delete_profile, offer_save_profile, profile_store, render_profile_summary
 
@@ -115,6 +116,8 @@ if submitted:
         selection = ("example",)
     st.session_state["diary_source"] = selection
     st.session_state.pop("recommendations", None)
+
+render_pairing(get_api_key())
 
 selection = st.session_state.get("diary_source")
 if selection is None:

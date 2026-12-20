@@ -45,7 +45,7 @@ def offer_save_profile(store, content, profile, diary, context):
             username = export_username(content)
             with st.form(f"save_profile_{context}", clear_on_submit=True):
                 st.write(f"Save as **{username}**")
-                st.caption("Anyone with this username can load the saved diary, including watched dates, and use it for recommendations. A ZIP with the same username can replace it.")
+                st.caption("Anyone with this username can load the saved diary, including watched dates, and use it for recommendations and movie-night pairing. A ZIP with the same username can replace it.")
                 share_watchlist = st.checkbox("Include my watchlist")
                 consent = st.checkbox("Allow anyone with my username to load this profile")
                 submitted = st.form_submit_button("Save profile")

@@ -55,19 +55,22 @@ def render_recommendations(profile, context, api_key):
         st.caption("Choose your settings, then find recommendations. Your ratings stay in this session; TMDB receives only movie lookup requests.")
         return
     result = saved["result"]
+    render_movie_batches(result, saved["batches"], profile["watched"], api_key, context)
+
+
+def render_movie_batches(result, batches, watched_films, api_key, context):
     for note in result["notes"]:
         st.caption(note)
     if not result["movies"]:
         return
     st.caption("These are taste-based suggestions, not predicted ratings. Community scores below come from TMDB.")
-    batches = saved["batches"]
     shown = [movie for batch in batches for movie in batch]
     if not shown:
         st.caption("Fewer than two varied picks match these settings. Try broadening your filters.")
         return
     next_batch = recommendation_batch(result["movies"], shown)
 
-    watched = watched_index(profile["watched"])
+    watched = watched_index(watched_films) if watched_films is not None else None
     for batch in batches:
         cards = [movie_card(movie, watched, api_key) for movie in batch]
         st.html('<div class="movie-card-grid">' + "".join(cards) + "</div>")
@@ -94,7 +97,7 @@ def movie_card(movie, watched, api_key):
     rating = movie.get("age_rating") or "Age rating unavailable"
     reasons = list(movie["reasons"])
     collection = movie.get("belongs_to_collection") or {}
-    if collection.get("id"):
+    if watched is not None and collection.get("id"):
         try:
             series = public_movie_data(f"collection/{collection['id']}", (), api_key)
             note = franchise_note(movie, series.get("parts", []), watched)
