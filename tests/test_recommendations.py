@@ -167,6 +167,29 @@ class RecommendationTests(unittest.TestCase):
         result = recommend(profile, self.fake_catalog(), exclude_watchlist=True)
         self.assertEqual([item['title'] for item in result['movies']], ['Other pick'])
 
+    def test_discovery_broadens_the_pool_without_returning_watched_films(self):
+        profile = {
+            "rated": [film("Favorite")],
+            "watched": [film("Favorite"), film("Seen", 2002)],
+            "watchlist": [film("Watchlist pick", 2003)],
+        }
+        unseen = movie(7, "Discovered film", 2006)
+        base_catalog = self.fake_catalog()
+
+        def get(path, **params):
+            if path == "discover/movie":
+                return {"results": [unseen, movie(2, "Seen", 2002)]}
+            if path == "movie/7":
+                return unseen
+            return base_catalog(path, **params)
+
+        result = recommend(profile, get, candidate_pool=True)
+        titles = {item["title"] for item in result["movies"]}
+        self.assertIn("Discovered film", titles)
+        self.assertNotIn("Seen", titles)
+        watchlist = recommend(profile, get, candidate_pool=True, watchlist_only=True)
+        self.assertEqual([item["title"] for item in watchlist["movies"]], ["Watchlist pick"])
+
     def test_no_rating_history_asks_for_favorites(self):
         result=recommend({'rated':[],'watched':[],'watchlist':[]},lambda *args: self.fail('No API request expected'))
         self.assertFalse(result['movies'])

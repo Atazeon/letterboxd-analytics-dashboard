@@ -1,7 +1,7 @@
 from collections import Counter, defaultdict
 from datetime import date
 
-from movie_metadata import find_movie, movie_names, title_key
+from movie_metadata import MetadataError, find_movie, movie_names, title_key
 
 
 def resolve_movie(film, get):
@@ -233,12 +233,33 @@ def recommend(profile, get, max_runtime=None, watchlist_only=False, allow_rewatc
         notes.append("Searched the 50 most recently added eligible films on your watchlist.")
     if not matched_positive_ids:
         return {"movies": [], "notes": ["Your favorite films couldn't be matched on TMDB. Try adding another favorite."]}
-    eligible = [movie for movie in candidate_ids.values() if (allow_rewatches or movie["id"] not in matched_positive_ids and not watched_movie(movie, seen)) and (not watchlist_only or movie["id"] in watchlist_ids)]
     genre_affinity = Counter()
     for movie, rating in rated_movies:
         weight = max(rating - mean_rating, 0.5) if rating >= max(3, mean_rating) else min(rating - mean_rating, 0)
         for genre in movie.get("genres", []):
             genre_affinity[genre["id"]] += weight
+    discovery_groups = []
+    if candidate_pool and not watchlist_only:
+        report("Finding a wider mix of films you might like")
+        favorite_directors = Counter(
+            director for movie, _ in rated_movies if movie["id"] in matched_positive_ids
+            for director, _ in features(movie)["directors"]
+        )
+        queries = [
+            {"with_genres": genre} for genre, weight in genre_affinity.most_common(8) if weight > 0
+        ] + [{"with_crew": person} for person, _ in favorite_directors.most_common(3)]
+        for query in queries:
+            try:
+                results = get("discover/movie", **query, sort_by="vote_average.desc",
+                              **{"vote_count.gte": 150}).get("results", [])
+            except MetadataError:
+                break
+            discovery_groups.append({movie["id"] for movie in results})
+            for movie in results:
+                candidate_ids.setdefault(movie["id"], movie)
+
+    eligible = [movie for movie in candidate_ids.values() if (allow_rewatches or movie["id"] not in matched_positive_ids and not watched_movie(movie, seen)) and (not watchlist_only or movie["id"] in watchlist_ids)]
+
     def initial_score(movie):
         genres = movie.get("genre_ids", [])
         votes = max(0, movie.get("vote_count", 0))
@@ -249,12 +270,16 @@ def recommend(profile, get, max_runtime=None, watchlist_only=False, allow_rewatc
     eligible = [movie for movie in eligible if not watched_movie(movie, watchlist_keys)]
     eligible.sort(key=initial_score, reverse=True)
     shortlist = {}
+    for group in discovery_groups:
+        for candidate in [movie for movie in eligible if movie["id"] in group][:4]:
+            shortlist[candidate["id"]] = candidate
+    shortlist_limit = 84 if discovery_groups else 60
     for movie, rating in rated_movies:
         if movie["id"] in matched_positive_ids:
             for candidate in [item for item in eligible if movie["title"] in sources.get(item["id"], [])][:5]:
                 shortlist[candidate["id"]] = candidate
     for candidate in eligible:
-        if len(shortlist) >= 60:
+        if len(shortlist) >= shortlist_limit:
             break
         shortlist[candidate["id"]] = candidate
     candidates = []
@@ -264,7 +289,7 @@ def recommend(profile, get, max_runtime=None, watchlist_only=False, allow_rewatc
         if not watched_movie(details, watchlist_keys):
             candidates.append(details)
     movies = rank_movies(candidates, rated_movies, mean_rating, sources, watchlist_ids, seen, max_runtime, allow_rewatches,
-                       limit=60 if candidate_pool else 12, max_age_rating=max_age_rating, diversify=not candidate_pool)
+                       limit=shortlist_limit if candidate_pool else 12, max_age_rating=max_age_rating, diversify=not candidate_pool)
     sample_label = "film" if len(rated_movies) == 1 else "films"
     notes.insert(0, f"Based on {len(rated_movies)} matched {sample_label}, with your full rating history as the baseline.")
     if not movies:
