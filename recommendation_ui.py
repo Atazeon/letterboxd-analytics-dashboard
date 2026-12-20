@@ -13,8 +13,7 @@ def public_movie_data(path, params, _api_key):
 
 
 def render_recommendations(profile, context, api_key, full_export=False):
-    st.subheader("Find your next movie")
-    st.write("Picks based on films you liked, with a reason for each recommendation.")
+    st.subheader("Find your next movie", anchor=False)
     st.caption(f"Rated films: {len(profile['rated'])} · Watched films: {len(profile['watched'])} · Watchlist: {len(profile['watchlist'])}")
     if not full_export:
         st.info("This profile uses diary entries only. A full Letterboxd ZIP also includes ratings, watched films without diary entries, and your watchlist.")
@@ -33,7 +32,7 @@ def render_recommendations(profile, context, api_key, full_export=False):
         exclude_watchlist = bool(profile["watchlist"]) and watchlist_filter == "Exclude watchlist films"
         allow_rewatches = st.checkbox("Allow rewatches")
         favorites = st.text_area("Add favorite films (optional)", placeholder="Arrival (2016)\nSpirited Away (2001)", help="Up to three films, one per line, with the release year in parentheses. These are treated as favorites and excluded from unseen picks.")
-        submitted = st.form_submit_button("Find recommendations", type="primary")
+        submitted = st.form_submit_button("Find recommendations", type="primary", width="stretch")
     fingerprint = hashlib.sha256(repr((context, age_rating, watchlist_only, exclude_watchlist, allow_rewatches, favorites)).encode()).hexdigest()
     if submitted:
         st.session_state.pop("recommendations", None)
@@ -87,19 +86,6 @@ def render_recommendations(profile, context, api_key, full_export=False):
     shown = [movie for batch in batches for movie in batch]
     next_batch = recommendation_batch(result["movies"], shown)
 
-    st.html("""
-        <style>
-            @media (max-width: 680px) {
-                .st-key-recommendation_cards [data-testid="stHorizontalBlock"] {
-                    flex-direction: column;
-                }
-                .st-key-recommendation_cards [data-testid="stColumn"] {
-                    width: 100% !important;
-                    flex: auto !important;
-                }
-            }
-        </style>
-    """)
     watched = watched_index(profile["watched"])
     with st.container(key="recommendation_cards"):
         for batch in batches:
@@ -109,7 +95,7 @@ def render_recommendations(profile, context, api_key, full_export=False):
                         with st.container(border=True):
                             poster = movie.get("poster_path")
                             if poster:
-                                st.image("https://image.tmdb.org/t/p/w500" + poster, width=220)
+                                st.image("https://image.tmdb.org/t/p/w500" + poster, width=168)
                             st.subheader(f"{movie['title']} ({movie['release_date'][:4]})", anchor=False)
                             runtime = movie.get("runtime")
                             runtime_text = f"{runtime} min" if runtime else "Runtime unavailable"
@@ -132,21 +118,6 @@ def render_recommendations(profile, context, api_key, full_export=False):
                                 st.write(overview)
                             movie_id = int(movie["id"])
                             st.html(f"""
-                                <style>
-                                    .movie-site-links {{
-                                        display: flex;
-                                        flex-wrap: wrap;
-                                        gap: .5rem;
-                                    }}
-                                    .movie-site-links a {{
-                                        display: inline-block;
-                                        max-width: 100%;
-                                        padding: .35rem .65rem;
-                                        border: 1px solid currentColor;
-                                        border-radius: .5rem;
-                                        overflow-wrap: anywhere;
-                                    }}
-                                </style>
                                 <div class="movie-site-links">
                                     <a href="https://letterboxd.com/tmdb/{movie_id}" target="_blank"
                                        rel="noopener noreferrer">Letterboxd <span aria-hidden="true">↗</span></a>

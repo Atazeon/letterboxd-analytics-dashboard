@@ -18,8 +18,9 @@ from diary_data import add_known_metadata, normalize_diary, read_export
 load_dotenv(Path(__file__).with_name(".env"))
 
 st.set_page_config(page_title="Letterboxd Analytics", layout="wide")
+st.html(Path(__file__).with_name("dashboard.css").read_text())
 st.title("Letterboxd Analytics")
-st.write("A closer look at what you've been watching.")
+st.caption("Explore your film diary and find your next watch.")
 
 example_path = Path(__file__).with_name("final_enriched_diary.csv")
 
@@ -92,12 +93,15 @@ def enrich_upload(frame, fingerprint):
     return result
 
 
-st.subheader("Upload or load a diary")
 with st.form("diary_input"):
-    upload = st.file_uploader("Letterboxd export ZIP", type=["zip"], help="Download your ZIP from Letterboxd under Settings → Import & Export. Limit 20 MB.")
-    username = st.text_input("Saved Letterboxd username")
+    st.subheader("Open your diary", anchor=False)
+    upload_column, username_column = st.columns(2)
+    with upload_column:
+        upload = st.file_uploader("Letterboxd export ZIP", type=["zip"], help="Download your ZIP from Letterboxd under Settings → Import & Export. Limit 20 MB.")
+    with username_column:
+        username = st.text_input("Saved Letterboxd username")
     st.caption("Leave both fields blank and select Open diary to try Atazeon’s example.")
-    submitted = st.form_submit_button("Open diary", type="primary")
+    submitted = st.form_submit_button("Open diary", type="primary", width="stretch")
 
 if submitted:
     if upload is not None and username.strip():
@@ -177,48 +181,49 @@ else:
     st.stop()
 
 st.divider()
-st.subheader("Quick stats")
+st.subheader("Diary overview", anchor=False)
 ratings = df["Rating"].dropna()
-col1, col2, col3, col4 = st.columns(4)
-col1.metric("Diary entries", len(df))
-col2.metric("Average rating", f"{ratings.mean():.2f} / 5" if not ratings.empty else "Not rated")
-col3.metric("Films rated 5 stars", int(df["Rating"].eq(5).sum()))
-col4.metric("Hours watched", f"{df['Runtime'].sum() / 60:.1f}" if df["Runtime"].notna().any() else "Unavailable")
+col1, col2, col3, col4 = st.columns(4, gap="small")
+col1.metric("Diary entries", len(df), border=True)
+col2.metric("Average rating", f"{ratings.mean():.2f} / 5" if not ratings.empty else "Not rated", border=True)
+col3.metric("Films rated 5 stars", int(df["Rating"].eq(5).sum()), border=True)
+col4.metric("Hours watched", f"{df['Runtime'].sum() / 60:.1f}" if df["Runtime"].notna().any() else "Unavailable", border=True)
 
 runtime_count = int(df["Runtime"].notna().sum())
 genre_count = int(df["Genres"].notna().sum())
 if runtime_count < len(df) or genre_count < len(df):
     st.caption(f"Runtime available for {runtime_count} of {len(df)} entries; genres for {genre_count}. Some films couldn't be matched or have missing TMDB details. Hours and genre counts include only entries with that metadata. All entries count toward diary and rating statistics.")
 
-st.subheader("Watching habits")
-chart_col1, chart_col2 = st.columns(2)
-with chart_col1:
-    st.markdown("**Entries by month**")
-    dates = df["Watched Date"].dropna()
-    if dates.empty:
-        st.info("No valid watched dates in this diary.")
-    else:
-        months = dates.dt.to_period("M").value_counts().sort_index()
-        months = months.reindex(pd.period_range(months.index.min(), months.index.max(), freq="M"), fill_value=0)
-        months.index = months.index.astype(str)
-        st.bar_chart(months.rename("Entries"))
-    missing_dates = int(df["Watched Date"].isna().sum())
-    if missing_dates:
-        st.caption(f"{missing_dates} entries without valid watched dates are excluded from the monthly chart.")
-with chart_col2:
-    st.markdown("**Rating distribution**")
-    if ratings.empty:
-        st.info("No rated entries yet.")
-    else:
-        st.bar_chart(ratings.value_counts().sort_index().rename("Entries"))
+with st.container(key="diary_charts"):
+    st.subheader("Watching habits", anchor=False)
+    chart_col1, chart_col2 = st.columns(2)
+    with chart_col1, st.container(border=True):
+        st.markdown("**Entries by month**")
+        dates = df["Watched Date"].dropna()
+        if dates.empty:
+            st.info("No valid watched dates in this diary.")
+        else:
+            months = dates.dt.to_period("M").value_counts().sort_index()
+            months = months.reindex(pd.period_range(months.index.min(), months.index.max(), freq="M"), fill_value=0)
+            months.index = months.index.astype(str)
+            st.bar_chart(months.rename("Entries"), height=240)
+        missing_dates = int(df["Watched Date"].isna().sum())
+        if missing_dates:
+            st.caption(f"{missing_dates} entries without valid watched dates are excluded from the monthly chart.")
+    with chart_col2, st.container(border=True):
+        st.markdown("**Rating distribution**")
+        if ratings.empty:
+            st.info("No rated entries yet.")
+        else:
+            st.bar_chart(ratings.value_counts().sort_index().rename("Entries"), height=240)
 
-if genre_count:
-    st.markdown("**Top 10 genres**")
-    genres = df["Genres"].dropna().str.split(", ").explode().value_counts().head(10)
-    st.bar_chart(genres.rename("Entries"))
+    if genre_count:
+        with st.expander("Top 10 genres"):
+            genres = df["Genres"].dropna().str.split(", ").explode().value_counts().head(10)
+            st.bar_chart(genres.rename("Entries"))
 
 st.divider()
-st.subheader("Five-star favorites")
+st.subheader("Five-star favorites", anchor=False)
 favorites = df[df["Rating"].eq(5)].head(5)
 if favorites.empty:
     st.info("No five-star entries yet.")

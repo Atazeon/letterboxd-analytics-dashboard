@@ -1,2 +1,13 @@
 [server]
 maxUploadSize = 20
+
+[theme]
+base = "dark"
+primaryColor = "#68D7B0"
+backgroundColor = "#10151C"
+secondaryBackgroundColor = "#19232E"
+textColor = "#EEF3F7"
+borderColor = "#344454"
+chartCategoricalColors = ["#68D7B0", "#82B6F4", "#E6BC83"]
+showWidgetBorder = true
+baseRadius = "0.65rem"

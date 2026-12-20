@@ -1,0 +1,60 @@
+<style>
+[data-testid="stMainBlockContainer"] {
+    max-width: 72rem;
+    padding-top: 3rem;
+    padding-bottom: 3rem;
+}
+[data-testid="stBaseButton-primary"] {
+    color: #10151c;
+    font-weight: 600;
+}
+[data-testid="stMetric"] {
+    min-width: 0;
+    background: var(--secondary-background-color);
+}
+[data-testid="stHeadingWithActionElements"] h2,
+[data-testid="stHeadingWithActionElements"] h3 {
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+}
+.st-key-recommendation_cards [data-testid="stVerticalBlockBorderWrapper"] {
+    height: 100%;
+}
+.st-key-recommendation_cards img {
+    max-width: 100%;
+    border-radius: .45rem;
+}
+.movie-site-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+}
+.movie-site-links a {
+    display: inline-block;
+    max-width: 100%;
+    padding: .35rem .65rem;
+    border: 1px solid var(--border-color, #344454);
+    border-radius: .65rem;
+    overflow-wrap: anywhere;
+    text-decoration: none;
+}
+.movie-site-links a:hover,
+.movie-site-links a:focus-visible {
+    border-color: currentColor;
+    text-decoration: underline;
+}
+@media (max-width: 680px) {
+    [data-testid="stMainBlockContainer"] { padding-top: 2rem; }
+    [data-testid="stForm"] [data-testid="stHorizontalBlock"],
+    .st-key-recommendation_cards [data-testid="stHorizontalBlock"],
+    .st-key-diary_charts [data-testid="stHorizontalBlock"] {
+        flex-direction: column;
+    }
+    [data-testid="stForm"] [data-testid="stColumn"],
+    .st-key-recommendation_cards [data-testid="stColumn"],
+    .st-key-diary_charts [data-testid="stColumn"] {
+        width: 100% !important;
+        flex: auto !important;
+    }
+}
+</style>
