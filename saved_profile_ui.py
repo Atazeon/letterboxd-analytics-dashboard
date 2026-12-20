@@ -27,6 +27,16 @@ def profile_store():
     return open_store(url, hashlib.sha256(url.encode()).hexdigest())
 
 
+def render_profile_summary(username, profile, updated):
+    with st.container(border=True):
+        st.markdown(f"**{username}**")
+        st.caption(f"Last updated {updated:%b %d, %Y}")
+        watched, rated, watchlist = st.columns(3)
+        watched.metric("Watched films", len(profile["watched"]))
+        rated.metric("Rated films", len(profile["rated"]))
+        watchlist.metric("Watchlist films", len(profile["watchlist"]))
+
+
 def offer_save_profile(store, content, profile, diary, context):
     if store is None:
         return
@@ -50,6 +60,9 @@ def offer_save_profile(store, content, profile, diary, context):
                 if key:
                     st.write("Copy this key to delete the saved profile later.")
                     st.code(key)
+                saved = store.load(username)
+                if saved is not None:
+                    render_profile_summary(username, *saved)
         except ValueError as error:
             st.error(str(error))
         except psycopg.Error:

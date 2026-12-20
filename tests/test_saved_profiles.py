@@ -78,6 +78,11 @@ class SavedProfileTests(unittest.TestCase):
             app.text_input[0].set_value("example")
             app.button[0].click().run()
             self.assertFalse(app.exception)
-            self.assertEqual(app.metric[0].value, "1")
+            metrics = {metric.label: metric.value for metric in app.metric}
+            self.assertEqual(metrics["Diary entries"], "1")
+            self.assertEqual(metrics["Watched films"], "0")
+            self.assertEqual(metrics["Rated films"], "0")
+            self.assertEqual(metrics["Watchlist films"], "0")
+            self.assertTrue(any(caption.value.startswith("Last updated ") for caption in app.caption))
             self.assertTrue(any(button.label == "Find recommendations" for button in app.button))
             store.load.assert_called_once_with("example")

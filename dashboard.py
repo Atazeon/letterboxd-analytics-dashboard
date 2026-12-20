@@ -11,7 +11,7 @@ from movie_metadata import MetadataError, fetch_movie_metadata
 
 from export_profile import read_profile
 from recommendation_ui import render_recommendations
-from saved_profile_ui import offer_delete_profile, offer_save_profile, profile_store
+from saved_profile_ui import offer_delete_profile, offer_save_profile, profile_store, render_profile_summary
 
 from diary_data import add_known_metadata, normalize_diary, read_export
 
@@ -156,7 +156,7 @@ try:
             st.caption("Showing Atazeon’s example diary alongside the saved profile.")
         else:
             st.info("This older profile has recommendations. Upload a fresh ZIP and save it to add diary charts.")
-        st.caption(f"Saved profile for {username} · Updated {updated:%b %d, %Y}")
+        render_profile_summary(username, profile, updated)
         offer_delete_profile(store, username, context)
     else:
         content, filename = selection[1:]
