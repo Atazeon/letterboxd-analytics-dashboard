@@ -118,10 +118,9 @@ if submitted:
     st.session_state["diary_source"] = selection
     st.session_state.pop("recommendations", None)
 
-render_pairing(get_api_key())
-
 selection = st.session_state.get("diary_source")
 if selection is None:
+    render_pairing(get_api_key())
     st.stop()
 
 source = selection[0]
@@ -176,6 +175,8 @@ except ValueError as error:
 except psycopg.Error:
     st.error("Could not load the saved profile. Try again shortly.")
     st.stop()
+
+render_pairing(get_api_key(), username if source == "saved" else None)
 
 if df is not None and not df.empty:
     if source != "example" and df is not example:

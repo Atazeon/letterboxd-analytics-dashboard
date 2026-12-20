@@ -90,3 +90,21 @@ class PairingTests(unittest.TestCase):
             self.assertFalse(app.exception)
             engine.assert_called_once()
             self.assertTrue(any("Shared watchlist" in block.value for block in app.get("html")))
+
+
+    def test_loaded_diary_only_requires_the_friends_username(self):
+        store = MagicMock()
+        updated = datetime(2026, 12, 20, tzinfo=timezone.utc)
+        store.load.side_effect = lambda name: (self.profiles[name.lower() == "sam"], updated)
+        app_path = Path(__file__).resolve().parents[1] / "dashboard.py"
+        with patch("saved_profile_ui.profile_store", return_value=store), patch("pairing_ui.profile_store", return_value=store):
+            app = AppTest.from_file(str(app_path)).run()
+            app.text_input[0].set_value("Alex")
+            next(b for b in app.button if b.label == "Open diary").click().run()
+            self.assertFalse(app.exception)
+            self.assertTrue(next(c for c in app.checkbox if c.label == "Use my loaded profile").value)
+            self.assertTrue(all(field.label != "First saved username" for field in app.text_input))
+            next(field for field in app.text_input if field.label == "Friend’s saved username").set_value("Sam")
+            next(b for b in app.button if b.label == "Load both profiles").click().run()
+            self.assertFalse(app.exception)
+            self.assertEqual(app.session_state["movie_pair"]["names"], ("alex", "sam"))

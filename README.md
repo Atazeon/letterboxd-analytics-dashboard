@@ -21,7 +21,7 @@ To return later, enter your username in **Saved Letterboxd username** and select
 ## Movie night
 
 1. Save a profile for each person.
-2. Open **Movie night · Pair two profiles**, enter both Letterboxd usernames, and select **Load both profiles**.
+2. Open **Movie night · Pair two profiles**, enter both Letterboxd usernames, and select **Load both profiles**. If your saved diary is already open, **Use my loaded profile** fills your side of the pair.
 3. Check the last updated dates and film counts, then select **Find movie-night picks**.
 
 Picks are ranked by how well they fit both people, and each card gives a reason for each person. Films on both watchlists are flagged. By default, picks skip anything either person has seen. The rewatch option allows films one person has already seen. A sequel can appear once both people have watched the first film in its series.

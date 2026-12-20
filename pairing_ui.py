@@ -9,23 +9,31 @@ from saved_profile_ui import profile_store, render_profile_summary
 from saved_profiles import username_key
 
 
-def render_pairing(api_key):
+def render_pairing(api_key, loaded_username=None):
     with st.expander("Movie night · Pair two profiles"):
         st.markdown(
             "Find a movie that suits both of you.\n\n"
             "1. **Save both profiles.** Each person opens their Letterboxd ZIP in the diary above "
             "and selects **Save profile**. Already saved? Use your Letterboxd username.\n"
-            "2. **Load both usernames.** Check the **Last updated** dates and film counts "
+            "2. **Load the pair.** Use your loaded profile or enter both usernames. Check the **Last updated** dates and film counts "
             "to make sure you have the right profiles.\n"
             "3. **Find movie-night picks.** Choose an age limit if you want one, then generate picks. "
             "Each card explains why it fits each person and flags films on both watchlists."
         )
+        use_loaded = bool(loaded_username) and st.checkbox(
+            "Use my loaded profile", value=True, key=f"pair_use_loaded_{loaded_username.lower()}",
+        )
         with st.form("pair_profiles"):
-            first, second = st.columns(2)
-            with first:
-                first_name = st.text_input("First saved username")
-            with second:
-                second_name = st.text_input("Second saved username")
+            if use_loaded:
+                first_name = loaded_username
+                st.caption(f"Pairing with your loaded profile: {loaded_username}")
+                second_name = st.text_input("Friend’s saved username")
+            else:
+                first, second = st.columns(2)
+                with first:
+                    first_name = st.text_input("First saved username")
+                with second:
+                    second_name = st.text_input("Second saved username")
             loaded = st.form_submit_button("Load both profiles", width="stretch")
         if loaded:
             st.session_state.pop("movie_pair", None)
