@@ -28,7 +28,7 @@ Personalized results stay in the visitor's session. Only public movie API respon
 
 ## Movie night
 
-Open **Movie night · Pair two profiles** and enter two saved Letterboxd usernames. Check the profile summaries, then select **Find movie-night picks**. Each card explains why it fits both people. The engine ranks by the weaker of the two taste scores and uses shared watchlist interest as a tiebreaker. Only watchlists included when saving are used.
+Open **Movie night · Pair two profiles** and enter two saved Letterboxd usernames. Check the profile summaries, then select **Find movie-night picks**. Each card explains why it fits both people. The engine ranks by the weaker of the two taste scores and uses shared watchlist interest as a tiebreaker. Movie night uses the watchlists from the saved exports.
 
 Picks skip anything either person watched by default. The optional rewatch filter permits a film one person has seen. Sequels require both people to have seen the first film. Picks arrive in groups of four or two with no repeated titles. Each person needs at least one qualifying rating in their saved export.
 
@@ -87,4 +87,4 @@ This product uses the TMDB API but is not endorsed or certified by TMDB.
 
 Set `PROFILE_DATABASE_URL` to a PostgreSQL connection string in the app's private environment or Streamlit Secrets, with TLS enabled for a hosted database. The database role needs permission to create and use the `letterboxd_profiles` table. Saved profiles become available when the database is configured.
 
-Under **Upload or load a diary**, upload the full Letterboxd ZIP and select **Save profile** to make it available by username. Keep the management key shown on first save. Upload a fresh ZIP with the same username to replace the saved profile. Anyone with a matching ZIP can replace it. Enter the key with the username to delete the profile. The watchlist is included by default. Uncheck Include my watchlist to leave it out. The database stores film information for recommendations, the username, and the last update time. Saving also stores the diary dates needed for charts. Raw ZIPs, reviews, and other account fields stay out of the database.
+Under **Upload or load a diary**, upload the full Letterboxd ZIP and select **Save profile** to make it available by username. Keep the management key shown on first save. Upload a fresh ZIP with the same username to replace the saved profile. Anyone with a matching ZIP can replace it. Enter the key with the username to delete the profile. Saving includes the watchlist from the export. The database stores film information for recommendations, the username, and the last update time. Saving also stores the diary dates needed for charts. Raw ZIPs, reviews, and other account fields stay out of the database.

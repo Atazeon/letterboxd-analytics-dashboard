@@ -45,13 +45,12 @@ def offer_save_profile(store, content, profile, diary, context):
             username = export_username(content)
             with st.form(f"save_profile_{context}", clear_on_submit=True):
                 st.write(f"Save as **{username}**")
-                st.caption("Anyone with this username can load the saved diary, including watched dates, and use it for recommendations and movie-night pairing. A ZIP with the same username can replace it.")
-                share_watchlist = st.checkbox("Include my watchlist", value=True)
+                st.caption("Anyone with this username can load the saved diary and use it, along with the saved watchlist, for recommendations and movie-night pairing. A ZIP with the same username can replace it.")
                 submitted = st.form_submit_button("Save profile")
             if submitted:
                 entries = diary[["Name", "Year", "Rating", "Watched Date"]].copy()
                 entries["Watched Date"] = entries["Watched Date"].dt.strftime("%Y-%m-%d")
-                key = store.save(username, profile, share_watchlist, json.loads(entries.to_json(orient="records")))
+                key = store.save(username, profile, share_watchlist=True, diary=json.loads(entries.to_json(orient="records")))
                 st.success(f"Saved {username}.")
                 if key:
                     st.write("Copy this key to delete the saved profile later.")
