@@ -223,10 +223,10 @@ class RecommendationTests(unittest.TestCase):
             next(button for button in app.button if button.label=='Find recommendations').click().run()
             self.assertFalse(app.exception)
             self.assertEqual(engine.call_count,1)
-            self.assertTrue(any('Recommendation (2004)' in heading.value for heading in app.subheader))
+            self.assertTrue(any('Recommendation (2004)' in block.value for block in app.get('html')))
             other=AppTest.from_file(script).run()
             other.button[0].click().run()
-            self.assertFalse(any('Recommendation (2004)' in heading.value for heading in other.subheader))
+            self.assertFalse(any('Recommendation (2004)' in block.value for block in other.get('html')))
 
     def test_watchlist_filter_resets_when_switching_to_example(self):
         buffer=io.BytesIO()

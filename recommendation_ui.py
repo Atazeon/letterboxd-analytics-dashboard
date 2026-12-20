@@ -1,4 +1,5 @@
 import hashlib
+from html import escape
 
 import streamlit as st
 
@@ -66,46 +67,9 @@ def render_recommendations(profile, context, api_key, full_export=False):
     next_batch = recommendation_batch(result["movies"], shown)
 
     watched = watched_index(profile["watched"])
-    with st.container(key="recommendation_cards"):
-        for batch in batches:
-            for start in range(0, len(batch), 2):
-                for column, movie in zip(st.columns(2), batch[start:start + 2]):
-                    with column:
-                        with st.container(border=True):
-                            poster = movie.get("poster_path")
-                            if poster:
-                                st.image("https://image.tmdb.org/t/p/w500" + poster, width=168)
-                            else:
-                                st.html('<div class="movie-poster-placeholder">No poster available</div>')
-                            st.subheader(f"{movie['title']} ({movie['release_date'][:4]})", anchor=False)
-                            runtime = movie.get("runtime")
-                            runtime_text = f"{runtime} min" if runtime else "Runtime unavailable"
-                            score = f"TMDB {movie['vote_average']:.1f}/10" if movie.get("vote_count", 0) > 0 else "No TMDB rating yet"
-                            rating = movie.get("age_rating") or "Age rating unavailable"
-                            st.caption(f"{rating} · {runtime_text} · {score}")
-                            collection = movie.get("belongs_to_collection") or {}
-                            if collection.get("id"):
-                                try:
-                                    series = public_movie_data(f"collection/{collection['id']}", (), api_key)
-                                    note = franchise_note(movie, series.get("parts", []), watched)
-                                    if note:
-                                        st.write(note)
-                                except MetadataError:
-                                    pass
-                            for reason in movie["reasons"]:
-                                st.write(reason)
-                            overview = movie.get("overview") or "No synopsis available."
-                            with st.expander("Synopsis"):
-                                st.write(overview)
-                            movie_id = int(movie["id"])
-                            st.html(f"""
-                                <div class="movie-site-links">
-                                    <a href="https://letterboxd.com/tmdb/{movie_id}" target="_blank"
-                                       rel="noopener noreferrer">Letterboxd <span aria-hidden="true">↗</span></a>
-                                    <a href="https://www.themoviedb.org/movie/{movie_id}" target="_blank"
-                                       rel="noopener noreferrer">TMDB <span aria-hidden="true">↗</span></a>
-                                </div>
-                            """)
+    for batch in batches:
+        cards = [movie_card(movie, watched, api_key) for movie in batch]
+        st.html('<div class="movie-card-grid">' + "".join(cards) + "</div>")
 
     if next_batch:
         if st.button("More recommendations", key=f"more_{context}", width="stretch"):
@@ -113,3 +77,46 @@ def render_recommendations(profile, context, api_key, full_export=False):
             st.rerun()
     else:
         st.caption("No more varied picks with these settings.")
+
+
+
+def movie_card(movie, watched, api_key):
+    movie_id = int(movie["id"])
+    title = escape(f"{movie['title']} ({movie['release_date'][:4]})")
+    poster = movie.get("poster_path")
+    image = (
+        f'<img class="movie-poster" src="https://image.tmdb.org/t/p/w500{escape(poster, quote=True)}" alt="">'
+        if poster else '<div class="movie-poster movie-poster-placeholder">No poster available</div>'
+    )
+    runtime = f"{movie['runtime']} min" if movie.get("runtime") else "Runtime unavailable"
+    score = f"TMDB {movie['vote_average']:.1f}/10" if movie.get("vote_count", 0) > 0 else "No TMDB rating yet"
+    rating = movie.get("age_rating") or "Age rating unavailable"
+    reasons = list(movie["reasons"])
+    collection = movie.get("belongs_to_collection") or {}
+    if collection.get("id"):
+        try:
+            series = public_movie_data(f"collection/{collection['id']}", (), api_key)
+            note = franchise_note(movie, series.get("parts", []), watched)
+            if note:
+                reasons.insert(0, note)
+        except MetadataError:
+            pass
+    explanation = "".join(f"<p>{escape(reason)}</p>" for reason in reasons)
+    synopsis = escape(movie.get("overview") or "No synopsis available.")
+    return f"""
+        <article class="movie-card">
+            {image}
+            <h3>{title}</h3>
+            <p class="movie-meta">{escape(f'{rating} · {runtime} · {score}')}</p>
+            {explanation}
+            <div class="movie-card-actions">
+                <details><summary>Synopsis</summary><p>{synopsis}</p></details>
+                <div class="movie-site-links">
+                    <a href="https://letterboxd.com/tmdb/{movie_id}" target="_blank"
+                       rel="noopener noreferrer">Letterboxd <span aria-hidden="true">↗</span></a>
+                    <a href="https://www.themoviedb.org/movie/{movie_id}" target="_blank"
+                       rel="noopener noreferrer">TMDB <span aria-hidden="true">↗</span></a>
+                </div>
+            </div>
+        </article>
+    """

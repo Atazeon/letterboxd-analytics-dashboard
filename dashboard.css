@@ -17,16 +17,28 @@
     line-height: 1.2;
     overflow-wrap: anywhere;
 }
-.st-key-recommendation_cards [data-testid="stColumn"] {
-    align-self: stretch;
+.movie-card-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+    gap: 1rem;
 }
-.st-key-recommendation_cards [data-testid="stColumn"] > [data-testid="stVerticalBlock"],
-.st-key-recommendation_cards [data-testid="stVerticalBlockBorderWrapper"],
-.st-key-recommendation_cards [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .movie-site-links) {
-    height: 100%;
+.movie-card {
+    display: flex;
+    flex-direction: column;
+    gap: .75rem;
+    min-width: 0;
+    padding: 1rem;
+    border: 1px solid var(--border-color, #344454);
+    border-radius: .65rem;
+    overflow-wrap: anywhere;
 }
-.st-key-recommendation_cards [data-testid="stImage"] img,
-.st-key-recommendation_cards .movie-poster-placeholder {
+.movie-card h3, .movie-card p {
+    margin: 0;
+    padding: 0;
+}
+.movie-card .movie-meta { opacity: .75; }
+.movie-poster {
     width: 10.5rem;
     max-width: 100%;
     aspect-ratio: 2 / 3;
@@ -38,12 +50,18 @@
     place-items: center;
     background: var(--secondary-background-color);
 }
-.st-key-recommendation_cards [data-testid="stHeadingWithActionElements"] h3 {
-    min-block-size: 2.4em;
-}
-.st-key-recommendation_cards [data-testid="stElementContainer"]:has(.movie-site-links) {
+.movie-card-actions {
+    display: grid;
+    gap: .75rem;
     margin-top: auto;
 }
+.movie-card details {
+    border: 1px solid var(--border-color, #344454);
+    border-radius: .65rem;
+    padding: .5rem .65rem;
+}
+.movie-card summary { cursor: pointer; }
+.movie-card details p { margin-top: .5rem; }
 .movie-site-links {
     display: flex;
     flex-wrap: wrap;
@@ -65,13 +83,12 @@
 }
 @media (max-width: 680px) {
     [data-testid="stMainBlockContainer"] { padding-top: 2rem; }
+    .movie-card-grid { grid-template-columns: minmax(0, 1fr); }
     [data-testid="stForm"] [data-testid="stHorizontalBlock"],
-    .st-key-recommendation_cards [data-testid="stHorizontalBlock"],
     .st-key-diary_charts [data-testid="stHorizontalBlock"] {
         flex-direction: column;
     }
     [data-testid="stForm"] [data-testid="stColumn"],
-    .st-key-recommendation_cards [data-testid="stColumn"],
     .st-key-diary_charts [data-testid="stColumn"] {
         width: 100% !important;
         flex: auto !important;
