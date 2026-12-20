@@ -1,42 +1,36 @@
 # Letterboxd Analytics
 
-Explore your Letterboxd diary at [letterboxdanalytics.streamlit.app](https://letterboxdanalytics.streamlit.app/).
+Explore your viewing history, find your next film, or pick something to watch with a friend.
 
-Upload the ZIP from Letterboxd's [Settings → Data → Export your data](https://letterboxd.com/settings/data/). Leave the ZIP and username blank and select **Open diary** to explore the example.
+[Open the dashboard](https://letterboxdanalytics.streamlit.app/)
 
-The dashboard shows diary entries, average ratings, hours watched, monthly viewing trends, genre and rating distributions, and recent five-star favorites. Rewatches count separately. Unrated entries count toward the diary total but not the average rating.
+## Get started
 
-## Movie details
+1. Download your ZIP from Letterboxd under [Settings → Data → Export your data](https://letterboxd.com/settings/data/).
+2. Upload the ZIP and select **Open diary**. To try Atazeon’s example, leave both fields blank and select **Open diary**.
+3. Explore your ratings, monthly viewing trends, genres, and five-star favorites. Select **Find recommendations** for new picks based on your ratings and watchlist.
 
-Letterboxd's diary export doesn't contain posters, runtimes, or genres. The app reuses known movie metadata from the example dataset and looks up other films through TMDB. Only titles and release years are sent to TMDB. Each match must have the same title, original title, or a verified TMDB alternate title, and a release year within one year of the diary entry.
+You can set a maximum age rating, include or exclude watchlist films, and allow rewatches. Recommendations come in groups of four when possible, or two when the filters leave fewer varied picks. **More recommendations** adds another group without repeating titles.
 
-Lookups run in batches of up to 100 unique films. For larger diaries, use **Load more movie details** to continue. Results are reused for rewatches and cached for one day. Failed requests can be retried without losing the uploaded diary. Films that can't be matched still appear in diary and rating statistics; missing posters use text instead. Hours and genre counts use only entries with available metadata, and the dashboard reports coverage.
+## Saved profiles
 
-## Recommendations
+After opening your ZIP, expand **Save this profile** and select **Save profile**. The app reads your Letterboxd username from the export. Anyone who knows that username can load the saved diary, including watched dates, and use the profile’s ratings, watched history, and watchlist for recommendations.
 
-After opening a diary, select **Find recommendations**. The example uses Atazeon's diary, ratings, watched history, and watchlist.
-
-A full ZIP supplies `ratings.csv`, `watched.csv`, and `watchlist.csv` alongside the diary. Current ratings take precedence over older diary ratings. Rewatches count once in the taste profile, and watched but unrated films are excluded from unseen picks without being treated as likes or dislikes.
-
-The engine samples up to eight higher-rated films and four low-rated films, relative to your average across all uniquely rated films. It finds candidates through TMDB's related movies, genre and crew searches, and your watchlist, then weighs shared genres, directors, leading cast, languages, and decades. TMDB community ratings have a smaller influence. The candidate pool preserves picks from different favorites. Repeated franchises, directors, and source favorites receive a diversity penalty.
-
-Results arrive in batches of up to four films with posters, runtime, a synopsis, TMDB community ratings, and explanations. Filter by maximum age rating, include or exclude watchlist films, and optionally allow rewatches. G and PG share one option. The filter uses U.S. film and TV ratings first and falls back to approximate UK, Canadian, or Australian equivalents. R and NC-17 share the highest option. Films without a supported rating are skipped when you set a limit. Unreleased films and adult-flagged titles are excluded. These are suggestions, not predicted ratings or compatibility percentages.
-
-Lookups are bounded: up to 50 recent eligible watchlist films and 84 candidate detail checks per request. The screen reports how many rated films were matched and when the watchlist was sampled. If nothing matches, try broader filters or an export with more ratings.
-
-Personalized results stay in the visitor's session. Only public movie API responses are shared in the one-day metadata cache.
+To return later, enter your username in **Saved Letterboxd username** and select **Open diary**. A new ZIP with the same username replaces the saved data. Keep the management key shown on the first save. You’ll need it to delete the profile.
 
 ## Movie night
 
-Open **Movie night · Pair two profiles** and enter two saved Letterboxd usernames. Check the profile summaries, then select **Find movie-night picks**. Each card explains why it fits both people. The engine ranks by the weaker of the two taste scores and uses shared watchlist interest as a tiebreaker. Movie night uses the watchlists from the saved exports.
+1. Save a profile for each person.
+2. Open **Movie night · Pair two profiles**, enter both Letterboxd usernames, and select **Load both profiles**.
+3. Check the last updated dates and film counts, then select **Find movie-night picks**.
 
-Picks skip anything either person watched by default. The optional rewatch filter permits a film one person has seen. Sequels require both people to have seen the first film. Picks arrive in groups of four or two with no repeated titles. Each person needs at least one qualifying rating in their saved export.
+Picks are ranked by how well they fit both people, and each card gives a reason for each person. Films on both watchlists are flagged. By default, picks skip anything either person has seen. The rewatch option allows films one person has already seen. A sequel can appear once both people have watched the first film in its series.
 
-## Upload privacy
+## Data and movie details
 
-Uploads are held in memory for the visitor's Streamlit session. The app never writes uploaded diaries to disk or GitHub. Each visitor has separate upload state. The shared cache contains only movie metadata, not ratings, watched dates, reviews, or complete diaries.
+ZIP uploads stay in the current session unless you choose to save a profile. Saved profiles store the film data and diary dates needed by the app. The database stores no raw ZIPs, reviews, or unrelated account details.
 
-Diary charts read the active `diary.csv`. Recommendations also read the active ratings, watched, and watchlist CSV files. Reviews, deleted entries, and orphaned entries are ignored. Uploads and uncompressed diaries are limited to 20 MB; the additional recommendation files have a combined 20 MB uncompressed limit.
+TMDB provides posters, runtime, genres, and movie ratings. Films with missing details still count toward diary totals. Hours watched and genre charts use the entries for which those details are available. Rewatches count separately in the diary, and unrated films don’t count toward the average rating.
 
 ## Run locally
 
@@ -53,38 +47,14 @@ streamlit run dashboard.py
 
 On Windows, activate the environment with `.venv\Scripts\activate`.
 
-For automatic movie lookups, create a `.env` file in the repository root:
+For recommendations and movie lookups, set `TMDB_API_KEY` in a local `.env` file or in Streamlit Secrets. For saved profiles and Movie Night, set `PROFILE_DATABASE_URL` to a PostgreSQL connection string. Use TLS for hosted connections and a database role that can create and use the `letterboxd_profiles` table.
 
-```dotenv
-TMDB_API_KEY=your_tmdb_api_key
-```
+For Streamlit Community Cloud, use `dashboard.py` as the entry point and configure both values in **Settings → Secrets**. Keep credentials out of Git.
 
-The example diary charts work without a key. Recommendations require a TMDB key. Uploaded diaries still show ratings and viewing trends when TMDB is unavailable.
-
-## Streamlit deployment
-
-Deploy `dashboard.py` from the `main` branch. In Streamlit Community Cloud, open the app's **Settings → Secrets** and add:
-
-```toml
-TMDB_API_KEY = "your_tmdb_api_key"
-```
-
-Visitors do not need their own API keys. Keep `.env` and `.streamlit/secrets.toml` out of Git; both are ignored.
-
-## Update the example
-
-`diary.csv` and `final_enriched_diary.csv` are Atazeon's example data. To replace the example, update `diary.csv`, configure a TMDB key locally, and run `python api_test.py`. This overwrites `final_enriched_diary.csv`. Also refresh example-export.zip with the matching diary.csv, ratings.csv, watched.csv, and watchlist.csv. Visitor uploads never change these files.
-
-## Checks
+To refresh the bundled example, replace `diary.csv`, regenerate `final_enriched_diary.csv` with `python api_test.py`, and update `example-export.zip` with the matching diary, ratings, watched, and watchlist CSVs.
 
 ```bash
 python -m unittest discover -s tests -v
 ```
 
 This product uses the TMDB API but is not endorsed or certified by TMDB.
-
-## Saved profiles
-
-Set `PROFILE_DATABASE_URL` to a PostgreSQL connection string in the app's private environment or Streamlit Secrets, with TLS enabled for a hosted database. The database role needs permission to create and use the `letterboxd_profiles` table. Saved profiles become available when the database is configured.
-
-Under **Upload or load a diary**, upload the full Letterboxd ZIP and select **Save profile** to make it available by username. Keep the management key shown on first save. Upload a fresh ZIP with the same username to replace the saved profile. Anyone with a matching ZIP can replace it. Enter the key with the username to delete the profile. Saving includes the watchlist from the export. The database stores film information for recommendations, the username, and the last update time. Saving also stores the diary dates needed for charts. Raw ZIPs, reviews, and other account fields stay out of the database.
