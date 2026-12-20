@@ -2,7 +2,7 @@
 
 Explore your Letterboxd diary at [letterboxdanalytics.streamlit.app](https://letterboxdanalytics.streamlit.app/).
 
-Upload the ZIP from Letterboxd's **Settings → Import & Export → Export your data**. Leave the ZIP and username blank and select **Open diary** to explore the example.
+Upload the ZIP from Letterboxd's **Settings → Data → Export your data**. Leave the ZIP and username blank and select **Open diary** to explore the example.
 
 The dashboard shows diary entries, average ratings, hours watched, monthly viewing trends, genre and rating distributions, and recent five-star favorites. Rewatches count separately. Unrated entries count toward the diary total but not the average rating.
 
