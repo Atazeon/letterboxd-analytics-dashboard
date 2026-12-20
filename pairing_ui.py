@@ -11,6 +11,15 @@ from saved_profiles import username_key
 
 def render_pairing(api_key):
     with st.expander("Movie night · Pair two profiles"):
+        st.markdown(
+            "Find a movie that suits both of you.\n\n"
+            "1. **Save both profiles.** Each person opens their Letterboxd ZIP in the diary above "
+            "and selects **Save profile**. Already saved? Use your Letterboxd username.\n"
+            "2. **Load both usernames.** Check the **Last updated** dates and film counts "
+            "to make sure you have the right profiles.\n"
+            "3. **Find movie-night picks.** Choose an age limit if you want one, then generate picks. "
+            "Each card explains why it fits each person and flags films on both watchlists."
+        )
         with st.form("pair_profiles"):
             first, second = st.columns(2)
             with first:
@@ -54,7 +63,7 @@ def render_pairing(api_key):
         with st.form(f"pair_options_{context}"):
             rating = st.selectbox("Maximum age rating for movie night", ["Any rating", *AGE_RATINGS])
             rewatch = st.checkbox("Allow a rewatch for one person")
-            st.caption("By default, picks skip films either person has seen.")
+            st.caption("Picks start with films neither of you has watched. Turn on rewatches to include films one of you has seen. Use More recommendations for another set when available.")
             submitted = st.form_submit_button("Find movie-night picks", type="primary", width="stretch")
         if submitted:
             pair.pop("result", None)
