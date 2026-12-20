@@ -98,6 +98,7 @@ with st.form("diary_input"):
     upload_column, username_column = st.columns(2)
     with upload_column:
         upload = st.file_uploader("Letterboxd export ZIP", type=["zip"], help="Download your ZIP from Letterboxd under Settings → Data → Export your data. Limit 20 MB.")
+        st.caption("[Export your data on Letterboxd](https://letterboxd.com/settings/data/)")
     with username_column:
         username = st.text_input("Saved Letterboxd username")
     st.caption("Leave both fields blank and select Open diary to try Atazeon’s example.")
