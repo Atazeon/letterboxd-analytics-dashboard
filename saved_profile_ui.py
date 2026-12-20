@@ -47,12 +47,8 @@ def offer_save_profile(store, content, profile, diary, context):
                 st.write(f"Save as **{username}**")
                 st.caption("Anyone with this username can load the saved diary, including watched dates, and use it for recommendations and movie-night pairing. A ZIP with the same username can replace it.")
                 share_watchlist = st.checkbox("Include my watchlist")
-                consent = st.checkbox("Allow anyone with my username to load this profile")
                 submitted = st.form_submit_button("Save profile")
             if submitted:
-                if not consent:
-                    st.error("Confirm username access to save your profile.")
-                    return
                 entries = diary[["Name", "Year", "Rating", "Watched Date"]].copy()
                 entries["Watched Date"] = entries["Watched Date"].dt.strftime("%Y-%m-%d")
                 key = store.save(username, profile, share_watchlist, json.loads(entries.to_json(orient="records")))
