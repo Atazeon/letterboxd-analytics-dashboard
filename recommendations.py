@@ -339,3 +339,19 @@ def recommendation_batch(candidates, shown, limit=4):
 
     search(0, [], set())
     return best
+
+
+def franchise_note(movie, parts, watched):
+    release = movie.get("release_date") or ""
+    earlier = [
+        part for part in parts
+        if part["id"] != movie["id"] and part.get("release_date")
+        and part["release_date"] < release and part.get("title")
+    ]
+    if not earlier:
+        return None
+    previous = max(earlier, key=lambda part: part["release_date"])
+    title = previous["title"]
+    if watched_movie(previous, watched):
+        return f"Continue the series. You’ve already seen {title}, the previous film."
+    return f"This is a later entry in the series. Consider watching {title} first."

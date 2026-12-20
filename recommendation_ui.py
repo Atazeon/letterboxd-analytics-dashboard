@@ -4,7 +4,7 @@ import re
 import streamlit as st
 
 from movie_metadata import MetadataError, tmdb_get, title_key
-from recommendations import AGE_RATINGS, recommend, recommendation_batch
+from recommendations import AGE_RATINGS, franchise_note, recommend, recommendation_batch, watched_index
 
 
 @st.cache_data(ttl=86400, max_entries=2000, show_spinner=False)
@@ -100,6 +100,7 @@ def render_recommendations(profile, context, api_key, full_export=False):
             }
         </style>
     """)
+    watched = watched_index(profile["watched"])
     with st.container(key="recommendation_cards"):
         for batch in batches:
             for start in range(0, len(batch), 2):
@@ -115,6 +116,15 @@ def render_recommendations(profile, context, api_key, full_export=False):
                             score = f"TMDB {movie['vote_average']:.1f}/10" if movie.get("vote_count", 0) > 0 else "No TMDB rating yet"
                             rating = movie.get("age_rating") or "Age rating unavailable"
                             st.caption(f"{rating} · {runtime_text} · {score}")
+                            collection = movie.get("belongs_to_collection") or {}
+                            if collection.get("id"):
+                                try:
+                                    series = public_movie_data(f"collection/{collection['id']}", (), api_key)
+                                    note = franchise_note(movie, series.get("parts", []), watched)
+                                    if note:
+                                        st.write(note)
+                                except MetadataError:
+                                    pass
                             for reason in movie["reasons"]:
                                 st.write(reason)
                             overview = movie.get("overview") or "No synopsis available."

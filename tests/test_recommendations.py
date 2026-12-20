@@ -11,7 +11,7 @@ from streamlit.testing.v1 import AppTest
 from diary_data import normalize_diary
 from export_profile import make_profile, read_profile
 from movie_metadata import MetadataError
-from recommendations import movie_age_rating, rank_movies, recommend, recommendation_batch, resolve_movie, watched_movie
+from recommendations import franchise_note, movie_age_rating, rank_movies, recommend, recommendation_batch, resolve_movie, watched_movie
 
 
 def film(title, year=2000, rating=5, **kwargs):
@@ -246,6 +246,15 @@ class RecommendationTests(unittest.TestCase):
                 app.button[0].click().run()
             self.assertFalse(app.exception)
             self.assertEqual(app.selectbox[1].value, "Include watchlist films")
+
+    def test_franchise_note_uses_release_order_and_watched_history(self):
+        first = movie(1, "The Godfather", 1972)
+        second = movie(2, "The Godfather Part II", 1974)
+        third = movie(3, "The Godfather Part III", 1990)
+        parts = [third, second, first]
+        self.assertIsNone(franchise_note(first, parts, []))
+        self.assertIn("You’ve already seen The Godfather", franchise_note(second, parts, [film("The Godfather", 1972)]))
+        self.assertIn("watching The Godfather first", franchise_note(second, parts, []))
 
     def test_batches_are_varied_and_do_not_repeat(self):
         items = [
