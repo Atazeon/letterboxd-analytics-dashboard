@@ -21,17 +21,12 @@ def tmdb_get(path, api_key, **params):
             )
             if response.status_code in (401, 403):
                 raise MetadataError("Movie details are temporarily unavailable because the app's TMDB key needs attention.")
-            if response.status_code == 429 or response.status_code >= 500:
-                if attempt < 2:
-                    time.sleep(2 ** attempt)
-                    continue
             response.raise_for_status()
             return response.json()
         except (requests.RequestException, ValueError):
             if attempt == 2:
                 raise MetadataError("TMDB isn't responding right now. Your diary is still available; retry movie details in a moment.") from None
             time.sleep(2 ** attempt)
-    raise MetadataError("Movie details are temporarily unavailable.")
 
 
 def movie_names(movie):
@@ -45,12 +40,13 @@ def find_movie(title, year, get):
     results = get("search/movie", query=title).get("results", [])
     nearby = [movie for movie in results if movie.get("release_date", "")[:4].isdigit() and abs(int(movie["release_date"][:4]) - year) <= 1]
     nearby.sort(key=lambda movie: abs(int(movie["release_date"][:4]) - year))
+    normalized_title = title_key(title)
     for movie in nearby:
-        if title_key(title) in movie_names(movie):
+        if normalized_title in movie_names(movie):
             return movie
     for movie in nearby[:3]:
         aliases = get(f"movie/{movie['id']}/alternative_titles")
-        if any(title_key(alias.get("title", "")) == title_key(title) for alias in aliases.get("titles", [])):
+        if any(title_key(alias.get("title", "")) == normalized_title for alias in aliases.get("titles", [])):
             return movie
     return None
 

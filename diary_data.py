@@ -8,6 +8,15 @@ MAX_BYTES = 20 * 1024 * 1024
 METADATA_COLUMNS = ["Runtime", "Genres", "Poster_URL", "TMDB_Rating", "Language"]
 
 
+def active_export_members(archive):
+    ignored = {"deleted", "orphaned", "__macosx"}
+    return [
+        item for item in archive.infolist()
+        if not item.is_dir()
+        and not any(part.lower() in ignored for part in PurePosixPath(item.filename).parts[:-1])
+    ]
+
+
 def read_export(content, filename, allow_empty=False):
     if len(content) > MAX_BYTES:
         raise ValueError("Choose an export smaller than 20 MB.")
@@ -15,11 +24,8 @@ def read_export(content, filename, allow_empty=False):
         try:
             with ZipFile(BytesIO(content)) as archive:
                 candidates = [
-                    item for item in archive.infolist()
-                    if not item.is_dir()
-                    and PurePosixPath(item.filename).name.lower() == "diary.csv"
-                    and not {part.lower() for part in PurePosixPath(item.filename).parts[:-1]}
-                    & {"deleted", "orphaned", "__macosx"}
+                    item for item in active_export_members(archive)
+                    if PurePosixPath(item.filename).name.lower() == "diary.csv"
                 ]
                 if len(candidates) != 1:
                     raise ValueError("The ZIP must contain one diary.csv. Use the original Letterboxd export or upload diary.csv directly.")

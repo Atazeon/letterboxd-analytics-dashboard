@@ -4,7 +4,7 @@ from zipfile import BadZipFile, ZipFile
 
 import pandas as pd
 
-from diary_data import MAX_BYTES
+from diary_data import MAX_BYTES, active_export_members
 from movie_metadata import title_key
 
 
@@ -33,10 +33,12 @@ def unique_films(films):
 
 def make_profile(diary, ratings=None, watched=None, watchlist=None):
     diary_films = records(diary, "Watched Date")
-    diary_rated = [film for film in unique_films(diary_films) if film["rating"] is not None]
     current_ratings = records(ratings) if ratings is not None else []
-    rated = {(title_key(film["title"]), film["year"]): film for film in diary_rated} if ratings is None else {}
-    rated.update({(title_key(film["title"]), film["year"]): film for film in current_ratings if film["rating"] is not None})
+    rating_source = unique_films(diary_films) if ratings is None else current_ratings
+    rated = {
+        (title_key(film["title"]), film["year"]): film
+        for film in rating_source if film["rating"] is not None
+    }
     watched_films = records(watched) if watched is not None else []
     return {
         "rated": list(rated.values()),
@@ -53,7 +55,7 @@ def read_profile(content, filename, diary):
     tables = {}
     try:
         with ZipFile(BytesIO(content)) as archive:
-            active = [item for item in archive.infolist() if not item.is_dir() and not {p.lower() for p in PurePosixPath(item.filename).parts[:-1]} & {"deleted", "orphaned", "__macosx"}]
+            active = active_export_members(archive)
             diaries = [item for item in active if PurePosixPath(item.filename).name.lower() == "diary.csv"]
             if len(diaries) != 1:
                 raise ValueError("The ZIP must contain one active diary.csv.")

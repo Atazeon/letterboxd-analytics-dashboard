@@ -41,13 +41,12 @@ def get_api_key():
 
 
 def enrich_upload(frame, fingerprint):
-    if st.session_state.get("upload_fingerprint") != fingerprint:
-        st.session_state["upload_fingerprint"] = fingerprint
-        st.session_state["upload_metadata"] = {}
-        st.session_state["metadata_error"] = ""
-        st.session_state["metadata_started"] = False
+    state = st.session_state.get("diary_metadata")
+    if state is None or state["fingerprint"] != fingerprint:
+        state = {"fingerprint": fingerprint, "movies": {}, "error": "", "started": False}
+        st.session_state["diary_metadata"] = state
     api_key = get_api_key()
-    metadata = st.session_state["upload_metadata"]
+    metadata = state["movies"]
     pending = list(dict.fromkeys(
         (row["Name"], int(row["Year"])) for _, row in frame.iterrows()
         if pd.notna(row["Year"])
@@ -55,30 +54,30 @@ def enrich_upload(frame, fingerprint):
         and (row["Name"], int(row["Year"])) not in metadata
     ))
     retry = False
-    if st.session_state["metadata_error"]:
-        st.warning(st.session_state["metadata_error"])
+    if state["error"]:
+        st.warning(state["error"])
         retry = st.button("Retry movie details")
-    elif pending and st.session_state["metadata_started"] and api_key:
+    elif pending and state["started"] and api_key:
         retry = st.button(f"Load details for {min(len(pending), 100)} more films")
-    if api_key and pending and (not st.session_state["metadata_started"] or retry):
-        st.session_state["metadata_started"] = True
-        st.session_state["metadata_error"] = ""
+    if api_key and pending and (not state["started"] or retry):
+        state["started"] = True
+        state["error"] = ""
         batch = pending[:100]
         progress = st.progress(0, text="Finding movie details…")
         for index, (title, year) in enumerate(batch):
             try:
                 metadata[title, year] = movie_metadata(title, year, api_key)
             except MetadataError as error:
-                st.session_state["metadata_error"] = str(error)
+                state["error"] = str(error)
                 st.warning(str(error))
                 break
             progress.progress((index + 1) / len(batch), text=f"Finding movie details: {index + 1} of {len(batch)}")
         progress.empty()
         remaining = sum(key not in metadata for key in pending)
-        if remaining and not st.session_state["metadata_error"]:
+        if remaining and not state["error"]:
             st.info(f"{remaining} films still need a lookup. Select Load more movie details to continue.")
             if st.button("Load more movie details"):
-                st.session_state["metadata_started"] = False
+                state["started"] = False
                 st.rerun()
     elif pending and not api_key:
         st.warning("Movie details aren't configured on this app yet. Diary entries, ratings, and viewing trends are still available.")
@@ -104,14 +103,17 @@ with st.form("diary_input"):
     submitted = st.form_submit_button("Open diary", type="primary", width="stretch")
 
 if submitted:
-    if upload is not None and username.strip():
-        st.error("Choose either a ZIP or a saved username.")
-        st.stop()
-    st.session_state["diary_source"] = (
-        ("upload", upload.getvalue(), upload.name) if upload is not None
-        else ("saved", username.strip()) if username.strip()
-        else ("example",)
-    )
+    username = username.strip()
+    if upload is not None:
+        if username:
+            st.error("Choose either a ZIP or a saved username.")
+            st.stop()
+        selection = ("upload", upload.getvalue(), upload.name)
+    elif username:
+        selection = ("saved", username)
+    else:
+        selection = ("example",)
+    st.session_state["diary_source"] = selection
     st.session_state.pop("recommendations", None)
 
 selection = st.session_state.get("diary_source")
@@ -177,7 +179,7 @@ if df is not None and not df.empty:
 else:
     if df is not None:
         st.info("This export has no diary entries yet.")
-    render_recommendations(profile, context, get_api_key(), True)
+    render_recommendations(profile, context, get_api_key())
     st.stop()
 
 st.divider()
@@ -242,7 +244,7 @@ with st.expander("All diary entries"):
     st.dataframe(df[["Name", "Year", "Rating", "Watched Date"]], hide_index=True, width="stretch")
 
 st.divider()
-render_recommendations(profile, context, get_api_key(), True)
+render_recommendations(profile, context, get_api_key())
 
 st.caption("This product uses the TMDB API but is not endorsed or certified by TMDB.")
 st.link_button("Movie information from TMDB", "https://www.themoviedb.org/")

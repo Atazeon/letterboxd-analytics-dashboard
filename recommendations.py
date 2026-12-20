@@ -76,6 +76,18 @@ def movie_age_rating(movie):
     return tier, label if country == "US" else f"{label} ({country})"
 
 
+def taste_weight(rating, mean_rating):
+    difference = rating - mean_rating
+    if rating >= max(3, mean_rating):
+        return max(difference, 0.5)
+    return min(difference, 0)
+
+
+def community_quality(movie):
+    votes = max(0, movie.get("vote_count", 0))
+    return (movie.get("vote_average", 0) * votes + 6.5 * 500) / (votes + 500)
+
+
 def rank_movies(candidates, rated_movies, mean_rating, source_links, watchlist_ids, watched, max_runtime=None, allow_rewatches=False, today=None, limit=12, max_age_rating=None, diversify=True):
     today = today or date.today()
     watched = watched if isinstance(watched, set) else watched_index(watched)
@@ -83,11 +95,7 @@ def rank_movies(candidates, rated_movies, mean_rating, source_links, watchlist_i
     support = defaultdict(Counter)
     evidence = defaultdict(dict)
     for movie, rating in rated_movies:
-        weight = rating - mean_rating
-        if rating >= max(3, mean_rating):
-            weight = max(weight, 0.5)
-        elif weight >= 0:
-            weight = 0
+        weight = taste_weight(rating, mean_rating)
         for group, values in features(movie).items():
             for key, name in values:
                 affinity[group][key] += weight
@@ -135,9 +143,7 @@ def rank_movies(candidates, rated_movies, mean_rating, source_links, watchlist_i
         genre_matches = [name for key, name in movie_features["genres"] if key in evidence["genres"] and affinity["genres"].get(key, 0) > 0]
         if genre_matches:
             reasons.append("Shares " + " and ".join(genre_matches[:2]) + " with films you liked.")
-        votes = max(0, movie.get("vote_count", 0))
-        quality = (movie.get("vote_average", 0) * votes + 6.5 * 500) / (votes + 500)
-        score += (quality - 6.5) * 0.5
+        score += (community_quality(movie) - 6.5) * 0.5
         if not reasons:
             continue
         ranked.append({**movie, "age_rating": age_rating, "score": score, "reasons": reasons[:2], "features": movie_features})
@@ -237,7 +243,7 @@ def recommend(profile, get, max_runtime=None, watchlist_only=False, allow_rewatc
         return {"movies": [], "notes": ["Your highest-rated films couldn’t be matched on TMDB. A newer export with more ratings may help."]}
     genre_affinity = Counter()
     for movie, rating in rated_movies:
-        weight = max(rating - mean_rating, 0.5) if rating >= max(3, mean_rating) else min(rating - mean_rating, 0)
+        weight = taste_weight(rating, mean_rating)
         for genre in movie.get("genres", []):
             genre_affinity[genre["id"]] += weight
     discovery_groups = []
@@ -260,16 +266,18 @@ def recommend(profile, get, max_runtime=None, watchlist_only=False, allow_rewatc
             for movie in results:
                 candidate_ids.setdefault(movie["id"], movie)
 
-    eligible = [movie for movie in candidate_ids.values() if (allow_rewatches or movie["id"] not in matched_positive_ids and not watched_movie(movie, seen)) and (not watchlist_only or movie["id"] in watchlist_ids)]
+    eligible = [
+        movie for movie_id, movie in candidate_ids.items()
+        if (allow_rewatches or (movie_id not in matched_positive_ids and not watched_movie(movie, seen)))
+        and (not watchlist_only or movie_id in watchlist_ids)
+        and not watched_movie(movie, watchlist_keys)
+    ]
 
     def initial_score(movie):
         genres = movie.get("genre_ids", [])
-        votes = max(0, movie.get("vote_count", 0))
-        quality = (movie.get("vote_average", 0) * votes + 6.5 * 500) / (votes + 500)
         return (sum(genre_affinity[genre] for genre in genres) / max(len(genres), 1) * 0.1
                 + 0.35 * min(len(sources.get(movie["id"], [])), 3)
-                + 0.5 * (quality - 6.5) + 0.15 * (movie["id"] in watchlist_ids))
-    eligible = [movie for movie in eligible if not watched_movie(movie, watchlist_keys)]
+                + 0.5 * (community_quality(movie) - 6.5) + 0.15 * (movie["id"] in watchlist_ids))
     eligible.sort(key=initial_score, reverse=True)
     shortlist = {}
     for group in discovery_groups:

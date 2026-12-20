@@ -12,11 +12,9 @@ def public_movie_data(path, params, _api_key):
     return tmdb_get(path, _api_key, **dict(params))
 
 
-def render_recommendations(profile, context, api_key, full_export=False):
+def render_recommendations(profile, context, api_key):
     st.subheader("Find your next movie", anchor=False)
     st.caption(f"Rated films: {len(profile['rated'])} · Watched films: {len(profile['watched'])} · Watchlist: {len(profile['watchlist'])}")
-    if not full_export:
-        st.info("This profile uses diary entries only. A full Letterboxd ZIP also includes ratings, watched films without diary entries, and your watchlist.")
     with st.form(f"recommendation_options_{context}"):
         age_rating = st.selectbox(
             "Maximum age rating", ["Any rating", *AGE_RATINGS],
