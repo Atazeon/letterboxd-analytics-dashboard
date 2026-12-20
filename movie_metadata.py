@@ -8,6 +8,10 @@ class MetadataError(Exception):
     pass
 
 
+class MovieNotFound(MetadataError):
+    pass
+
+
 def title_key(title):
     return "".join(c for c in unicodedata.normalize("NFKD", title).casefold() if c.isalnum())
 
@@ -21,6 +25,8 @@ def tmdb_get(path, api_key, **params):
             )
             if response.status_code in (401, 403):
                 raise MetadataError("Movie details are temporarily unavailable because the app's TMDB key needs attention.")
+            if response.status_code == 404:
+                raise MovieNotFound("This title is no longer available on TMDB.")
             response.raise_for_status()
             return response.json()
         except (requests.RequestException, ValueError):
@@ -45,7 +51,10 @@ def find_movie(title, year, get):
         if normalized_title in movie_names(movie):
             return movie
     for movie in nearby[:3]:
-        aliases = get(f"movie/{movie['id']}/alternative_titles")
+        try:
+            aliases = get(f"movie/{movie['id']}/alternative_titles")
+        except MovieNotFound:
+            continue
         if any(title_key(alias.get("title", "")) == normalized_title for alias in aliases.get("titles", [])):
             return movie
     return None
@@ -55,7 +64,10 @@ def fetch_movie_metadata(title, year, api_key):
     best = find_movie(title, year, lambda path, **params: tmdb_get(path, api_key, **params))
     if best is None:
         return {}
-    details = tmdb_get(f"movie/{best['id']}", api_key)
+    try:
+        details = tmdb_get(f"movie/{best['id']}", api_key)
+    except MovieNotFound:
+        return {}
     poster = details.get("poster_path")
     return {
         "Runtime": details.get("runtime") or None,

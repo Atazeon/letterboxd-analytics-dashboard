@@ -32,6 +32,21 @@ class SavedProfileTests(unittest.TestCase):
         self.assertEqual(films.obj["watched"][0]["date"], "")
         self.assertEqual(films.obj["rated"][0]["rating"], 5)
 
+    def test_rating_order_survives_removing_dates(self):
+        store = ProfileStore("unused")
+        connection = MagicMock()
+        db = connection.__enter__.return_value
+        db.execute.return_value.fetchone.return_value = (True,)
+        rated = [
+            {"title": "Older", "year": 2000, "rating": 5, "date": "2020-01-01"},
+            {"title": "Newer", "year": 2001, "rating": 5, "date": "2026-01-01"},
+        ]
+        with patch.object(store, "connect", return_value=connection):
+            store.save("example", {"rated": rated}, False)
+        films = db.execute.call_args.args[1][2].obj["rated"]
+        self.assertEqual([film["title"] for film in films], ["Newer", "Older"])
+        self.assertTrue(all(film["date"] == "" for film in films))
+
     def test_replacing_profile_does_not_issue_a_new_deletion_key(self):
         store = ProfileStore("unused")
         connection = MagicMock()

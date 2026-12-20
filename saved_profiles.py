@@ -69,7 +69,7 @@ class ProfileStore:
                 {"title": film["title"], "year": film["year"],
                  "rating": float(film["rating"]) if group == "rated" else None,
                  "date": ""}
-                for film in entries
+                for film in sorted(entries, key=lambda item: item.get("date", ""), reverse=True)
             ] if group != "watchlist" or share_watchlist else []
             for group, entries in profile.items()
         }

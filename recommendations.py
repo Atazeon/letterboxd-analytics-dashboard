@@ -1,7 +1,7 @@
 from collections import Counter, defaultdict
 from datetime import date
 
-from movie_metadata import MetadataError, find_movie, movie_names, title_key
+from movie_metadata import MetadataError, MovieNotFound, find_movie, movie_names, title_key
 
 
 def resolve_movie(film, get):
@@ -213,7 +213,10 @@ def recommend(profile, get, max_runtime=None, watchlist_only=False, allow_rewatc
         match = resolve_movie(film, get)
         if not match:
             continue
-        movie = get(f"movie/{match['id']}", append_to_response="credits,recommendations,similar,alternative_titles")
+        try:
+            movie = get(f"movie/{match['id']}", append_to_response="credits,recommendations,similar,alternative_titles")
+        except MovieNotFound:
+            continue
         if movie["id"] in {item[0]["id"] for item in rated_movies}:
             continue
         rated_movies.append((movie, film["rating"]))
@@ -306,7 +309,10 @@ def recommend(profile, get, max_runtime=None, watchlist_only=False, allow_rewatc
     candidates = {}
     for index, match in enumerate(shortlist.values()):
         report(f"Comparing possible picks: {index + 1} of {len(shortlist)} films")
-        details = details_for(match["id"])
+        try:
+            details = details_for(match["id"])
+        except MovieNotFound:
+            continue
         if watched_movie(details, watchlist_keys):
             continue
         collection = (details.get("belongs_to_collection") or {}).get("id")

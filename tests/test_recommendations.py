@@ -10,7 +10,7 @@ from streamlit.testing.v1 import AppTest
 
 from diary_data import normalize_diary
 from export_profile import make_profile, read_profile
-from movie_metadata import MetadataError
+from movie_metadata import MetadataError, MovieNotFound
 from recommendations import franchise_note, movie_age_rating, rank_movies, recommend, recommendation_batch, resolve_movie, watched_movie
 
 
@@ -189,6 +189,21 @@ class RecommendationTests(unittest.TestCase):
         self.assertNotIn("Seen", titles)
         watchlist = recommend(profile, get, candidate_pool=True, watchlist_only=True)
         self.assertEqual([item["title"] for item in watchlist["movies"]], ["Watchlist pick"])
+
+    def test_missing_tmdb_candidate_does_not_abort_recommendations(self):
+        catalog = self.fake_catalog()
+
+        def get(path, **params):
+            if path == "movie/3":
+                raise MovieNotFound("Missing movie")
+            return catalog(path, **params)
+
+        profile = {
+            "rated": [film("Favorite")],
+            "watched": [film("Favorite"), film("Seen", 2002)],
+            "watchlist": [],
+        }
+        self.assertEqual([movie["id"] for movie in recommend(profile, get)["movies"]], [4])
 
     def test_no_rating_history_asks_for_ratings(self):
         result=recommend({'rated':[],'watched':[],'watchlist':[]},lambda *args: self.fail('No API request expected'))
