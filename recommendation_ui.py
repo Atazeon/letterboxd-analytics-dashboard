@@ -4,7 +4,7 @@ import re
 import streamlit as st
 
 from movie_metadata import MetadataError, tmdb_get, title_key
-from recommendations import AGE_RATINGS, recommend
+from recommendations import AGE_RATINGS, recommend, recommendation_batch
 
 
 @st.cache_data(ttl=86400, max_entries=2000, show_spinner=False)
@@ -63,7 +63,7 @@ def render_recommendations(profile, context, api_key, full_export=False):
                 active_profile,
                 lambda path, **params: public_movie_data(path, tuple(sorted(params.items())), api_key),
                 max_age_rating=None if age_rating == "Any rating" else age_rating, watchlist_only=watchlist_only, allow_rewatches=allow_rewatches,
-                progress=lambda text: progress.info(text), exclude_watchlist=exclude_watchlist,
+                progress=lambda text: progress.info(text), exclude_watchlist=exclude_watchlist, candidate_pool=True,
             )
         except MetadataError as error:
             st.warning(str(error))
@@ -71,7 +71,8 @@ def render_recommendations(profile, context, api_key, full_export=False):
             return
         finally:
             progress.empty()
-        st.session_state["recommendations"] = {"fingerprint": fingerprint, "result": result}
+        st.session_state["recommendations"] = {"fingerprint": fingerprint, "result": result,
+                                               "batches": [recommendation_batch(result["movies"], [])]}
     saved = st.session_state.get("recommendations", {})
     if saved.get("fingerprint") != fingerprint:
         st.caption("Choose your settings, then find recommendations. Your ratings stay in this session; TMDB receives only movie lookup requests.")
@@ -82,46 +83,71 @@ def render_recommendations(profile, context, api_key, full_export=False):
     if not result["movies"]:
         return
     st.caption("These are taste-based suggestions, not predicted ratings. Community scores below come from TMDB.")
-    movies = result["movies"]
-    for start in range(0, len(movies), 3):
-        for column, movie in zip(st.columns(3), movies[start:start + 3]):
-            with column:
-                with st.container(border=True):
-                    poster = movie.get("poster_path")
-                    if poster:
-                        st.image("https://image.tmdb.org/t/p/w500" + poster, width=220)
-                    st.subheader(f"{movie['title']} ({movie['release_date'][:4]})", anchor=False)
-                    runtime = movie.get("runtime")
-                    runtime_text = f"{runtime} min" if runtime else "Runtime unavailable"
-                    score = f"TMDB {movie['vote_average']:.1f}/10" if movie.get("vote_count", 0) > 0 else "No TMDB rating yet"
-                    rating = movie.get("age_rating") or "Age rating unavailable"
-                    st.caption(f"{rating} · {runtime_text} · {score}")
-                    for reason in movie["reasons"]:
-                        st.write(reason)
-                    overview = movie.get("overview") or "No synopsis available."
-                    with st.expander("Synopsis"):
-                        st.write(overview)
-                    movie_id = int(movie["id"])
-                    st.html(f"""
-                        <style>
-                            .movie-site-links {{
-                                display: flex;
-                                flex-wrap: wrap;
-                                gap: .5rem;
-                            }}
-                            .movie-site-links a {{
-                                display: inline-block;
-                                max-width: 100%;
-                                padding: .35rem .65rem;
-                                border: 1px solid currentColor;
-                                border-radius: .5rem;
-                                overflow-wrap: anywhere;
-                            }}
-                        </style>
-                        <div class="movie-site-links">
-                            <a href="https://letterboxd.com/tmdb/{movie_id}" target="_blank"
-                               rel="noopener noreferrer">Letterboxd <span aria-hidden="true">↗</span></a>
-                            <a href="https://www.themoviedb.org/movie/{movie_id}" target="_blank"
-                               rel="noopener noreferrer">TMDB <span aria-hidden="true">↗</span></a>
-                        </div>
-                    """)
+    batches = saved["batches"]
+    shown = [movie for batch in batches for movie in batch]
+    next_batch = recommendation_batch(result["movies"], shown)
+
+    st.html("""
+        <style>
+            @media (max-width: 680px) {
+                .st-key-recommendation_cards [data-testid="stHorizontalBlock"] {
+                    flex-direction: column;
+                }
+                .st-key-recommendation_cards [data-testid="stColumn"] {
+                    width: 100% !important;
+                    flex: auto !important;
+                }
+            }
+        </style>
+    """)
+    with st.container(key="recommendation_cards"):
+        for batch in batches:
+            for start in range(0, len(batch), 2):
+                for column, movie in zip(st.columns(2), batch[start:start + 2]):
+                    with column:
+                        with st.container(border=True):
+                            poster = movie.get("poster_path")
+                            if poster:
+                                st.image("https://image.tmdb.org/t/p/w500" + poster, width=220)
+                            st.subheader(f"{movie['title']} ({movie['release_date'][:4]})", anchor=False)
+                            runtime = movie.get("runtime")
+                            runtime_text = f"{runtime} min" if runtime else "Runtime unavailable"
+                            score = f"TMDB {movie['vote_average']:.1f}/10" if movie.get("vote_count", 0) > 0 else "No TMDB rating yet"
+                            rating = movie.get("age_rating") or "Age rating unavailable"
+                            st.caption(f"{rating} · {runtime_text} · {score}")
+                            for reason in movie["reasons"]:
+                                st.write(reason)
+                            overview = movie.get("overview") or "No synopsis available."
+                            with st.expander("Synopsis"):
+                                st.write(overview)
+                            movie_id = int(movie["id"])
+                            st.html(f"""
+                                <style>
+                                    .movie-site-links {{
+                                        display: flex;
+                                        flex-wrap: wrap;
+                                        gap: .5rem;
+                                    }}
+                                    .movie-site-links a {{
+                                        display: inline-block;
+                                        max-width: 100%;
+                                        padding: .35rem .65rem;
+                                        border: 1px solid currentColor;
+                                        border-radius: .5rem;
+                                        overflow-wrap: anywhere;
+                                    }}
+                                </style>
+                                <div class="movie-site-links">
+                                    <a href="https://letterboxd.com/tmdb/{movie_id}" target="_blank"
+                                       rel="noopener noreferrer">Letterboxd <span aria-hidden="true">↗</span></a>
+                                    <a href="https://www.themoviedb.org/movie/{movie_id}" target="_blank"
+                                       rel="noopener noreferrer">TMDB <span aria-hidden="true">↗</span></a>
+                                </div>
+                            """)
+
+    if next_batch:
+        if st.button("More recommendations", key=f"more_{context}"):
+            batches.append(next_batch)
+            st.rerun()
+    else:
+        st.caption("No more varied picks with these settings.")

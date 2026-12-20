@@ -63,7 +63,7 @@ class ProfileStore:
                 (username_key(username),),
             ).fetchone()
 
-    def save(self, username, profile, share_watchlist):
+    def save(self, username, profile, share_watchlist, diary=None):
         films = {
             group: [
                 {"title": film["title"], "year": film["year"],
@@ -73,6 +73,8 @@ class ProfileStore:
             ] if group != "watchlist" or share_watchlist else []
             for group, entries in profile.items()
         }
+        if diary is not None:
+            films["diary"] = diary
         key = secrets.token_urlsafe(32)
         digest = key_digest(key)
         with self.connect() as db:

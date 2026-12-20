@@ -69,20 +69,19 @@ class DiaryTests(unittest.TestCase):
         app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / 'dashboard.py')).run()
         self.assertFalse(app.exception)
         self.assertEqual(len(app.metric), 0)
-        app.button[1].click().run()
+        app.button[0].click().run()
         self.assertFalse(app.exception)
         self.assertEqual(app.metric[0].value, '81')
         self.assertEqual(app.metric[1].value, '3.73 / 5')
         other = AppTest.from_file(str(Path(__file__).resolve().parents[1] / 'dashboard.py')).run()
         self.assertEqual(len(other.metric), 0)
-        app.button[0].click().run()
-        self.assertEqual(len(app.metric), 0)
 
     def test_uploaded_new_movie_gets_metadata(self):
         upload = Upload((HEADER + 'Arrival,2016,5,2026-12-01\nArrival,2016,4,2026-12-02\n').encode())
         details = {'Runtime':116, 'Genres':'Drama, Science Fiction', 'Poster_URL':'https://image.tmdb.org/t/p/w500/a.jpg', 'TMDB_Rating':8, 'Language':'en'}
         with patch('streamlit.file_uploader', return_value=upload), patch('movie_metadata.fetch_movie_metadata', return_value=details) as fetch:
             app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / 'dashboard.py')).run(timeout=20)
+            app.button[0].click().run()
             self.assertFalse(app.exception)
             self.assertEqual(app.metric[0].value, '2')
             self.assertEqual(app.metric[1].value, '4.50 / 5')
@@ -95,6 +94,7 @@ class DiaryTests(unittest.TestCase):
         upload = Upload((HEADER + 'Unknown film,2026,5,2026-12-01\n').encode())
         with patch('streamlit.file_uploader', return_value=upload), patch('movie_metadata.fetch_movie_metadata', side_effect=MetadataError('TMDB unavailable')):
             app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / 'dashboard.py')).run(timeout=20)
+            app.button[0].click().run()
             self.assertFalse(app.exception)
             self.assertEqual(app.metric[0].value, '1')
             self.assertTrue(app.warning)
@@ -104,6 +104,7 @@ class DiaryTests(unittest.TestCase):
         upload.name = 'diary.csv'
         with patch('streamlit.file_uploader', return_value=upload):
             app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / 'dashboard.py')).run()
+            app.button[0].click().run()
             self.assertFalse(app.exception)
             self.assertIn('Upload the ZIP', app.error[0].value)
             self.assertFalse(app.metric)
@@ -111,6 +112,7 @@ class DiaryTests(unittest.TestCase):
     def test_invalid_upload_shows_error(self):
         with patch('streamlit.file_uploader', return_value=Upload(b'Not,a,diary\n1,2,3\n')):
             app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / 'dashboard.py')).run()
+            app.button[0].click().run()
             self.assertFalse(app.exception)
             self.assertTrue(app.error)
             self.assertFalse(app.metric)
@@ -119,6 +121,7 @@ class DiaryTests(unittest.TestCase):
         upload = Upload((HEADER + 'New movie,2026,,2026-12-01\n').encode())
         with patch.dict('os.environ', {'TMDB_API_KEY':''}), patch('dotenv.load_dotenv'), patch('streamlit.file_uploader', return_value=upload):
             app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / 'dashboard.py')).run()
+            app.button[0].click().run()
             self.assertFalse(app.exception)
             self.assertEqual(app.metric[0].value, '1')
             self.assertEqual(app.metric[1].value, 'Not rated')

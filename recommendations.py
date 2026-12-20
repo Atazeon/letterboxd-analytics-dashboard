@@ -76,7 +76,7 @@ def movie_age_rating(movie):
     return tier, label if country == "US" else f"{label} ({country})"
 
 
-def rank_movies(candidates, rated_movies, mean_rating, source_links, watchlist_ids, watched, max_runtime=None, allow_rewatches=False, today=None, limit=12, max_age_rating=None):
+def rank_movies(candidates, rated_movies, mean_rating, source_links, watchlist_ids, watched, max_runtime=None, allow_rewatches=False, today=None, limit=12, max_age_rating=None, diversify=True):
     today = today or date.today()
     watched = watched if isinstance(watched, set) else watched_index(watched)
     affinity = defaultdict(lambda: defaultdict(float))
@@ -139,6 +139,9 @@ def rank_movies(candidates, rated_movies, mean_rating, source_links, watchlist_i
         if not reasons:
             continue
         ranked.append({**movie, "age_rating": age_rating, "score": score, "reasons": reasons[:2], "features": movie_features})
+    if not diversify:
+        return sorted(ranked, key=lambda movie: (movie["score"], movie["id"]), reverse=True)[:limit]
+
     selected = []
     collections = Counter()
     directors = Counter()
@@ -180,7 +183,7 @@ def rank_movies(candidates, rated_movies, mean_rating, source_links, watchlist_i
     return selected
 
 
-def recommend(profile, get, max_runtime=None, watchlist_only=False, allow_rewatches=False, progress=None, exclude_watchlist=False, max_age_rating=None):
+def recommend(profile, get, max_runtime=None, watchlist_only=False, allow_rewatches=False, progress=None, exclude_watchlist=False, max_age_rating=None, candidate_pool=False):
     report = progress or (lambda text: None)
     ratings = profile["rated"]
     seen = watched_index(profile["watched"])
@@ -260,9 +263,54 @@ def recommend(profile, get, max_runtime=None, watchlist_only=False, allow_rewatc
         details = get(f"movie/{match['id']}", append_to_response="credits,alternative_titles,keywords,release_dates")
         if not watched_movie(details, watchlist_keys):
             candidates.append(details)
-    movies = rank_movies(candidates, rated_movies, mean_rating, sources, watchlist_ids, seen, max_runtime, allow_rewatches, max_age_rating=max_age_rating)
+    movies = rank_movies(candidates, rated_movies, mean_rating, sources, watchlist_ids, seen, max_runtime, allow_rewatches,
+                       limit=60 if candidate_pool else 12, max_age_rating=max_age_rating, diversify=not candidate_pool)
     sample_label = "film" if len(rated_movies) == 1 else "films"
     notes.insert(0, f"Based on {len(rated_movies)} matched {sample_label}, with your full rating history as the baseline.")
     if not movies:
         notes.append("No matches with these settings. Try changing the age rating or watchlist filter, or allow rewatches.")
     return {"movies": movies, "notes": notes}
+
+
+
+def recommendation_batch(candidates, shown, limit=4):
+    def traits(movie):
+        info = movie.get("features", {})
+        collection = (movie.get("belongs_to_collection") or {}).get("id")
+        return (
+            {("movie", movie["id"]), ("title", title_key(movie["title"]))}
+            | {("director", key) for key, _ in info.get("directors", [])}
+            | ({("collection", collection)} if collection else set())
+        )
+
+    used = set().union(*(traits(movie) for movie in shown))
+    eligible = []
+    for movie in candidates:
+        shared = traits(movie)
+        if shared & used:
+            continue
+        within_batch = shared | {
+            ("genre", key) for key, _ in movie.get("features", {}).get("genres", [])
+        }
+        if is_superhero_movie(movie):
+            within_batch.add(("theme", "superhero"))
+        eligible.append((movie, within_batch))
+
+    best = []
+
+    def search(start, batch, occupied):
+        nonlocal best
+        if len(batch) > len(best):
+            best = batch
+        if len(best) == limit:
+            return True
+        for index in range(start, len(eligible)):
+            if len(batch) + len(eligible) - index <= len(best):
+                break
+            movie, keys = eligible[index]
+            if not keys & occupied and search(index + 1, batch + [movie], occupied | keys):
+                return True
+        return False
+
+    search(0, [], set())
+    return best

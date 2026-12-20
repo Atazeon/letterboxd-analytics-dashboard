@@ -45,3 +45,24 @@ class SavedProfileTests(unittest.TestCase):
             self.assertNotIn("management_digest =", statement.split("RETURNING")[0])
             db.execute.return_value.fetchone.return_value = None
             self.assertFalse(store.delete("example", "wrong-key"))
+
+
+    def test_saved_diary_and_recommendations_share_the_page(self):
+        from datetime import datetime, timezone
+        from pathlib import Path
+        from streamlit.testing.v1 import AppTest
+
+        store = MagicMock()
+        store.load.return_value = ({
+            "rated": [], "watched": [], "watchlist": [],
+            "diary": [{"Name": "Arrival", "Year": 2016, "Rating": 5, "Watched Date": "2026-01-01"}],
+        }, datetime.now(timezone.utc))
+        script = str(Path(__file__).resolve().parents[1] / "dashboard.py")
+        with patch("saved_profile_ui.profile_store", return_value=store), patch.dict("os.environ", {"TMDB_API_KEY": ""}), patch("dotenv.load_dotenv"):
+            app = AppTest.from_file(script).run()
+            app.text_input[0].set_value("example")
+            app.button[0].click().run()
+            self.assertFalse(app.exception)
+            self.assertEqual(app.metric[0].value, "1")
+            self.assertTrue(any(button.label == "Find recommendations" for button in app.button))
+            store.load.assert_called_once_with("example")

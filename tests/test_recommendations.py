@@ -11,7 +11,7 @@ from streamlit.testing.v1 import AppTest
 from diary_data import normalize_diary
 from export_profile import make_profile, read_profile
 from movie_metadata import MetadataError
-from recommendations import movie_age_rating, rank_movies, recommend, resolve_movie, watched_movie
+from recommendations import movie_age_rating, rank_movies, recommend, recommendation_batch, resolve_movie, watched_movie
 
 
 def film(title, year=2000, rating=5, **kwargs):
@@ -195,16 +195,14 @@ class RecommendationTests(unittest.TestCase):
         result={'movies':[{**movie(4,'Recommendation',2004),'reasons':['Because you liked Favorite.']}], 'notes':['A test profile.']}
         with patch.dict('os.environ',{'TMDB_API_KEY':'test-key'}), patch('recommendation_ui.recommend',return_value=result) as engine:
             app=AppTest.from_file(script).run()
-            app.button[1].click().run()
-            app.radio[0].set_value('Recommendations').run()
+            app.button[0].click().run()
             self.assertFalse(app.exception)
             next(button for button in app.button if button.label=='Find recommendations').click().run()
             self.assertFalse(app.exception)
             self.assertEqual(engine.call_count,1)
             self.assertTrue(any('Recommendation (2004)' in heading.value for heading in app.subheader))
             other=AppTest.from_file(script).run()
-            other.button[1].click().run()
-            other.radio[0].set_value('Recommendations').run()
+            other.button[0].click().run()
             self.assertFalse(any('Recommendation (2004)' in heading.value for heading in other.subheader))
 
     def test_watchlist_filter_resets_when_switching_to_example(self):
@@ -217,20 +215,34 @@ class RecommendationTests(unittest.TestCase):
         script=str(Path(__file__).resolve().parents[1]/'dashboard.py')
         with patch('streamlit.file_uploader',return_value=UploadedExport(buffer.getvalue())), patch('recommendation_ui.recommend',return_value={'movies':[],'notes':[]}):
             app=AppTest.from_file(script).run()
-            app.radio[0].set_value('Recommendations').run()
+            app.button[0].click().run()
             app.selectbox[1].select("Watchlist only")
             next(button for button in app.button if button.label=='Find recommendations').click().run()
             self.assertEqual(app.selectbox[1].value, "Watchlist only")
-            app.button[1].click().run()
+            with patch("streamlit.file_uploader", return_value=None):
+                app.button[0].click().run()
             self.assertFalse(app.exception)
             self.assertEqual(app.selectbox[1].value, "Include watchlist films")
+
+    def test_batches_are_varied_and_do_not_repeat(self):
+        items = [
+            {**movie(i, f"Film {i}", genre=i % 4 + 1, director=i), "features": {
+                "genres": [(i % 4 + 1, "")], "directors": [(i, "")]
+            }}
+            for i in range(1, 9)
+        ]
+        first = recommendation_batch(items, [])
+        second = recommendation_batch(items, first)
+        self.assertEqual([len(first), len(second)], [4, 4])
+        self.assertFalse({m["id"] for m in first} & {m["id"] for m in second})
+        for batch in (first, second):
+            self.assertEqual(len({m["features"]["genres"][0][0] for m in batch}), 4)
 
     def test_ui_api_failure_is_retryable(self):
         script=str(Path(__file__).resolve().parents[1]/'dashboard.py')
         with patch.dict('os.environ',{'TMDB_API_KEY':'test-key'}), patch('recommendation_ui.recommend',side_effect=MetadataError('Temporarily unavailable')):
             app=AppTest.from_file(script).run()
-            app.button[1].click().run()
-            app.radio[0].set_value('Recommendations').run()
+            app.button[0].click().run()
             next(button for button in app.button if button.label=='Find recommendations').click().run()
             self.assertFalse(app.exception)
             self.assertTrue(app.warning)

@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 
 import pandas as pd
+import psycopg
 import streamlit as st
 from dotenv import load_dotenv
 
@@ -10,7 +11,7 @@ from movie_metadata import MetadataError, fetch_movie_metadata
 
 from export_profile import read_profile
 from recommendation_ui import render_recommendations
-from saved_profile_ui import render_saved_profiles
+from saved_profile_ui import offer_delete_profile, offer_save_profile, profile_store
 
 from diary_data import add_known_metadata, normalize_diary, read_export
 
@@ -91,68 +92,88 @@ def enrich_upload(frame, fingerprint):
     return result
 
 
-def show_example():
-    st.session_state["source"] = "example"
+st.subheader("Upload or load a diary")
+with st.form("diary_input"):
+    upload = st.file_uploader("Letterboxd export ZIP", type=["zip"], help="Download your ZIP from Letterboxd under Settings → Import & Export. Limit 20 MB.")
+    username = st.text_input("Saved Letterboxd username")
+    st.caption("Leave both fields blank and select Open diary to try Atazeon’s example.")
+    submitted = st.form_submit_button("Open diary", type="primary")
 
+if submitted:
+    if upload is not None and username.strip():
+        st.error("Choose either a ZIP or a saved username.")
+        st.stop()
+    st.session_state["diary_source"] = (
+        ("upload", upload.getvalue(), upload.name) if upload is not None
+        else ("saved", username.strip()) if username.strip()
+        else ("example",)
+    )
+    st.session_state.pop("recommendations", None)
 
-def show_upload():
-    st.session_state["source"] = "upload"
-
-
-source = st.session_state.get("source", "upload")
-upload_column, example_column = st.columns(2)
-with upload_column:
-    st.button("Use my export", on_click=show_upload, width="stretch", type="primary" if source == "upload" else "secondary")
-with example_column:
-    st.button("See an example", on_click=show_example, width="stretch", type="primary" if source == "example" else "secondary")
-
-view = st.radio("Explore", ["Diary", "Recommendations", "Saved profiles"], horizontal=True)
-
-if view == "Saved profiles":
-    render_saved_profiles(get_api_key())
+selection = st.session_state.get("diary_source")
+if selection is None:
     st.stop()
 
-if source == "example":
-    st.caption("Example diary: Atazeon on Letterboxd. Upload your own export to explore your viewing history.")
-    df = normalize_diary(pd.read_csv(example_path))
-else:
-    with st.expander("How to get your Letterboxd export"):
-        st.write("Open Letterboxd → Settings → Import & Export → Export your data. Download the ZIP, then upload it here.")
-        st.link_button("Open Letterboxd settings", "https://letterboxd.com/settings/data/")
-    upload = st.file_uploader("Upload your Letterboxd export", type=["zip"], help="Upload the Letterboxd export ZIP, up to 20 MB.", key="diary_upload")
-    st.caption("Your upload is processed in this browser session on the server. It isn't saved to the repository or shared with other visitors. Diary charts use diary.csv. Recommendations also read ratings.csv, watched.csv, and watchlist.csv when present. Other files, including reviews, are ignored. Movie titles and release years are sent to TMDB to find posters and details; ratings, watched dates, and reviews aren't sent.")
-    if upload is None:
-        st.info("Upload your export to get started, or select See an example to explore Atazeon's diary.")
-        st.stop()
-    if not upload.name.lower().endswith(".zip"):
-        st.error("Upload the ZIP downloaded from Letterboxd.")
-        st.stop()
-    try:
-        df = read_export(upload.getvalue(), upload.name, allow_empty=view == "Recommendations")
-        df = add_known_metadata(df, normalize_diary(pd.read_csv(example_path)))
-    except ValueError as error:
-        st.error(str(error))
-        st.stop()
-    if view == "Diary":
-        df = enrich_upload(df, hashlib.sha256(upload.getvalue()).hexdigest())
-    st.caption("Showing your uploaded diary. Rewatches count as separate entries.")
-
-if view == "Recommendations":
-    try:
-        if source == "example":
-            archive = example_path.with_name("example-export.zip")
-            content = archive.read_bytes()
-            profile = read_profile(content, archive.name, df)
-            context = "example-" + hashlib.sha256(content).hexdigest()
-            full_export = True
+source = selection[0]
+example = normalize_diary(pd.read_csv(example_path))
+archive = example_path.with_name("example-export.zip")
+df = None
+store = None
+try:
+    if source in ("upload", "saved"):
+        try:
+            store = profile_store()
+        except psycopg.Error:
+            st.info("Saved profiles are temporarily unavailable.")
+    if source == "example":
+        content = archive.read_bytes()
+        df = example
+        profile = read_profile(content, archive.name, df)
+        context = "example-" + hashlib.sha256(content).hexdigest()
+        st.caption("Example diary from Atazeon")
+    elif source == "saved":
+        if store is None:
+            st.error("Saved profiles are unavailable right now.")
+            st.stop()
+        username = selection[1]
+        saved = store.load(username)
+        if saved is None:
+            st.info("No saved profile for that username.")
+            st.stop()
+        profile, updated = saved
+        context = f"saved-{username.lower()}-{updated.isoformat()}"
+        diary = profile.get("diary")
+        if diary is not None:
+            df = normalize_diary(pd.DataFrame(diary, columns=["Name", "Year", "Rating", "Watched Date"]), allow_empty=True)
+        elif username.lower() == "atazeon":
+            df = example
+            st.caption("Showing Atazeon’s example diary alongside the saved profile.")
         else:
-            profile = read_profile(upload.getvalue(), upload.name, df)
-            context = hashlib.sha256(upload.getvalue()).hexdigest()
-            full_export = upload.name.lower().endswith(".zip")
-        render_recommendations(profile, context, get_api_key(), full_export)
-    except ValueError as error:
-        st.error(str(error))
-    st.caption("This product uses the TMDB API but is not endorsed or certified by TMDB.")
+            st.info("This older profile has recommendations. Upload a fresh ZIP and save it to add diary charts.")
+        st.caption(f"Saved profile for {username} · Updated {updated:%b %d, %Y}")
+        offer_delete_profile(store, username, context)
+    else:
+        content, filename = selection[1:]
+        if not filename.lower().endswith(".zip"):
+            raise ValueError("Upload the ZIP downloaded from Letterboxd.")
+        df = read_export(content, filename, allow_empty=True)
+        profile = read_profile(content, filename, df)
+        context = hashlib.sha256(content).hexdigest()
+        offer_save_profile(store, content, profile, df, context)
+except ValueError as error:
+    st.error(str(error))
+    st.stop()
+except psycopg.Error:
+    st.error("Could not load the saved profile. Try again shortly.")
+    st.stop()
+
+if df is not None and not df.empty:
+    if source != "example" and df is not example:
+        df = enrich_upload(add_known_metadata(df, example), context)
+else:
+    if df is not None:
+        st.info("This export has no diary entries yet.")
+    render_recommendations(profile, context, get_api_key(), True)
     st.stop()
 
 st.divider()
@@ -214,6 +235,9 @@ else:
 
 with st.expander("All diary entries"):
     st.dataframe(df[["Name", "Year", "Rating", "Watched Date"]], hide_index=True, width="stretch")
+
+st.divider()
+render_recommendations(profile, context, get_api_key(), True)
 
 st.caption("This product uses the TMDB API but is not endorsed or certified by TMDB.")
 st.link_button("Movie information from TMDB", "https://www.themoviedb.org/")

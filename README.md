@@ -2,7 +2,7 @@
 
 Explore your Letterboxd diary at [letterboxdanalytics.streamlit.app](https://letterboxdanalytics.streamlit.app/).
 
-Upload the ZIP from Letterboxd's **Settings → Import & Export → Export your data**. Select **See an example** to explore Atazeon's diary without uploading anything.
+Upload the ZIP from Letterboxd's **Settings → Import & Export → Export your data**. Leave the ZIP and username blank and select **Open diary** to explore the example.
 
 The dashboard shows diary entries, average ratings, hours watched, monthly viewing trends, genre and rating distributions, and recent five-star favorites. Rewatches count separately. Unrated entries count toward the diary total but not the average rating.
 
@@ -14,13 +14,13 @@ Lookups run in batches of up to 100 unique films. For larger diaries, use **Load
 
 ## Recommendations
 
-Choose **Recommendations** after uploading an export, then select **Find recommendations**. The example uses Atazeon's diary, ratings, watched history, and watchlist.
+After opening a diary, select **Find recommendations**. The example uses Atazeon's diary, ratings, watched history, and watchlist.
 
 A full ZIP supplies `ratings.csv`, `watched.csv`, and `watchlist.csv` alongside the diary. Current ratings take precedence over older diary ratings. Rewatches count once in the taste profile, and watched but unrated films are excluded from unseen picks without being treated as likes or dislikes.
 
 The engine samples up to eight higher-rated films and four low-rated films, relative to your average across all uniquely rated films. It finds candidates through TMDB's related movies and your watchlist, then weighs shared genres, directors, leading cast, languages, and decades. TMDB community ratings have a smaller influence. The candidate pool preserves picks from different favorites. Repeated franchises, directors, and source favorites receive a diversity penalty.
 
-Results include up to 12 films with posters, runtime, a synopsis, TMDB community ratings, and explanations. Filter by maximum age rating, include or exclude watchlist films, and optionally allow rewatches. G and PG share one option. The filter uses U.S. film and TV ratings first and falls back to approximate UK, Canadian, or Australian equivalents. R and NC-17 share the highest option. Films without a supported rating are skipped when you set a limit. Unreleased films and adult-flagged titles are excluded. These are suggestions, not predicted ratings or compatibility percentages.
+Results arrive in batches of up to four films with posters, runtime, a synopsis, TMDB community ratings, and explanations. Filter by maximum age rating, include or exclude watchlist films, and optionally allow rewatches. G and PG share one option. The filter uses U.S. film and TV ratings first and falls back to approximate UK, Canadian, or Australian equivalents. R and NC-17 share the highest option. Films without a supported rating are skipped when you set a limit. Unreleased films and adult-flagged titles are excluded. These are suggestions, not predicted ratings or compatibility percentages.
 
 For a small or unrated history, add up to three favorite films as `Title (Year)`. They are treated as strong likes and watched films. Lookups are bounded: up to 50 recent eligible watchlist films and 60 candidate detail checks per request. The screen reports how many rated films were matched and when the watchlist was sampled. If nothing matches, try broader filters or another favorite.
 
@@ -81,4 +81,4 @@ This product uses the TMDB API but is not endorsed or certified by TMDB.
 
 Set `PROFILE_DATABASE_URL` to a PostgreSQL connection string in the app's private environment or Streamlit Secrets, with TLS enabled for a hosted database. The database role needs permission to create and use the `letterboxd_profiles` table. Saved profiles become available when the database is configured.
 
-In **Saved profiles**, upload the full Letterboxd ZIP and opt into username lookup. Keep the management key shown on first save. Upload a fresh ZIP with the same username to replace the saved profile. Anyone with a matching ZIP can replace it. Enter the key with the username to delete the profile. Watchlist sharing is optional. The database stores film information for recommendations, the username, and the last update time. Raw ZIPs, watched dates, reviews, and other account fields stay out of the database.
+Under **Upload or load a diary**, upload the full Letterboxd ZIP and opt into username lookup. Keep the management key shown on first save. Upload a fresh ZIP with the same username to replace the saved profile. Anyone with a matching ZIP can replace it. Enter the key with the username to delete the profile. Watchlist sharing is optional. The database stores film information for recommendations, the username, and the last update time. Saving also stores the diary dates needed for charts. Raw ZIPs, reviews, and other account fields stay out of the database.
