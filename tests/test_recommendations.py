@@ -190,10 +190,10 @@ class RecommendationTests(unittest.TestCase):
         watchlist = recommend(profile, get, candidate_pool=True, watchlist_only=True)
         self.assertEqual([item["title"] for item in watchlist["movies"]], ["Watchlist pick"])
 
-    def test_no_rating_history_asks_for_favorites(self):
+    def test_no_rating_history_asks_for_ratings(self):
         result=recommend({'rated':[],'watched':[],'watchlist':[]},lambda *args: self.fail('No API request expected'))
         self.assertFalse(result['movies'])
-        self.assertIn('favorite',result['notes'][0])
+        self.assertIn('fresh export',result['notes'][0])
 
     def test_wrong_search_match_not_used(self):
         self.assertIsNone(resolve_movie(film('Favorite'),lambda *args,**kwargs:{'results':[movie(1,'Unrelated')], 'titles':[]}))

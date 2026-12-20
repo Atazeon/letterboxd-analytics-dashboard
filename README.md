@@ -22,7 +22,7 @@ The engine samples up to eight higher-rated films and four low-rated films, rela
 
 Results arrive in batches of up to four films with posters, runtime, a synopsis, TMDB community ratings, and explanations. Filter by maximum age rating, include or exclude watchlist films, and optionally allow rewatches. G and PG share one option. The filter uses U.S. film and TV ratings first and falls back to approximate UK, Canadian, or Australian equivalents. R and NC-17 share the highest option. Films without a supported rating are skipped when you set a limit. Unreleased films and adult-flagged titles are excluded. These are suggestions, not predicted ratings or compatibility percentages.
 
-For a small or unrated history, add up to three favorite films as `Title (Year)`. They are treated as strong likes and watched films. Lookups are bounded: up to 50 recent eligible watchlist films and 84 candidate detail checks per request. The screen reports how many rated films were matched and when the watchlist was sampled. If nothing matches, try broader filters or another favorite.
+Lookups are bounded: up to 50 recent eligible watchlist films and 84 candidate detail checks per request. The screen reports how many rated films were matched and when the watchlist was sampled. If nothing matches, try broader filters or an export with more ratings.
 
 Personalized results stay in the visitor's session. Only public movie API responses are shared in the one-day metadata cache.
 

@@ -1,9 +1,8 @@
 import hashlib
-import re
 
 import streamlit as st
 
-from movie_metadata import MetadataError, tmdb_get, title_key
+from movie_metadata import MetadataError, tmdb_get
 from recommendations import AGE_RATINGS, franchise_note, recommend, recommendation_batch, watched_index
 
 
@@ -17,8 +16,6 @@ def render_recommendations(profile, context, api_key, full_export=False):
     st.caption(f"Rated films: {len(profile['rated'])} · Watched films: {len(profile['watched'])} · Watchlist: {len(profile['watchlist'])}")
     if not full_export:
         st.info("This profile uses diary entries only. A full Letterboxd ZIP also includes ratings, watched films without diary entries, and your watchlist.")
-    if len(profile["rated"]) < 5:
-        st.info("A few more favorites will help. With a small history, picks lean more on films similar to your favorites.")
     with st.form(f"recommendation_options_{context}"):
         age_rating = st.selectbox(
             "Maximum age rating", ["Any rating", *AGE_RATINGS],
@@ -31,35 +28,17 @@ def render_recommendations(profile, context, api_key, full_export=False):
         watchlist_only = bool(profile["watchlist"]) and watchlist_filter == "Watchlist only"
         exclude_watchlist = bool(profile["watchlist"]) and watchlist_filter == "Exclude watchlist films"
         allow_rewatches = st.checkbox("Allow rewatches")
-        favorites = st.text_area("Add favorite films (optional)", placeholder="Arrival (2016)\nSpirited Away (2001)", help="Up to three films, one per line, with the release year in parentheses. These are treated as favorites and excluded from unseen picks.")
         submitted = st.form_submit_button("Find recommendations", type="primary", width="stretch")
-    fingerprint = hashlib.sha256(repr((context, age_rating, watchlist_only, exclude_watchlist, allow_rewatches, favorites)).encode()).hexdigest()
+    fingerprint = hashlib.sha256(repr((context, age_rating, watchlist_only, exclude_watchlist, allow_rewatches)).encode()).hexdigest()
     if submitted:
         st.session_state.pop("recommendations", None)
         if not api_key:
             st.warning("Recommendations aren't available right now because the app's movie service isn't configured. Your diary is still available.")
             return
-        manual = []
-        lines = [line.strip() for line in favorites.splitlines() if line.strip()]
-        if len(lines) > 3:
-            st.error("Add up to three favorite films.")
-            return
-        for line in lines:
-            match = re.fullmatch(r"(.+?)\s*\((\d{4})\)", line)
-            if not match or not 1800 <= int(match[2]) <= 2200:
-                st.error("Use Title (Year) for each favorite, for example Arrival (2016).")
-                return
-            manual.append({"title":match[1].strip(), "year":int(match[2]), "rating":5.0, "date":""})
-        existing = {(title_key(film["title"]), film["year"]) for film in manual}
-        active_profile = {
-            "rated": [film for film in profile["rated"] if (title_key(film["title"]), film["year"]) not in existing] + manual,
-            "watched": profile["watched"] + manual,
-            "watchlist": profile["watchlist"],
-        }
         progress = st.empty()
         try:
             result = recommend(
-                active_profile,
+                profile,
                 lambda path, **params: public_movie_data(path, tuple(sorted(params.items())), api_key),
                 max_age_rating=None if age_rating == "Any rating" else age_rating, watchlist_only=watchlist_only, allow_rewatches=allow_rewatches,
                 progress=lambda text: progress.info(text), exclude_watchlist=exclude_watchlist, candidate_pool=True,

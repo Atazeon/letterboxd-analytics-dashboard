@@ -190,11 +190,11 @@ def recommend(profile, get, max_runtime=None, watchlist_only=False, allow_rewatc
     ratings = profile["rated"]
     seen = watched_index(profile["watched"])
     if not ratings:
-        return {"movies": [], "notes": ["Add at least one favorite film to get started."]}
+        return {"movies": [], "notes": ["Rate a film on Letterboxd and upload a fresh export to get recommendations."]}
     mean_rating = sum(film["rating"] for film in ratings) / len(ratings)
     positives = sorted((film for film in ratings if film["rating"] >= max(3, mean_rating)), key=lambda film: (film["rating"], film["date"]), reverse=True)
     if not positives:
-        return {"movies": [], "notes": ["No highly rated films to build from. Add a few favorites below."]}
+        return {"movies": [], "notes": ["Your export needs at least one film rated 3 stars or higher for recommendations."]}
     positive_sample = positives[:8]
     negatives = sorted((film for film in ratings if film["rating"] < mean_rating and film["rating"] <= 2.5), key=lambda film: film["rating"])[:4]
     rated_movies = []
@@ -234,7 +234,7 @@ def recommend(profile, get, max_runtime=None, watchlist_only=False, allow_rewatc
     if len(watchlist) > 50:
         notes.append("Searched the 50 most recently added eligible films on your watchlist.")
     if not matched_positive_ids:
-        return {"movies": [], "notes": ["Your favorite films couldn't be matched on TMDB. Try adding another favorite."]}
+        return {"movies": [], "notes": ["Your highest-rated films couldn’t be matched on TMDB. A newer export with more ratings may help."]}
     genre_affinity = Counter()
     for movie, rating in rated_movies:
         weight = max(rating - mean_rating, 0.5) if rating >= max(3, mean_rating) else min(rating - mean_rating, 0)
