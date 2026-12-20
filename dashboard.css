@@ -17,12 +17,32 @@
     line-height: 1.2;
     overflow-wrap: anywhere;
 }
-.st-key-recommendation_cards [data-testid="stVerticalBlockBorderWrapper"] {
+.st-key-recommendation_cards [data-testid="stColumn"] {
+    align-self: stretch;
+}
+.st-key-recommendation_cards [data-testid="stColumn"] > [data-testid="stVerticalBlock"],
+.st-key-recommendation_cards [data-testid="stVerticalBlockBorderWrapper"],
+.st-key-recommendation_cards [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .movie-site-links) {
     height: 100%;
 }
-.st-key-recommendation_cards img {
+.st-key-recommendation_cards [data-testid="stImage"] img,
+.st-key-recommendation_cards .movie-poster-placeholder {
+    width: 10.5rem;
     max-width: 100%;
+    aspect-ratio: 2 / 3;
+    object-fit: cover;
     border-radius: .45rem;
+}
+.movie-poster-placeholder {
+    display: grid;
+    place-items: center;
+    background: var(--secondary-background-color);
+}
+.st-key-recommendation_cards [data-testid="stHeadingWithActionElements"] h3 {
+    min-block-size: 2.4em;
+}
+.st-key-recommendation_cards [data-testid="stElementContainer"]:has(.movie-site-links) {
+    margin-top: auto;
 }
 .movie-site-links {
     display: flex;

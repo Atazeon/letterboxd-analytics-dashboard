@@ -75,6 +75,8 @@ def render_recommendations(profile, context, api_key, full_export=False):
                             poster = movie.get("poster_path")
                             if poster:
                                 st.image("https://image.tmdb.org/t/p/w500" + poster, width=168)
+                            else:
+                                st.html('<div class="movie-poster-placeholder">No poster available</div>')
                             st.subheader(f"{movie['title']} ({movie['release_date'][:4]})", anchor=False)
                             runtime = movie.get("runtime")
                             runtime_text = f"{runtime} min" if runtime else "Runtime unavailable"
