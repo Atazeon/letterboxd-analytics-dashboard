@@ -43,10 +43,10 @@ def is_superhero_movie(movie):
 
 
 MOODS = {
-    "Feel-good": ({35, 10751, 16, 10402}, {27, 53, 80, 10752, 9648}, {"feel-good", "uplifting", "heartwarming"}),
+    "Feel-good": ({35, 10751, 10402}, {27, 28, 53, 80, 10752, 9648}, {"feel-good", "uplifting", "heartwarming"}),
     "Suspenseful": ({53, 9648, 27}, {35, 10751}, {"suspense", "tension", "psychological thriller"}),
     "Emotional": ({18, 10749}, {28, 27, 53, 80}, {"grief", "loss", "tearjerker", "coming of age"}),
-    "Mind-bending": ({878, 9648}, {10751, 35}, {"time loop", "time travel", "parallel universe", "mind bending", "plot twist"}),
+    "Mind-bending": ({878, 9648}, {10751, 35, 28}, {"time loop", "time travel", "parallel universe", "mind bending", "plot twist"}),
 }
 
 
@@ -56,6 +56,8 @@ def matches_mood(movie, mood):
     include, exclude, terms = MOODS[mood]
     genres = {g["id"] for g in movie.get("genres", [])}
     keywords = {k["name"].casefold() for k in movie.get("keywords", {}).get("keywords", [])}
+    if mood == "Feel-good" and (is_superhero_movie(movie) or keywords & {"dark comedy", "black comedy", "tragedy"}):
+        return False
     return bool(terms & keywords or (genres & include and not genres & exclude))
 
 

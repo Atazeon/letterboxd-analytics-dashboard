@@ -28,6 +28,10 @@ class TasteTests(unittest.TestCase):
         self.assertTrue(matches_mood(movie(1, "A", genre=35), "Feel-good"))
         self.assertTrue(matches_mood(movie(1, "A", genre=53), "Suspenseful"))
         self.assertTrue(matches_mood(movie(1, "A", genre=18), "Emotional"))
+        self.assertFalse(matches_mood(movie(3, "Animation", genre=16), "Feel-good"))
+        hero = movie(4, "Superhero", genre=35)
+        hero["keywords"] = {"keywords": [{"name": "superhero"}]}
+        self.assertFalse(matches_mood(hero, "Feel-good"))
         dark = movie(2, "B", genre=35)
         dark["genres"].append({"id": 27})
         self.assertFalse(matches_mood(dark, "Feel-good"))
