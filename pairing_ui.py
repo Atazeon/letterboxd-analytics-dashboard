@@ -8,7 +8,7 @@ import streamlit as st
 
 from movie_metadata import MetadataError, find_movie, parallel_lookup
 from pairing import compare_ratings, recommend_pair, shared_unwatched
-from recommendation_ui import prepare_movie_batches, public_movie_data, render_movie_batches, streaming_filters
+from recommendation_ui import mood_filter, prepare_movie_batches, public_movie_data, render_movie_batches, streaming_filters
 from recommendations import AGE_RATINGS
 from saved_profile_ui import profile_store, render_profile_summary
 from saved_profiles import username_key
@@ -193,11 +193,12 @@ def render_pairing(api_key, loaded_username=None):
         context = "-".join(names)
         with st.container(border=True, key=f"pair_options_{context}"):
             rating = st.selectbox("Maximum age rating for movie night", ["Any rating", *AGE_RATINGS])
+            mood = mood_filter(f"pair_mood_{context}")
             region, services, include_free = streaming_filters(api_key, "pair_watch_region")
             rewatch = st.checkbox("Allow a rewatch for one person")
             st.caption("Picks start with films neither of you has watched. Turn on rewatches to include films one of you has seen. Use More recommendations for another set when available.")
             submitted = st.button("Find movie-night picks", type="primary", width="stretch")
-        settings = (rating, rewatch, region, services, include_free)
+        settings = (rating, mood, rewatch, region, services, include_free)
         if submitted:
             pair.pop("picks", None)
             if not api_key:
@@ -210,7 +211,7 @@ def render_pairing(api_key, loaded_username=None):
                     lambda path, **params: public_movie_data(path, tuple(sorted(params.items())), api_key),
                     max_age_rating=None if rating == "Any rating" else rating,
                     allow_rewatch=rewatch, progress=progress.info,
-                    streaming_region=region if services or include_free else None,
+                    streaming_region=region if services or include_free else None, mood=mood,
                 )
             except MetadataError as error:
                 st.warning(str(error))

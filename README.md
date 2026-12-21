@@ -12,6 +12,8 @@ Explore your viewing history, find your next film, or pick something to watch wi
 
 Personal recommendations and Movie Night use every rating that matches a TMDB film. The app checks every eligible watchlist entry before narrowing down the candidates. Diary details load automatically. The first lookup for a large profile can take a while. The app reuses TMDB responses across features for up to 24 hours, subject to available cache space and app restarts.
 
+Choose a **Mood** in personal recommendations or Movie Night to narrow the picks to feel-good, suspenseful, emotional, or mind-bending films. Mood is estimated from TMDB genres and keywords. Leave it on **Any mood** to see the full range.
+
 You can set a maximum age rating, include or exclude watchlist films, and allow rewatches. Recommendations come in groups of four when possible, or two when the filters leave fewer varied picks. **More recommendations** adds another group without repeating titles.
 
 ## Saved profiles
@@ -39,7 +41,9 @@ Picks are ranked by how well they fit both people, and each card gives a reason 
 
 ZIP uploads stay in the current session unless you choose to save a profile. Saved profiles store the film data and diary dates needed by the app. The database stores no raw ZIPs, reviews, or unrelated account details.
 
-Under **Watching habits**, open **Viewing calendar** to see daily watch counts by year. **Biggest rating differences with TMDB** compares your latest diary rating per film with the TMDB average on a five-star scale.
+Under **Watching habits**, **Taste profile** shows the genres, directors, and decades that appear most often among your films rated at least 4 stars, along with your busiest viewing days. **Hidden gems** lists those favorites with 1 to 4,999 TMDB votes, sorted by your rating and then by fewest votes.
+
+Open **Viewing calendar** to see daily watch counts by year. **Biggest rating differences with TMDB** compares your latest diary rating per film with the TMDB average on a five-star scale.
 
 TMDB provides posters, runtime, genres, and movie ratings. Films with missing details still count toward diary totals. Hours watched and genre charts use the entries for which those details are available. Rewatches count separately in the diary, and unrated films don’t count toward the average rating.
 

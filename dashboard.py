@@ -17,7 +17,7 @@ from saved_profiles import export_account
 from streaming_preferences import sync_streaming_preferences
 from saved_profile_ui import manage_profile, offer_save_profile, profile_store, render_profile_summary
 
-from diary_insights import render_calendar, render_gaps
+from diary_insights import render_calendar, render_gaps, render_profile_insights
 from diary_data import add_known_metadata, normalize_diary, read_export
 
 load_dotenv(Path(__file__).with_name(".env"))
@@ -192,6 +192,7 @@ if df is not None and not df.empty:
 else:
     if df is not None:
         st.info("This export has no diary entries yet.")
+    render_profile_insights(profile, df, context, get_api_key())
     render_recommendations(profile, context, get_api_key(), feedback_key)
     st.stop()
 
@@ -230,6 +231,7 @@ with st.container(key="diary_charts"):
         else:
             st.bar_chart(ratings.value_counts().sort_index().rename("Entries"), height=240)
 
+    render_profile_insights(profile, df, context, get_api_key())
     with st.expander("Viewing calendar", on_change="rerun") as calendar:
         if calendar.open:
             render_calendar(df)

@@ -261,4 +261,23 @@
 @media (max-width: 480px) {
     .genre-table td small { display: block; }
 }
+.taste-summary {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+    gap: 1rem;
+}
+.taste-summary section {
+    background: var(--secondary-background-color, #19232e);
+    border-radius: .65rem;
+    padding: 1rem;
+}
+.taste-summary strong { display: block; margin-bottom: .5rem; }
+.taste-summary section div {
+    display: flex;
+    justify-content: space-between;
+    gap: .5rem;
+    padding: .2rem 0;
+    overflow-wrap: anywhere;
+}
+.taste-summary b { color: #68d7b0; }
 </style>

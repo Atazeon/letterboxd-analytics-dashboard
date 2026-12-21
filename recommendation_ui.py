@@ -5,7 +5,7 @@ import streamlit as st
 
 from movie_metadata import MetadataError, title_key, tmdb_get
 from recommendation_feedback import clear_feedback, read_feedback, record_feedback
-from recommendations import AGE_RATINGS, franchise_note, recommend, recommendation_batch, watched_index
+from recommendations import AGE_RATINGS, MOODS, franchise_note, recommend, recommendation_batch, watched_index
 from streaming_preferences import remember_streaming
 
 
@@ -300,6 +300,14 @@ def matches_streaming(movie, services, rentals, include_free=False):
     )
 
 
+def mood_filter(key):
+    choice = st.selectbox(
+        "Mood", ["Any mood", *MOODS], key=key,
+        help="Uses TMDB genres and keywords to estimate the tone of a film.",
+    )
+    return None if choice == "Any mood" else choice
+
+
 def render_recommendations(profile, context, api_key, feedback_key):
     st.subheader("Find your next movie", anchor=False)
     st.caption(f"Rated films: {len(profile['rated'])} · Watched films: {len(profile['watched'])} · Watchlist: {len(profile['watchlist'])}")
@@ -319,12 +327,13 @@ def render_recommendations(profile, context, api_key, feedback_key):
             "Watchlist", ["Include watchlist films", "Watchlist only", "Exclude watchlist films"],
             disabled=not profile["watchlist"], key=f"watchlist_filter_{context}",
         )
+        mood = mood_filter(f"recommendation_mood_{context}")
         watchlist_only = bool(profile["watchlist"]) and watchlist_filter == "Watchlist only"
         exclude_watchlist = bool(profile["watchlist"]) and watchlist_filter == "Exclude watchlist films"
         region, services, include_free = streaming_filters(api_key, "recommendation_watch_region")
         allow_rewatches = st.checkbox("Allow rewatches")
         submitted = st.button("Find recommendations", type="primary", width="stretch")
-    settings = (context, age_rating, watchlist_filter, allow_rewatches, region, services, include_free)
+    settings = (context, age_rating, mood, watchlist_filter, allow_rewatches, region, services, include_free)
     if submitted:
         st.session_state.pop("recommendations", None)
         if not api_key:
@@ -337,7 +346,7 @@ def render_recommendations(profile, context, api_key, feedback_key):
                 lambda path, **params: public_movie_data(path, tuple(sorted(params.items())), api_key),
                 max_age_rating=None if age_rating == "Any rating" else age_rating, watchlist_only=watchlist_only, allow_rewatches=allow_rewatches,
                 progress=lambda text: progress.info(text), exclude_watchlist=exclude_watchlist, candidate_pool=True, dismissed_ids=dismissed,
-                streaming_region=region if services or include_free else None,
+                streaming_region=region if services or include_free else None, mood=mood,
             )
         except MetadataError as error:
             st.warning(str(error))

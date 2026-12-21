@@ -96,13 +96,19 @@ def find_movie(title, year, get):
     return None
 
 
-def fetch_movie_metadata(title, year, api_key):
-    best = find_movie(title, year, lambda path, **params: tmdb_get(path, api_key, **params))
+def rated_movie(title, year, get):
+    best = find_movie(title, year, get)
     if best is None:
         return {}
     try:
-        details = tmdb_get(f"movie/{best['id']}", api_key, append_to_response=RATED_FIELDS)
+        return get(f"movie/{best['id']}", append_to_response=RATED_FIELDS)
     except MovieNotFound:
+        return {}
+
+
+def fetch_movie_metadata(title, year, api_key):
+    details = rated_movie(title, year, lambda path, **params: tmdb_get(path, api_key, **params))
+    if not details:
         return {}
     poster = details.get("poster_path")
     return {

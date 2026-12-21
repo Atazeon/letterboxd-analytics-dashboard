@@ -1,7 +1,7 @@
 from collections import Counter, defaultdict
 from datetime import date
 
-from movie_metadata import RATED_FIELDS, MetadataError, MovieNotFound, find_movie, movie_names, parallel_lookup, title_key
+from movie_metadata import MetadataError, MovieNotFound, find_movie, movie_names, parallel_lookup, rated_movie, title_key
 
 
 def resolve_movie(film, get):
@@ -40,6 +40,23 @@ def is_superhero_movie(movie):
     studios = {"marvel studios", "marvel entertainment", "marvel enterprises",
                "marvel animation", "dc comics", "dc entertainment", "dc studios"}
     return any(company["name"].casefold() in studios for company in movie.get("production_companies", []))
+
+
+MOODS = {
+    "Feel-good": ({35, 10751, 16, 10402}, {27, 53, 80, 10752, 9648}, {"feel-good", "uplifting", "heartwarming"}),
+    "Suspenseful": ({53, 9648, 27}, {35, 10751}, {"suspense", "tension", "psychological thriller"}),
+    "Emotional": ({18, 10749}, {28, 27, 53, 80}, {"grief", "loss", "tearjerker", "coming of age"}),
+    "Mind-bending": ({878, 9648}, {10751, 35}, {"time loop", "time travel", "parallel universe", "mind bending", "plot twist"}),
+}
+
+
+def matches_mood(movie, mood):
+    if not mood:
+        return True
+    include, exclude, terms = MOODS[mood]
+    genres = {g["id"] for g in movie.get("genres", [])}
+    keywords = {k["name"].casefold() for k in movie.get("keywords", {}).get("keywords", [])}
+    return bool(terms & keywords or (genres & include and not genres & exclude))
 
 
 AGE_RATINGS = ("G / PG", "PG-13", "R / NC-17")
@@ -203,7 +220,7 @@ def rank_movies(candidates, rated_movies, mean_rating, source_links, watchlist_i
     return selected
 
 
-def recommend(profile, get, max_runtime=None, watchlist_only=False, allow_rewatches=False, progress=None, exclude_watchlist=False, max_age_rating=None, candidate_pool=False, partner=None, priority_watchlist=None, dismissed_ids=(), streaming_region=None):
+def recommend(profile, get, max_runtime=None, watchlist_only=False, allow_rewatches=False, progress=None, exclude_watchlist=False, max_age_rating=None, candidate_pool=False, partner=None, priority_watchlist=None, dismissed_ids=(), streaming_region=None, mood=None):
     report = progress or (lambda text: None)
     ratings = profile["rated"]
     own_seen = watched_index(profile["watched"])
@@ -217,13 +234,7 @@ def recommend(profile, get, max_runtime=None, watchlist_only=False, allow_rewatc
         return {"movies": [], "notes": ["Your export needs at least one film rated 3 stars or higher for recommendations."]}
 
     def rated_details(film):
-        match = resolve_movie(film, get)
-        if not match:
-            return None
-        try:
-            return get(f"movie/{match['id']}", append_to_response=RATED_FIELDS)
-        except MovieNotFound:
-            return None
+        return rated_movie(film["title"], film["year"], get)
 
     rated_movies = []
     matched_ids = set()
@@ -283,6 +294,10 @@ def recommend(profile, get, max_runtime=None, watchlist_only=False, allow_rewatc
         queries = [
             {"with_genres": genre} for genre, weight in genre_affinity.most_common(8) if weight > 0
         ] + [{"with_crew": person} for person, _ in favorite_directors.most_common(3)]
+        if mood:
+            include, exclude, _ = MOODS[mood]
+            queries = [{"with_genres": genre, "without_genres": ",".join(map(str, sorted(exclude)))}
+                       for genre in sorted(include)] + [q for q in queries if "with_crew" in q]
         for query in queries:
             try:
                 results = get("discover/movie", **query, sort_by="vote_average.desc",
@@ -304,7 +319,12 @@ def recommend(profile, get, max_runtime=None, watchlist_only=False, allow_rewatc
 
     def initial_score(movie):
         genres = movie.get("genre_ids", [])
-        return (sum(genre_affinity[genre] for genre in genres) / max(len(genres), 1) * 1.2
+        preference = 0
+        if mood:
+            include, exclude, _ = MOODS[mood]
+            if include.intersection(genres) and not exclude.intersection(genres):
+                preference = 3
+        return (preference + sum(genre_affinity[genre] for genre in genres) / max(len(genres), 1) * 1.2
                 + 0.35 * min(len(sources.get(movie["id"], [])), 3)
                 + 0.5 * (community_quality(movie) - 6.5) + 0.15 * (movie["id"] in watchlist_ids))
     eligible.sort(key=initial_score, reverse=True)
@@ -373,7 +393,7 @@ def recommend(profile, get, max_runtime=None, watchlist_only=False, allow_rewatc
                         details = {**first, "series_starter": True}
             except MetadataError:
                 continue
-        if details["id"] in dismissed_ids:
+        if details["id"] in dismissed_ids or not matches_mood(details, mood):
             continue
         existing = candidates.get(details["id"], {})
         if not existing.get("series_starter"):
@@ -391,7 +411,7 @@ def recommend(profile, get, max_runtime=None, watchlist_only=False, allow_rewatc
     film_label = "film" if len(ratings) == 1 else "films"
     notes.insert(0, f"Matched {len(rated_movies)} of {len(ratings)} rated {film_label} on TMDB.")
     if not movies:
-        notes.append("No matches with these settings. Try changing the age rating or watchlist filter, or allow rewatches.")
+        notes.append("No matches with these settings. Try changing the mood, age rating or watchlist filter, or allow rewatches.")
     return {"movies": movies, "notes": notes}
 
 
