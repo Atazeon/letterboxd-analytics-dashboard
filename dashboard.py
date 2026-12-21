@@ -274,7 +274,11 @@ for (name, year), entries in df.groupby(["Name", "Year"], dropna=False, sort=Fal
     rewatches.append((title, len(entries), poster, history))
 
 if rewatches:
-    rewatches.sort(key=lambda row: (-row[1], row[0].casefold()))
+    most_watches = max(row[1] for row in rewatches)
+    rewatches = sorted(
+        (row for row in rewatches if row[1] == most_watches),
+        key=lambda row: row[0].casefold(),
+    )
     for start in range(0, len(rewatches), 5):
         for column, (title, count, poster, history) in zip(st.columns(5), rewatches[start:start + 5]):
             with column:
