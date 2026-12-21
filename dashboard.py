@@ -237,19 +237,20 @@ with st.container(key="diary_charts"):
 
 st.divider()
 st.subheader("Five-star favorites", anchor=False)
-favorites = df[df["Rating"].eq(5)].head(5)
+favorites = df[df["Rating"].eq(5)]
 if favorites.empty:
     st.info("No five-star entries yet.")
 else:
-    for column, (_, row) in zip(st.columns(len(favorites)), favorites.iterrows()):
-        title = row["Name"]
-        if pd.notna(row["Year"]):
-            title += f" ({int(row['Year'])})"
-        with column:
-            if pd.notna(row["Poster_URL"]):
-                st.image(row["Poster_URL"], caption=title)
-            else:
-                st.write(title)
+    for start in range(0, len(favorites), 5):
+        for column, (_, row) in zip(st.columns(5), favorites.iloc[start:start + 5].iterrows()):
+            title = row["Name"]
+            if pd.notna(row["Year"]):
+                title += f" ({int(row['Year'])})"
+            with column:
+                if pd.notna(row["Poster_URL"]):
+                    st.image(row["Poster_URL"], caption=title)
+                else:
+                    st.write(title)
 
 with st.expander("All diary entries"):
     st.dataframe(df[["Name", "Year", "Rating", "Watched Date"]], hide_index=True, width="stretch")
