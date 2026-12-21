@@ -18,7 +18,7 @@ After opening your ZIP, expand **Save this profile** and select **Save profile**
 
 To return later, enter your username in **Saved Letterboxd username** and select **Open diary**. A new ZIP with the same username replaces the saved data. Before saving, you’ll see how the watched, rated, and watchlist counts compare. Keep the management key shown on the first save. You’ll need it to delete the profile.
 
-Choose a country in the recommendation or Movie Night filters, then open **Where to watch** on each card for JustWatch listings. Select **My streaming services** to limit picks to those services. If there aren’t enough matches, select **Include rentals**. The app remembers your country and services in the same browser.
+Choose a country in the recommendation or Movie Night filters, then open **Where to watch** on each card for JustWatch listings. Select **My streaming services** to limit picks to those services. Select **Show free and free with ads movies** to include free viewing options. If there aren’t enough matches, select **Include rentals**. The app remembers your country and services in the same browser.
 
 ## Movie night
 

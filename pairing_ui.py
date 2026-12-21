@@ -82,7 +82,7 @@ def render_pairing(api_key, loaded_username=None):
         context = "-".join(names)
         with st.container(border=True, key=f"pair_options_{context}"):
             rating = st.selectbox("Maximum age rating for movie night", ["Any rating", *AGE_RATINGS])
-            region, services = streaming_filters(api_key, "pair_watch_region")
+            region, services, include_free = streaming_filters(api_key, "pair_watch_region")
             rewatch = st.checkbox("Allow a rewatch for one person")
             st.caption("Picks start with films neither of you has watched. Turn on rewatches to include films one of you has seen. Use More recommendations for another set when available.")
             submitted = st.button("Find movie-night picks", type="primary", width="stretch")
@@ -98,14 +98,14 @@ def render_pairing(api_key, loaded_username=None):
                     lambda path, **params: public_movie_data(path, tuple(sorted(params.items())), api_key),
                     max_age_rating=None if rating == "Any rating" else rating,
                     allow_rewatch=rewatch, progress=progress.info,
-                    streaming_region=region if services else None,
+                    streaming_region=region if services or include_free else None,
                 )
             except MetadataError as error:
                 st.warning(str(error))
                 return
             finally:
                 progress.empty()
-            pair["picks"] = {"result": result, "region": region, "services": services}
+            pair["picks"] = {"result": result, "region": region, "services": services, "include_free": include_free}
         if "picks" in pair:
             picks = pair["picks"]
             filtered = prepare_movie_batches(picks, f"pair-{context}")

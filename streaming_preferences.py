@@ -42,7 +42,11 @@ def sync_streaming_preferences():
 def remember_streaming(key):
     region = st.session_state.get(key)
     services = st.session_state.get(f"{key}_services", [])
-    preferences = {"region": region, "services": services}
+    preferences = {
+        "region": region,
+        "services": services,
+        "include_free": st.session_state.get(f"{key}_free", False),
+    }
     if preferences != st.session_state.get("preferred_streaming"):
         st.session_state["preferred_streaming"] = preferences
         st.session_state["streaming_revision"] = st.session_state.get("streaming_revision", 0) + 1

@@ -26,6 +26,19 @@ def region_from_location(location, names):
     return next((code for code, name in names.items() if country == name.casefold()), None)
 
 
+FREE_ONLY_SERVICES = {
+    "5", "arte", "bbc iplayer", "channel 4", "crackle", "filmzie", "freeform",
+    "freevee", "hoopla", "itv hub", "kanopy", "knowledge network", "nfb", "pbs", "pbskids",
+    "plex", "plex channel", "pluto tv", "public domain movies", "runtime", "sbs on demand",
+    "stv player", "the cw", "the roku channel", "tubi", "tubi tv", "tvo", "w4free", "xumo play",
+}
+
+
+def is_free_service(name):
+    name = name.strip().casefold()
+    return name in FREE_ONLY_SERVICES or "free" in name.split()
+
+
 def streaming_filters(api_key, key):
     regions = []
     if api_key:
@@ -58,7 +71,9 @@ def streaming_filters(api_key, key):
         try:
             providers = public_movie_data("watch/providers/movie", (("watch_region", region),), api_key)
             for provider in providers.get("results", []):
-                services.setdefault(provider["provider_name"], set()).add(provider["provider_id"])
+                name = provider["provider_name"]
+                if not is_free_service(name):
+                    services.setdefault(name, set()).add(provider["provider_id"])
         except MetadataError:
             pass
 
@@ -78,7 +93,16 @@ def streaming_filters(api_key, key):
         on_change=remember_streaming,
         args=(key,),
     )
-    return region, sorted({provider_id for name in selected for provider_id in services[name]})
+    free_key = f"{key}_free"
+    st.session_state[free_key] = bool(preferences.get("include_free")) and bool(region)
+    include_free = st.checkbox(
+        "Show free and free with ads movies",
+        key=free_key,
+        disabled=not region,
+        on_change=remember_streaming,
+        args=(key,),
+    )
+    return region, sorted({provider_id for name in selected for provider_id in services[name]}), include_free
 
 
 def watch_options(movie_id, region, api_key, availability=None):
@@ -114,11 +138,12 @@ def prepare_movie_batches(saved, context, dismissed=()):
     movies = [movie for movie in result["movies"] if movie["id"] not in dismissed]
     services = set(saved.get("services", ()))
     rentals = saved.get("include_rentals", False)
-    if services:
-        movies = [movie for movie in movies if matches_streaming(movie, services, rentals)]
+    include_free = saved.get("include_free", False)
+    if services or include_free:
+        movies = [movie for movie in movies if matches_streaming(movie, services, rentals, include_free)]
         if result["movies"] and not recommendation_batch(movies, []):
             if not rentals:
-                st.info("Fewer than two varied picks are available on your selected streaming services.")
+                st.info("Fewer than two varied picks match your streaming filters.")
                 if st.button("Include rentals", key=f"include_rentals_{context}"):
                     saved["include_rentals"] = True
                     st.rerun()
@@ -145,12 +170,12 @@ def prepare_movie_batches(saved, context, dismissed=()):
     return {**result, "movies": movies}
 
 
-def matches_streaming(movie, services, rentals):
+def matches_streaming(movie, services, rentals, include_free=False):
     availability = movie.get("streaming", {})
-    return (rentals and bool(availability.get("rent"))) or any(
-        provider.get("provider_id") in services
-        for group in ("flatrate", "free", "ads")
-        for provider in availability.get(group, [])
+    return (
+        (rentals and bool(availability.get("rent")))
+        or (include_free and bool(availability.get("free") or availability.get("ads")))
+        or any(provider.get("provider_id") in services for provider in availability.get("flatrate", []))
     )
 
 
@@ -175,7 +200,7 @@ def render_recommendations(profile, context, api_key, feedback_key):
         )
         watchlist_only = bool(profile["watchlist"]) and watchlist_filter == "Watchlist only"
         exclude_watchlist = bool(profile["watchlist"]) and watchlist_filter == "Exclude watchlist films"
-        region, services = streaming_filters(api_key, "recommendation_watch_region")
+        region, services, include_free = streaming_filters(api_key, "recommendation_watch_region")
         allow_rewatches = st.checkbox("Allow rewatches")
         submitted = st.button("Find recommendations", type="primary", width="stretch")
     fingerprint = hashlib.sha256(repr(("even-batches", context, age_rating, watchlist_only, exclude_watchlist, allow_rewatches)).encode()).hexdigest()
@@ -191,7 +216,7 @@ def render_recommendations(profile, context, api_key, feedback_key):
                 lambda path, **params: public_movie_data(path, tuple(sorted(params.items())), api_key),
                 max_age_rating=None if age_rating == "Any rating" else age_rating, watchlist_only=watchlist_only, allow_rewatches=allow_rewatches,
                 progress=lambda text: progress.info(text), exclude_watchlist=exclude_watchlist, candidate_pool=True, dismissed_ids=dismissed,
-                streaming_region=region if services else None,
+                streaming_region=region if services or include_free else None,
             )
         except MetadataError as error:
             st.warning(str(error))
@@ -200,7 +225,7 @@ def render_recommendations(profile, context, api_key, feedback_key):
         finally:
             progress.empty()
         st.session_state["recommendations"] = {
-            "fingerprint": fingerprint, "result": result, "region": region, "services": services,
+            "fingerprint": fingerprint, "result": result, "region": region, "services": services, "include_free": include_free,
         }
     saved = st.session_state.get("recommendations", {})
     if saved.get("fingerprint") != fingerprint:
