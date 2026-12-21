@@ -61,6 +61,8 @@ class ProfileStore:
                 )
             """)
 
+            db.execute("ALTER TABLE letterboxd_profiles ADD COLUMN IF NOT EXISTS previous_films JSONB")
+
     def load(self, username):
         with self.connect() as db:
             return db.execute(
@@ -87,10 +89,25 @@ class ProfileStore:
                 INSERT INTO letterboxd_profiles (username, management_digest, films)
                 VALUES (%s, %s, %s)
                 ON CONFLICT (username) DO UPDATE
-                SET films = EXCLUDED.films, updated_at = now()
+                SET previous_films = CASE
+                        WHEN letterboxd_profiles.films IS DISTINCT FROM EXCLUDED.films
+                        THEN letterboxd_profiles.films
+                        ELSE letterboxd_profiles.previous_films
+                    END,
+                    films = EXCLUDED.films, updated_at = now()
                 RETURNING management_digest = %s
             """, (username_key(username), digest, Jsonb(films), digest)).fetchone()[0]
         return key if created else None
+
+    def restore(self, username, key, updated):
+        with self.connect() as db:
+            return db.execute("""
+                UPDATE letterboxd_profiles
+                SET films = previous_films, previous_films = NULL, updated_at = now()
+                WHERE username = %s AND management_digest = %s
+                  AND updated_at = %s AND previous_films IS NOT NULL
+                RETURNING username
+            """, (username_key(username), key_digest(key), updated)).fetchone() is not None
 
     def delete(self, username, key):
         with self.connect() as db:

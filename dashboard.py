@@ -15,7 +15,7 @@ from pairing_ui import render_pairing
 from recommendation_ui import render_recommendations
 from saved_profiles import export_account
 from streaming_preferences import sync_streaming_preferences
-from saved_profile_ui import offer_delete_profile, offer_save_profile, profile_store, render_profile_summary
+from saved_profile_ui import manage_profile, offer_save_profile, profile_store, render_profile_summary
 
 from diary_data import add_known_metadata, normalize_diary, read_export
 
@@ -168,7 +168,7 @@ try:
         else:
             st.info("This older profile has recommendations. Upload a fresh ZIP and save it to add diary charts.")
         render_profile_summary(username, profile, updated)
-        offer_delete_profile(store, username, context)
+        manage_profile(store, username, context, updated)
     else:
         content, filename = selection[1:]
         if not filename.lower().endswith(".zip"):

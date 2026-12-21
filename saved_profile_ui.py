@@ -68,7 +68,7 @@ def offer_save_profile(store, content, profile, diary, context):
                     st.session_state.pop("movie_pair")
                 st.success(f"Saved {username}. {changes}" if changes else f"Saved {username}.")
                 if key:
-                    st.write("Copy this key to delete the saved profile later.")
+                    st.write("Keep this management key to restore or delete your profile.")
                     st.code(key)
                 saved = store.load(username)
                 if saved is not None:
@@ -79,7 +79,25 @@ def offer_save_profile(store, content, profile, diary, context):
             st.error("Could not save the profile. Try again shortly.")
 
 
-def offer_delete_profile(store, username, context):
+def manage_profile(store, username, context, updated):
+    if st.session_state.pop("profile_restored", False):
+        st.success("Restored the previous profile.")
+    with st.expander("Restore previous profile"):
+        st.caption("Undo the last change to your saved films and diary. Each profile keeps one backup.")
+        with st.form(f"restore_profile_{context}", clear_on_submit=True):
+            key = st.text_input("Management key", type="password")
+            restore = st.form_submit_button("Restore previous profile")
+        if restore:
+            try:
+                if store.restore(username, key, updated):
+                    st.session_state.pop("movie_pair", None)
+                    st.session_state.pop("recommendations", None)
+                    st.session_state["profile_restored"] = True
+                    st.rerun()
+                st.error("Couldn’t restore. Check your key and reload the profile. A previous version must exist.")
+            except psycopg.Error:
+                st.error("Could not restore the profile. Try again shortly.")
+
     with st.expander("Delete saved profile"):
         with st.form(f"delete_profile_{context}", clear_on_submit=True):
             key = st.text_input("Management key", type="password")
