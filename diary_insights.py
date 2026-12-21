@@ -144,7 +144,6 @@ def favorite_details(rated, api_key):
 
 def render_taste(favorites, diary):
     st.caption("Your most frequent picks among films you rated 4 stars or higher. Each film counts once.")
-    st.caption("Tap a rating to see the viewing date.")
     cards = []
     for label, counts in taste_summary(favorites).items():
         lines = "".join(
