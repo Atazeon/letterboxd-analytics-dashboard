@@ -11,7 +11,11 @@ feedback_storage = st.components.v2.component(
         try {
             choices = JSON.parse(localStorage.getItem(key) || "{}");
             if (data.action) {
-                choices[data.action.id] = data.action.reason;
+                if (data.action.id === null) {
+                    choices = {};
+                } else {
+                    choices[data.action.id] = data.action.reason;
+                }
                 localStorage.setItem(key, JSON.stringify(choices));
             }
         } catch {
@@ -36,6 +40,8 @@ def read_feedback(profile_key):
     if action:
         if response.get("action") == action and response.get("available"):
             st.session_state.pop(pending_key, None)
+        elif action["id"] is None:
+            choices.clear()
         else:
             choices[str(action["id"])] = action["reason"]
     if response.get("available") is False:
@@ -47,3 +53,8 @@ def read_feedback(profile_key):
 def record_feedback(profile_key, movie_id, reason):
     st.session_state[f"pending_feedback_{profile_key}"] = {"id": movie_id, "reason": reason}
     st.session_state.setdefault(f"session_feedback_{profile_key}", {})[str(movie_id)] = reason
+
+
+def clear_feedback(profile_key):
+    st.session_state[f"pending_feedback_{profile_key}"] = {"id": None}
+    st.session_state.pop(f"session_feedback_{profile_key}", None)
