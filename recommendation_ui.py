@@ -3,7 +3,7 @@ from html import escape
 
 import streamlit as st
 
-from movie_metadata import MetadataError, tmdb_get
+from movie_metadata import MetadataError, title_key, tmdb_get
 from recommendation_feedback import clear_feedback, read_feedback, record_feedback
 from recommendations import AGE_RATINGS, franchise_note, recommend, recommendation_batch, watched_index
 from streaming_preferences import remember_streaming
@@ -39,6 +39,57 @@ def is_free_service(name):
     return name in FREE_ONLY_SERVICES or "free" in name.split()
 
 
+SERVICE_NAMES = {
+    "amazonprimevideowithads": "Amazon Prime Video",
+    "appletv": "Apple TV",
+    "appletvplus": "Apple TV",
+    "discoveryplus": "Discovery+",
+    "disneyplus": "Disney+",
+    "hbomax": "HBO Max",
+    "mgmplus": "MGM+",
+    "netflixkids": "Netflix",
+    "netflixstandardwithads": "Netflix",
+    "paramountplus": "Paramount+",
+    "paramountplusbasicwithads": "Paramount+",
+    "paramountplusessential": "Paramount+",
+    "paramountpluspremium": "Paramount+",
+    "peacockpremium": "Peacock",
+    "peacockpremiumplus": "Peacock",
+    "peacockpremiumplusamazonchannel": "Peacock (Amazon Channel)",
+}
+
+
+RENTAL_STORES = {
+    "Amazon Video", "Apple TV Store", "Fandango At Home", "Google Play Movies",
+    "JustWatch TV Store", "Sky Store", "YouTube",
+}
+
+
+def service_key(name):
+    return title_key(name.replace("+", " plus "))
+
+
+def service_name(name):
+    return SERVICE_NAMES.get(service_key(name), " ".join(name.split()))
+
+
+def group_services(providers, subscriptions_only=False):
+    groups = {}
+    labels = {}
+    for provider in providers:
+        name = provider.get("provider_name")
+        if not name:
+            continue
+        name = " ".join(name.split())
+        if subscriptions_only and (is_free_service(name) or name in RENTAL_STORES):
+            continue
+        label = service_name(name)
+        key = service_key(label)
+        label = labels.setdefault(key, label)
+        groups.setdefault(label, set()).add(provider.get("provider_id"))
+    return groups
+
+
 def streaming_filters(api_key, key):
     regions = []
     if api_key:
@@ -70,10 +121,7 @@ def streaming_filters(api_key, key):
     if region:
         try:
             providers = public_movie_data("watch/providers/movie", (("watch_region", region),), api_key)
-            for provider in providers.get("results", []):
-                name = provider["provider_name"]
-                if not is_free_service(name):
-                    services.setdefault(name, set()).add(provider["provider_id"])
+            services = group_services(providers.get("results", []), subscriptions_only=True)
         except MetadataError:
             pass
 
@@ -82,7 +130,10 @@ def streaming_filters(api_key, key):
         placeholder = "Select a country first"
     elif not services:
         placeholder = "Streaming services unavailable"
-    st.session_state[f"{key}_services"] = [name for name in preferences.get("services", []) if name in services]
+    saved_names = {service_key(service_name(name)) for name in preferences.get("services", [])}
+    st.session_state[f"{key}_services"] = [
+        name for name in services if service_key(name) in saved_names
+    ]
     selected = service_column.multiselect(
         "My streaming services",
         sorted(services, key=str.casefold),
@@ -121,7 +172,7 @@ def watch_options(movie_id, region, api_key, availability=None):
     )
     options = []
     for key, label in groups:
-        providers = dict.fromkeys(item["provider_name"] for item in availability.get(key, []) if item.get("provider_name"))
+        providers = group_services(availability.get(key, []))
         if providers:
             options.append(f"<p><strong>{label}</strong> · {escape(', '.join(providers))}</p>")
     if not options:
