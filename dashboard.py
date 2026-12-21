@@ -1,5 +1,6 @@
 import hashlib
 import os
+from html import escape
 from pathlib import Path
 
 import pandas as pd
@@ -278,9 +279,11 @@ if rewatches:
         for column, (title, count, poster, history) in zip(st.columns(5), rewatches[start:start + 5]):
             with column:
                 if poster:
-                    st.image(poster, caption=title)
+                    st.image(poster, width="stretch")
                 else:
-                    st.write(title)
+                    st.html('<div class="rewatch-poster-placeholder">No poster available</div>')
+                safe_title = escape(title)
+                st.html(f'<div class="rewatch-title" title="{safe_title}">{safe_title}</div>')
                 st.caption(f"Watched {count} times")
                 if history:
                     with st.expander("Rating history"):

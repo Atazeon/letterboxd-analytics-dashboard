@@ -96,6 +96,25 @@
     display: flex;
     min-width: 0;
 }
+.rewatch-title {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    block-size: 2lh;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    text-align: center;
+    font-size: .875rem;
+    line-height: 1.4;
+}
+.rewatch-poster-placeholder {
+    display: grid;
+    place-items: center;
+    aspect-ratio: 2 / 3;
+    background: var(--secondary-background-color);
+    border-radius: .65rem;
+    text-align: center;
+}
 @media (max-width: 680px) {
     [data-testid="stMainBlockContainer"] { padding-top: 2rem; }
     .movie-card-grid { grid-template-columns: minmax(0, 1fr); }
