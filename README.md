@@ -16,9 +16,9 @@ You can set a maximum age rating, include or exclude watchlist films, and allow 
 
 After opening your ZIP, expand **Save this profile** and select **Save profile**. The app reads your Letterboxd username from the export. Anyone who knows that username can load the saved diary, including watched dates, and use the profile’s ratings, watched history, and watchlist for recommendations.
 
-To return later, enter your username in **Saved Letterboxd username** and select **Open diary**. A new ZIP with the same username replaces the saved data. Before saving, you’ll see how the watched, rated, and watchlist counts compare. Keep the management key shown on the first save. You’ll need it to delete the profile.
+To return later, enter your username in **Saved Letterboxd username** and select **Open diary**. A new ZIP with the same username replaces the saved data. Before saving, you’ll see how the watched, rated, and watchlist counts compare. Keep the management key shown on the first save. Use it to restore the previous version or delete the profile. A save with different film data replaces the single backup. Restoring uses up that backup.
 
-Choose a country in the recommendation or Movie Night filters, then open **Where to watch** on each card for JustWatch listings. Select **My streaming services** to limit picks to those services. Select **Show free and free with ads movies** to include free viewing options. If there aren’t enough matches, select **Include rentals**. The app remembers your country and services in the same browser.
+Choose a country in the recommendation or Movie Night filters, then open **Where to watch** on each card for JustWatch listings. Select **My streaming services** to limit picks to those services. Select **Show free and free with ads movies** to include free viewing options. If there aren’t enough matches, select **Include rentals**. The app remembers your country and services in the same browser. JustWatch supplies regional plan information. If it’s unavailable, the service list uses built-in exclusions.
 
 ## Movie night
 
@@ -54,6 +54,8 @@ For recommendations and movie lookups, set `TMDB_API_KEY` in a local `.env` file
 For Streamlit Community Cloud, use `dashboard.py` as the entry point and configure both values in **Settings → Secrets**. Keep credentials out of Git.
 
 To refresh the bundled example, replace `diary.csv`, regenerate `final_enriched_diary.csv` with `python api_test.py`, and update `example-export.zip` with the matching diary, ratings, watched, and watchlist CSVs.
+
+GitHub Actions runs the tests on pushes and pull requests with a temporary PostgreSQL database. Set TEST_DATABASE_URL to a disposable local database to include the recovery test locally.
 
 ```bash
 python -m unittest discover -s tests -v

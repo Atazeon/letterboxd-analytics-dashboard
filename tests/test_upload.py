@@ -25,6 +25,7 @@ class Upload(io.BytesIO):
 
 class DiaryTests(unittest.TestCase):
     def setUp(self):
+        self.enterContext(patch("recommendation_ui.tmdb_get", return_value={"results": []}))
         environment = patch.dict('os.environ', {'TMDB_API_KEY':'test-key'})
         environment.start()
         self.addCleanup(environment.stop)

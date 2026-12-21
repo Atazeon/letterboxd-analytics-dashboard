@@ -11,6 +11,7 @@ from test_recommendations import film, movie
 
 class PairingTests(unittest.TestCase):
     def setUp(self):
+        self.enterContext(patch("recommendation_ui.tmdb_get", return_value={"results": []}))
         first = movie(1, "First favorite", director=1)
         second = movie(2, "Second favorite", director=2)
         opener = movie(3, "Series opener", 2003, collection=11)

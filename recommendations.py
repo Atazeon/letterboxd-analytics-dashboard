@@ -1,4 +1,5 @@
 from collections import Counter, defaultdict
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 
 from movie_metadata import MetadataError, MovieNotFound, find_movie, movie_names, title_key
@@ -303,32 +304,32 @@ def recommend(profile, get, max_runtime=None, watchlist_only=False, allow_rewatc
         if len(shortlist) >= shortlist_limit:
             break
         shortlist[candidate["id"]] = candidate
-    details_by_id = {}
-
     detail_fields = "credits,alternative_titles,keywords,release_dates"
     if streaming_region:
         detail_fields += ",watch/providers"
 
-    def details_for(movie_id):
-        if movie_id not in details_by_id:
-            details_by_id[movie_id] = get(
-                f"movie/{movie_id}",
-                append_to_response=detail_fields,
-            )
-            if streaming_region:
-                details = dict(details_by_id[movie_id])
-                providers = details.pop("watch/providers", {}).get("results", {})
-                details["streaming"] = providers.get(streaming_region, {})
-                details_by_id[movie_id] = details
-        return details_by_id[movie_id]
+    def fetch_details(movie_id):
+        try:
+            details = get(f"movie/{movie_id}", append_to_response=detail_fields)
+        except MovieNotFound:
+            return None
+        if streaming_region:
+            details = dict(details)
+            providers = details.pop("watch/providers", {}).get("results", {})
+            details["streaming"] = providers.get(streaming_region, {})
+        return details
+
+    details_by_id = {}
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        for movie_id, details in zip(shortlist, pool.map(fetch_details, shortlist)):
+            details_by_id[movie_id] = details
+            report(f"Comparing possible picks: {len(details_by_id)} of {len(shortlist)} films")
 
     series_openers = {}
     candidates = {}
-    for index, match in enumerate(shortlist.values()):
-        report(f"Comparing possible picks: {index + 1} of {len(shortlist)} films")
-        try:
-            details = details_for(match["id"])
-        except MovieNotFound:
+    for movie_id in shortlist:
+        details = details_by_id[movie_id]
+        if details is None:
             continue
         if watched_movie(details, watchlist_keys):
             continue
@@ -345,7 +346,11 @@ def recommend(profile, get, max_runtime=None, watchlist_only=False, allow_rewatc
                 if opener is None:
                     continue
                 if opener["id"] != details["id"]:
-                    first = details_for(opener["id"])
+                    if opener["id"] not in details_by_id:
+                        details_by_id[opener["id"]] = fetch_details(opener["id"])
+                    first = details_by_id[opener["id"]]
+                    if first is None:
+                        continue
                     own_started = opener["id"] in matched_positive_ids or watched_movie(first, own_seen)
                     partner_started = partner is None or watched_movie(first, partner_seen)
                     if not (own_started and partner_started):

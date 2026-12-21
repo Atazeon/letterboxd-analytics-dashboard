@@ -25,6 +25,10 @@ def movie(identifier, title, year=2000, runtime=110, genre=1, director=1, collec
 
 
 class RecommendationTests(unittest.TestCase):
+    def setUp(self):
+        self.enterContext(patch("recommendation_ui.tmdb_get", return_value={"results": []}))
+        self.enterContext(patch("recommendation_ui.provider_plans", return_value={}))
+
     def diary(self):
         return normalize_diary(pd.DataFrame([{'Name':'Favorite','Year':2000,'Rating':5,'Watched Date':'2025-01-01'}, {'Name':'Favorite','Year':2000,'Rating':4,'Watched Date':'2026-01-01'}]))
 
@@ -227,6 +231,21 @@ class RecommendationTests(unittest.TestCase):
         candidate['alternative_titles']={'titles':[{'title':'12 Monkeys'}]}
         self.assertTrue(watched_movie(candidate,[film('12 Monkeys',1995)]))
         self.assertFalse(rank_movies([candidate],[(movie(1,'Favorite'),5)],5,{},set(),[film('12 Monkeys',1995)]))
+
+    def test_provider_plans_and_free_filter(self):
+        from recommendation_ui import group_services, matches_streaming
+
+        providers = [
+            {"provider_id": 1, "provider_name": "Subscription"},
+            {"provider_id": 2, "provider_name": "Ad channel"},
+            {"provider_id": 3, "provider_name": "Rental store"},
+            {"provider_id": 4, "provider_name": "Mixed"},
+        ]
+        plans = {1: ["flatrate"], 2: ["ads"], 3: ["rent", "buy"], 4: ["free", "flatrate"]}
+        self.assertEqual(group_services(providers, plans), {"Subscription": {1}, "Mixed": {4}})
+        movie = {"streaming": {"free": [providers[3]]}}
+        self.assertFalse(matches_streaming(movie, {4}, False))
+        self.assertTrue(matches_streaming(movie, set(), False, include_free=True))
 
     def test_recommendation_ui_and_session_isolation(self):
         script=str(Path(__file__).resolve().parents[1]/'dashboard.py')

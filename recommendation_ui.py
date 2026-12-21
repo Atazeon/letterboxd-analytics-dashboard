@@ -1,5 +1,6 @@
 from html import escape
 
+import requests
 import streamlit as st
 
 from movie_metadata import MetadataError, title_key, tmdb_get
@@ -10,7 +11,14 @@ from streaming_preferences import remember_streaming
 
 @st.cache_data(ttl=86400, max_entries=2000, show_spinner=False)
 def public_movie_data(path, params, _api_key):
-    return tmdb_get(path, _api_key, **dict(params))
+    data = tmdb_get(path, _api_key, **dict(params))
+    if "credits" in data:
+        credits = data["credits"]
+        data["credits"] = {
+            "cast": credits.get("cast", [])[:5],
+            "crew": [person for person in credits.get("crew", []) if person.get("job") == "Director"],
+        }
+    return data
 
 
 def region_from_location(location, names):
@@ -31,6 +39,27 @@ FREE_ONLY_SERVICES = {
     "plex", "plex channel", "pluto tv", "public domain movies", "runtime", "sbs on demand",
     "stv player", "the cw", "the roku channel", "tubi", "tubi tv", "tvo", "w4free", "xumo play",
 }
+
+
+@st.cache_data(ttl=86400, max_entries=150, show_spinner=False)
+def provider_plans(region):
+    try:
+        response = requests.get(
+            f"https://apis.justwatch.com/content/providers/locale/en_{region}",
+            headers={"User-Agent": "LetterboxdAnalytics/1.0", "Accept": "application/json"},
+            timeout=(2, 4),
+        )
+        response.raise_for_status()
+        providers = response.json()
+    except (requests.RequestException, ValueError):
+        return {}
+    if not isinstance(providers, list):
+        return {}
+    return {
+        provider["id"]: provider["monetization_types"]
+        for provider in providers
+        if isinstance(provider, dict) and "id" in provider and isinstance(provider.get("monetization_types"), list)
+    }
 
 
 def is_free_service(name):
@@ -72,7 +101,7 @@ def service_name(name):
     return SERVICE_NAMES.get(service_key(name), " ".join(name.split()))
 
 
-def group_services(providers, subscriptions_only=False):
+def group_services(providers, subscription_plans=None):
     groups = {}
     labels = {}
     for provider in providers:
@@ -80,8 +109,12 @@ def group_services(providers, subscriptions_only=False):
         if not name:
             continue
         name = " ".join(name.split())
-        if subscriptions_only and (is_free_service(name) or name in RENTAL_STORES):
-            continue
+        if subscription_plans is not None:
+            plans = subscription_plans.get(provider.get("provider_id"))
+            if plans and "flatrate" not in plans:
+                continue
+            if plans != ["flatrate"] and (is_free_service(name) or name in RENTAL_STORES):
+                continue
         label = service_name(name)
         key = service_key(label)
         label = labels.setdefault(key, label)
@@ -140,7 +173,7 @@ def streaming_filters(api_key, key):
     if region:
         try:
             providers = public_movie_data("watch/providers/movie", (("watch_region", region),), api_key)
-            services = group_services(providers.get("results", []), subscriptions_only=True)
+            services = group_services(providers.get("results", []), subscription_plans=provider_plans(region))
         except MetadataError:
             pass
 
