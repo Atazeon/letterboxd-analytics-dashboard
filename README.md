@@ -10,6 +10,8 @@ Explore your viewing history, find your next film, or pick something to watch wi
 2. Upload the ZIP and select **Open diary**. To try Atazeon’s example, select **Try Atazeon’s example**.
 3. Explore your ratings, monthly viewing trends, genres, five-star favorites, and rewatch history. Select **Find recommendations** for new picks based on your ratings and watchlist. Use **Not interested** or **Seen it** to hide picks in this browser.
 
+Under **Viewing overview**, search for a title like `Dune` and choose the version you want, or enter `Dune (1984)` directly. **Taste match** estimates how often you gave similar films at least 4 stars. It gives shared directors and cast more weight than shared genres. A small sample pulls the percentage toward 50%. Your own rating for the selected film is excluded. If there’s no overlap, the app skips the score.
+
 Personal recommendations and Movie Night use every rating that matches a TMDB film. The app checks every eligible watchlist entry before narrowing down the candidates. Diary details load automatically. The first lookup for a large profile can take a while. The app reuses TMDB responses across features for up to 24 hours, subject to available cache space and app restarts.
 
 Choose a **Mood** in personal recommendations or Movie Night to narrow the picks to feel-good, suspenseful, emotional, or mind-bending films. Mood is estimated from TMDB genres and keywords. Leave it on **Any mood** to see the full range.

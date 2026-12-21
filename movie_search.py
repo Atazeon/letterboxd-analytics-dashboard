@@ -1,0 +1,129 @@
+import re
+
+import streamlit as st
+
+from movie_metadata import MetadataError, parallel_lookup, rated_movie, tmdb_get
+from recommendation_ui import movie_card
+from recommendations import features, movie_age_rating, watched_index, watched_movie
+
+
+def search_movies(query, get):
+    match = re.fullmatch(r"(.+?)\s*\((\d{4})\)", query)
+    params = {"query": query}
+    if match:
+        params = {"query": match[1], "primary_release_year": match[2]}
+    return [m for m in get("search/movie", **params).get("results", []) if m.get("title") and m.get("id")]
+
+
+def movie_label(movie):
+    year = (movie.get("release_date") or "")[:4]
+    return f"{movie['title']} ({year})" if year else movie["title"]
+
+
+def traits(movie):
+    return {group: dict(values) for group, values in features(movie).items()
+            if group in ("directors", "cast", "genres")}
+
+
+def match_history(ratings, get):
+    def lookup(film):
+        return rated_movie(film["title"], film["year"], get)
+
+    history = {}
+    for film, movie in zip(ratings, parallel_lookup(lookup, ratings)):
+        if movie:
+            history.setdefault(movie["id"], (film["title"], film["rating"], traits(movie)))
+    return history
+
+
+def taste_match(movie, history):
+    target = traits(movie)
+    total = positive = 0
+    count = liked = 0
+    closest = None
+    reasons = []
+    for identifier, (title, rating, other) in history.items():
+        if identifier == movie["id"]:
+            reasons.append(f"Your rating is {rating:g} ★. This film is excluded from the match.")
+            continue
+        shared = {group: values.keys() & other[group].keys() for group, values in target.items()}
+        if not any(shared.values()):
+            continue
+        genres = target["genres"].keys() | other["genres"].keys()
+        weight = len(shared["genres"]) / max(1, len(genres))
+        weight += 3 * bool(shared["directors"]) + 1.5 * len(shared["cast"])
+        count += 1
+        total += weight
+        if rating >= 4:
+            positive += weight
+            liked += 1
+        if closest is None or weight > closest[0]:
+            group = next(key for key in ("directors", "cast", "genres") if shared[key])
+            names = ", ".join(sorted(target[group][key] for key in shared[group]))
+            link = {"directors": "Directed by", "cast": "Featuring", "genres": "Shared genres"}[group]
+            closest = weight, f"{link} {names} · You rated {title} {rating:g} ★."
+    if not count:
+        if not history:
+            return None, ["No ratings matched TMDB yet. A match needs ratings for other films."]
+        return None, reasons + ["No other rated films share a director, lead cast member or genre with this film yet."]
+    score = round(100 * (positive + 1) / (total + 2))
+    noun = "film" if count == 1 else "films"
+    reasons.append(f"You gave 4 stars or more to {liked} of {count} similar {noun}.")
+    reasons.append(closest[1])
+    if count < 5:
+        reasons.append("Early estimate based on a small number of films.")
+    return score, reasons
+
+
+@st.fragment
+def render_movie_search(profile, context, api_key):
+    def get(path, **params):
+        return tmdb_get(path, api_key, **params)
+
+    with st.form(f"movie_search_{context}"):
+        st.markdown("**Search for a movie**")
+        field, button = st.columns([4, 1], vertical_alignment="bottom")
+        query = field.text_input("Movie title", placeholder="Try Dune or Dune (1984)", label_visibility="collapsed").strip()
+        submitted = button.form_submit_button("Search", width="stretch")
+        st.caption("See how closely a film matches your taste, even if you’ve already watched it.")
+    if submitted:
+        st.session_state["movie_query"] = (context, query)
+    saved = st.session_state.get("movie_query")
+    if not saved or saved[0] != context:
+        return
+    query = saved[1]
+    if not query:
+        st.info("Enter a movie title to search.")
+        return
+    if not api_key:
+        st.warning("Movie search needs a TMDB connection.")
+        return
+    try:
+        results = search_movies(query, get)
+        if not results:
+            st.info("No films found. Check the spelling or try a different title.")
+            return
+        options = {m["id"]: movie_label(m) for m in results}
+        movie_id = next(iter(options))
+        if len(options) > 1:
+            movie_id = st.selectbox("Search results", list(options), format_func=options.get, key=f"result_{context}_{query}")
+        movie = get(f"movie/{movie_id}", append_to_response="credits,alternative_titles,keywords,release_dates")
+        cached = st.session_state.get("movie_match_history")
+        if not cached or cached[0] != context:
+            with st.spinner("Comparing your ratings…"):
+                cached = (context, match_history(profile["rated"], get))
+                st.session_state["movie_match_history"] = cached
+        score, reasons = taste_match(movie, cached[1])
+        if movie_id not in cached[1]:
+            if watched_movie(movie, watched_index(profile["watched"])):
+                reasons.insert(0, "Already watched.")
+            elif watched_movie(movie, watched_index(profile["watchlist"])):
+                reasons.insert(0, "On your watchlist.")
+        movie = {**movie, "age_rating": movie_age_rating(movie)[1], "reasons": reasons}
+        region = st.session_state.get("preferred_streaming", {}).get("region")
+        card = movie_card(movie, None, api_key, region, match_score=score)
+        st.html(f'<div class="search-result">{card}</div>')
+        if score is not None:
+            st.caption("The match weighs shared directors and cast more than genres. Limited overlap pulls the score toward 50%.")
+    except MetadataError as error:
+        st.warning(str(error))

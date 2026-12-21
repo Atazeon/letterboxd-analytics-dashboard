@@ -8,6 +8,7 @@ import psycopg
 import streamlit as st
 from dotenv import load_dotenv
 
+from movie_search import render_movie_search
 from movie_metadata import MetadataError, fetch_movie_metadata, parallel_lookup
 
 from export_profile import read_profile
@@ -209,6 +210,8 @@ col2.metric("Average rating", f"{ratings.mean():.2f} / 5" if not ratings.empty e
 col3.metric("Films rated 5 stars", len(favorites), border=True)
 col4.metric("Hours watched", f"{minutes / 60:.1f}" if pd.notna(minutes) else "Unavailable", border=True,
             help="One viewing per watched film plus additional diary viewings, where runtime is available.")
+
+render_movie_search(profile, context, get_api_key())
 
 with st.container(key="diary_charts"):
     st.subheader("Watching habits", anchor=False)

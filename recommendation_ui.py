@@ -408,9 +408,13 @@ def render_movie_batches(result, batches, watched_films, api_key, context, feedb
 
 
 
-def movie_card(movie, watched, api_key, region=None):
+def movie_card(movie, watched, api_key, region=None, match_score=None):
     movie_id = int(movie["id"])
-    title = escape(f"{movie['title']} ({movie['release_date'][:4]})")
+    year = (movie.get("release_date") or "")[:4]
+    title = escape(movie["title"]) + (f" ({escape(year)})" if year else "")
+    match = ""
+    if match_score is not None:
+        match = f'<div class="taste-match"><span class="match-score" style="--score:{match_score}%"><b>{match_score}%</b></span><strong>Taste match</strong></div>'
     poster = movie.get("poster_path")
     image = (
         f'<img class="movie-poster" src="https://image.tmdb.org/t/p/w500{escape(poster, quote=True)}" alt="">'
@@ -437,6 +441,7 @@ def movie_card(movie, watched, api_key, region=None):
             {image}
             <h3>{title}</h3>
             <p class="movie-meta">{escape(f'{rating} · {runtime} · {score}')}</p>
+            {match}
             {explanation}
             <div class="movie-card-actions">
                 <details><summary>Synopsis</summary><p>{synopsis}</p></details>

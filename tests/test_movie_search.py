@@ -1,0 +1,66 @@
+from pathlib import Path
+from unittest import TestCase
+from unittest.mock import Mock, patch
+
+from streamlit.testing.v1 import AppTest
+
+from movie_search import search_movies, taste_match, traits
+from test_recommendations import movie
+
+
+class MovieSearchTests(TestCase):
+    def test_year_filter_and_numbered_titles(self):
+        get = Mock(return_value={"results": []})
+        search_movies("Dune (1984)", get)
+        get.assert_called_with("search/movie", query="Dune", primary_release_year="1984")
+        search_movies("Blade Runner 2049", get)
+        get.assert_called_with("search/movie", query="Blade Runner 2049")
+
+    def test_own_rating_is_visible_but_cannot_increase_match(self):
+        target = movie(1, "Target")
+        history = {2: ("Similar", 2, traits(movie(2, "Similar")))}
+        score, _ = taste_match(target, history)
+        self.assertLess(score, 50)
+        history[1] = ("Target", 5, traits(target))
+        repeated, reasons = taste_match(target, history)
+        self.assertEqual(score, repeated)
+        self.assertIn("5 ★", reasons[0])
+
+    def test_director_outweighs_genre_and_unrelated_films_do_not_count(self):
+        target = movie(1, "Target", director=10)
+        history = {2: ("Unrelated", 5, traits(movie(2, "Unrelated", genre=4, director=2)))}
+        self.assertIsNone(taste_match(target, history)[0])
+        history[3] = ("Same director", 5, traits(movie(3, "Same director", director=10, genre=3)))
+        history[4] = ("Same genre", 1, traits(movie(4, "Same genre", director=20)))
+        score, reasons = taste_match(target, history)
+        self.assertGreater(score, 50)
+        self.assertIn("1 of 2", reasons[0])
+        self.assertIn("Same director", reasons[1])
+
+    def test_search_with_remakes_and_no_results(self):
+        films = [movie(1, "Dune", 2021), movie(2, "Dune", 1984)]
+
+        def get(path, key, **params):
+            if path == "search/movie":
+                return {"results": films if params["query"] == "Dune" else []}
+            return films[int(path.split("/")[1]) - 1]
+
+        history = {3: ("Another film", 5, traits(movie(3, "Another film")))}
+        with patch("movie_search.tmdb_get", side_effect=get), patch("movie_search.match_history", return_value=history) as load, \
+                patch("recommendation_ui.public_movie_data", return_value={}), patch.dict("os.environ", {"TMDB_API_KEY": "test"}):
+            app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "dashboard.py")).run()
+            next(b for b in app.button if b.label == "Try Atazeon’s example").click().run()
+            def search(value):
+                next(box for box in app.text_input if box.label == "Movie title").set_value(value)
+                next(b for b in app.button if b.label == "Search").click().run()
+                self.assertFalse(app.exception)
+
+            search("Dune")
+            self.assertTrue(any("Taste match" in h.value and "Dune (2021)" in h.value for h in app.get("html")))
+            next(box for box in app.selectbox if box.label == "Search results").select(2).run()
+            self.assertFalse(app.exception)
+            self.assertTrue(any("Dune (1984)" in h.value for h in app.get("html")))
+            load.assert_called_once()
+            search("Missing")
+            self.assertTrue(any("No films found" in m.value for m in app.info))
+            self.assertFalse(any("Taste match" in h.value for h in app.get("html")))

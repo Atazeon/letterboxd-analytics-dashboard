@@ -280,4 +280,21 @@
     overflow-wrap: anywhere;
 }
 .taste-summary b { color: #68d7b0; }
+.taste-match {
+    display: flex;
+    gap: .85rem;
+    align-items: center;
+}
+@media (min-width: 720px) {
+    .search-result .movie-card {
+        display: grid;
+        grid-template-columns: 10.5rem minmax(0, 1fr);
+        column-gap: 1.5rem;
+    }
+    .search-result .movie-card > * { grid-column: 2; }
+    .search-result .movie-card .movie-poster {
+        grid-column: 1;
+        grid-row: 1 / span 4;
+    }
+}
 </style>
