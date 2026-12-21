@@ -4,36 +4,39 @@ import streamlit as st
 storage = st.components.v2.component(
     "streaming_preferences",
     js="""
+    let lastWrite;
     export default function ({data, setStateValue}) {
         const key = "letterboxd-analytics:streaming";
-        let preferences = null;
-        let saved = false;
         try {
-            if (data.pending !== null) {
-                localStorage.setItem(key, JSON.stringify(data.pending));
-                saved = true;
+            if (data.revision) {
+                if (data.revision !== lastWrite) {
+                    localStorage.setItem(key, JSON.stringify(data.current));
+                    lastWrite = data.revision;
+                }
+            } else if (data.current === null) {
+                const preferences = JSON.parse(localStorage.getItem(key) || "null");
+                if (preferences && typeof preferences === "object") {
+                    setStateValue("preferences", preferences);
+                }
             }
-            preferences = JSON.parse(localStorage.getItem(key) || "null");
         } catch {}
-        setStateValue("preferences", {preferences, saved});
     }
     """,
 )
 
 
 def sync_streaming_preferences():
-    pending = st.session_state.get("pending_streaming")
     result = storage(
         key="streaming_preferences_storage",
-        data={"pending": pending},
+        data={
+            "current": st.session_state.get("preferred_streaming"),
+            "revision": st.session_state.get("streaming_revision", 0),
+        },
         on_preferences_change=lambda: None,
     )
-    response = result.get("preferences") or {}
-    preferences = response.get("preferences")
-    if pending is None and isinstance(preferences, dict):
+    preferences = result.get("preferences")
+    if isinstance(preferences, dict):
         st.session_state.setdefault("preferred_streaming", preferences)
-    elif pending is not None and response.get("saved") and preferences == pending:
-        st.session_state.pop("pending_streaming", None)
 
 
 def remember_streaming(key, default):
@@ -42,4 +45,4 @@ def remember_streaming(key, default):
     preferences = {"region": region, "services": services}
     if preferences != default:
         st.session_state["preferred_streaming"] = preferences
-        st.session_state["pending_streaming"] = preferences
+        st.session_state["streaming_revision"] = st.session_state.get("streaming_revision", 0) + 1

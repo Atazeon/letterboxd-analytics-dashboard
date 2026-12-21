@@ -40,7 +40,9 @@ def streaming_filters(api_key, key):
             except MetadataError:
                 pass
     names = {region["iso_3166_1"]: region["english_name"] for region in regions}
-    services = {provider["provider_id"]: provider["provider_name"] for provider in providers}
+    services = {}
+    for provider in providers:
+        services.setdefault(provider["provider_name"], set()).add(provider["provider_id"])
     preferences = st.session_state.get("preferred_streaming", {})
     default_region = preferences.get(
         "region", region_from_location(st.session_state.get("export_location", ""), names),
@@ -63,14 +65,13 @@ def streaming_filters(api_key, key):
     )
     selected = st.multiselect(
         "My streaming services",
-        sorted(services, key=lambda service: services[service].casefold()),
-        format_func=services.get,
+        sorted(services, key=str.casefold),
         placeholder="Choose services to filter picks" if services else "Streaming services unavailable",
         disabled=not services,
         key=f"{key}_services",
         help="Choose a country to filter picks to titles included on these services.",
     )
-    return region, selected, default
+    return region, sorted({provider_id for name in selected for provider_id in services[name]}), default
 
 
 def watch_options(movie_id, region, api_key, availability=None):
