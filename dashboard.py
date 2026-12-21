@@ -101,12 +101,17 @@ with st.form("diary_input"):
         st.caption("[Export your data on Letterboxd](https://letterboxd.com/settings/data/)")
     with username_column:
         username = st.text_input("Saved Letterboxd username")
-    st.caption("Leave both fields blank and select Open diary to try Atazeon’s example.")
-    submitted = st.form_submit_button("Open diary", type="primary", width="stretch")
+    open_column, example_column = st.columns(2)
+    with open_column:
+        submitted = st.form_submit_button("Open diary", type="primary", width="stretch")
+    with example_column:
+        try_example = st.form_submit_button("Try Atazeon’s example", width="stretch")
 
-if submitted:
+if try_example or submitted:
     username = username.strip()
-    if upload is not None:
+    if try_example:
+        selection = ("example",)
+    elif upload is not None:
         if username:
             st.error("Choose either a ZIP or a saved username.")
             st.stop()
@@ -114,7 +119,8 @@ if submitted:
     elif username:
         selection = ("saved", username)
     else:
-        selection = ("example",)
+        st.info("Upload a Letterboxd export ZIP or enter a saved Letterboxd username.")
+        st.stop()
     st.session_state["diary_source"] = selection
     st.session_state.pop("recommendations", None)
 

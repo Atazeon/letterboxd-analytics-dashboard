@@ -7,7 +7,7 @@ Explore your viewing history, find your next film, or pick something to watch wi
 ## Get started
 
 1. Download your ZIP from Letterboxd under [Settings → Data → Export your data](https://letterboxd.com/settings/data/).
-2. Upload the ZIP and select **Open diary**. To try Atazeon’s example, leave both fields blank and select **Open diary**.
+2. Upload the ZIP and select **Open diary**. To try Atazeon’s example, select **Try Atazeon’s example**.
 3. Explore your ratings, monthly viewing trends, genres, and five-star favorites. Select **Find recommendations** for new picks based on your ratings and watchlist.
 
 You can set a maximum age rating, include or exclude watchlist films, and allow rewatches. Recommendations come in groups of four when possible, or two when the filters leave fewer varied picks. **More recommendations** adds another group without repeating titles.

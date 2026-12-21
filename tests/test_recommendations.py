@@ -233,14 +233,14 @@ class RecommendationTests(unittest.TestCase):
         result={'movies':[{**movie(i,title,2004),'reasons':['Because you liked Favorite.']} for i,title in [(4,'Recommendation'),(5,'Another pick')]], 'notes':['A test profile.']}
         with patch.dict('os.environ',{'TMDB_API_KEY':'test-key'}), patch('recommendation_ui.recommend',return_value=result) as engine:
             app=AppTest.from_file(script).run()
-            app.button[0].click().run()
+            next(button for button in app.button if button.label == "Try Atazeon’s example").click().run()
             self.assertFalse(app.exception)
             next(button for button in app.button if button.label=='Find recommendations').click().run()
             self.assertFalse(app.exception)
             self.assertEqual(engine.call_count,1)
             self.assertTrue(any('Recommendation (2004)' in block.value for block in app.get('html')))
             other=AppTest.from_file(script).run()
-            other.button[0].click().run()
+            next(button for button in other.button if button.label == "Try Atazeon’s example").click().run()
             self.assertFalse(any('Recommendation (2004)' in block.value for block in other.get('html')))
 
     def test_watchlist_filter_resets_when_switching_to_example(self):
@@ -258,7 +258,7 @@ class RecommendationTests(unittest.TestCase):
             next(button for button in app.button if button.label=='Find recommendations').click().run()
             self.assertEqual(app.selectbox[1].value, "Watchlist only")
             with patch("streamlit.file_uploader", return_value=None):
-                app.button[0].click().run()
+                next(button for button in app.button if button.label == "Try Atazeon’s example").click().run()
             self.assertFalse(app.exception)
             self.assertEqual(app.selectbox[1].value, "Include watchlist films")
 
@@ -312,7 +312,7 @@ class RecommendationTests(unittest.TestCase):
         script=str(Path(__file__).resolve().parents[1]/'dashboard.py')
         with patch.dict('os.environ',{'TMDB_API_KEY':'test-key'}), patch('recommendation_ui.recommend',side_effect=MetadataError('Temporarily unavailable')):
             app=AppTest.from_file(script).run()
-            app.button[0].click().run()
+            next(button for button in app.button if button.label == "Try Atazeon’s example").click().run()
             next(button for button in app.button if button.label=='Find recommendations').click().run()
             self.assertFalse(app.exception)
             self.assertTrue(app.warning)
