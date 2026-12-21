@@ -18,6 +18,8 @@ After opening your ZIP, expand **Save this profile** and select **Save profile**
 
 To return later, enter your username in **Saved Letterboxd username** and select **Open diary**. A new ZIP with the same username replaces the saved data. Keep the management key shown on the first save. You’ll need it to delete the profile.
 
+Open **Where to watch** and choose a country to see JustWatch listings on recommendations and Movie Night picks.
+
 ## Movie night
 
 1. Save a profile for each person.

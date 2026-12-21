@@ -13,6 +13,56 @@ def public_movie_data(path, params, _api_key):
     return tmdb_get(path, _api_key, **dict(params))
 
 
+def watch_region_picker(api_key):
+    if not api_key:
+        return
+    picker = st.expander("Where to watch", key="watch_region_picker", on_change="rerun")
+    if not picker.open and not st.session_state.get("watch_region"):
+        return
+    with picker:
+        try:
+            regions = public_movie_data("watch/providers/regions", (), api_key).get("results", [])
+        except MetadataError:
+            st.info("Streaming countries are temporarily unavailable.")
+            return
+        names = {region["iso_3166_1"]: region["english_name"] for region in regions}
+        st.selectbox(
+            "Country for streaming availability",
+            [None, *sorted(names, key=names.get)],
+            format_func=lambda code: names[code] if code else "Select a country",
+            key="watch_region",
+            help="Applies to recommendations and Movie Night.",
+        )
+
+
+def watch_options(movie_id, region, api_key):
+    try:
+        regions = public_movie_data(f"movie/{movie_id}/watch/providers", (), api_key).get("results", {})
+    except MetadataError:
+        return "<details><summary>Where to watch</summary><p>Streaming listings are temporarily unavailable.</p></details>"
+
+    availability = regions.get(region, {})
+    groups = (
+        ("flatrate", "Subscription"),
+        ("free", "Free"),
+        ("ads", "Free with ads"),
+        ("rent", "Rent"),
+        ("buy", "Buy"),
+    )
+    options = []
+    for key, label in groups:
+        providers = dict.fromkeys(item["provider_name"] for item in availability.get(key, []))
+        if providers:
+            options.append(f"<p><strong>{label}</strong> · {escape(', '.join(providers))}</p>")
+    if not options:
+        options.append("<p>No streaming, rental, or purchase listings for this country.</p>")
+    link = availability.get("link", "")
+    if link.startswith("https://www.themoviedb.org/"):
+        options.append(f'<p><a href="{escape(link, quote=True)}" target="_blank" rel="noopener noreferrer">View watch options ↗</a></p>')
+    options.append('<p class="movie-meta">Availability by <a href="https://www.justwatch.com/" target="_blank" rel="noopener noreferrer">JustWatch</a>.</p>')
+    return "<details><summary>Where to watch</summary>" + "".join(options) + "</details>"
+
+
 def render_recommendations(profile, context, api_key, feedback_key):
     st.subheader("Find your next movie", anchor=False)
     st.caption(f"Rated films: {len(profile['rated'])} · Watched films: {len(profile['watched'])} · Watchlist: {len(profile['watchlist'])}")
@@ -94,16 +144,17 @@ def render_movie_batches(result, batches, watched_films, api_key, context, feedb
     next_batch = recommendation_batch(result["movies"], shown)
 
     watched = watched_index(watched_films) if watched_films is not None else None
+    region = st.session_state.get("watch_region")
     for batch in batches:
         if feedback_key is None:
-            cards = [movie_card(movie, watched, api_key) for movie in batch]
+            cards = [movie_card(movie, watched, api_key, region) for movie in batch]
             st.html('<div class="movie-card-grid">' + "".join(cards) + "</div>")
         else:
             for offset in range(0, len(batch), 2):
                 with st.container(key=f"feedback_row_{batch[offset]['id']}"):
                     for column, movie in zip(st.columns(2), batch[offset:offset + 2]):
                         with column:
-                            st.html(movie_card(movie, watched, api_key))
+                            st.html(movie_card(movie, watched, api_key, region))
                             actions = st.columns(2)
                             for action, label in zip(actions, ("Not interested", "Seen it")):
                                 action.button(
@@ -120,7 +171,7 @@ def render_movie_batches(result, batches, watched_films, api_key, context, feedb
 
 
 
-def movie_card(movie, watched, api_key):
+def movie_card(movie, watched, api_key, region=None):
     movie_id = int(movie["id"])
     title = escape(f"{movie['title']} ({movie['release_date'][:4]})")
     poster = movie.get("poster_path")
@@ -143,6 +194,7 @@ def movie_card(movie, watched, api_key):
             pass
     explanation = "".join(f"<p>{escape(reason)}</p>" for reason in reasons)
     synopsis = escape(movie.get("overview") or "No synopsis available.")
+    availability = watch_options(movie_id, region, api_key) if region and api_key else ""
     return f"""
         <article class="movie-card">
             {image}
@@ -151,6 +203,7 @@ def movie_card(movie, watched, api_key):
             {explanation}
             <div class="movie-card-actions">
                 <details><summary>Synopsis</summary><p>{synopsis}</p></details>
+                {availability}
                 <div class="movie-site-links">
                     <a href="https://letterboxd.com/tmdb/{movie_id}" target="_blank"
                        rel="noopener noreferrer">Letterboxd <span aria-hidden="true">↗</span></a>
