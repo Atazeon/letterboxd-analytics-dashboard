@@ -1,5 +1,3 @@
-from functools import cache
-
 from movie_metadata import title_key
 from recommendations import rank_movies, recommend, watched_index, watched_movie
 
@@ -37,12 +35,11 @@ def shared_unwatched(profiles):
 def recommend_pair(names, profiles, get, max_age_rating=None, allow_rewatch=False, progress=None, streaming_region=None):
     report = progress or (lambda message: None)
     shared_keys = watched_index(shared_unwatched(profiles))
-    shared_lookup = cache(get)
     pools = []
     for index, (name, profile) in enumerate(zip(names, profiles)):
         other = profiles[1 - index]
         pool = recommend(
-            profile, shared_lookup, candidate_pool=True, partner=other,
+            profile, get, candidate_pool=True, partner=other,
             allow_rewatches=allow_rewatch, max_age_rating=max_age_rating, priority_watchlist=shared_keys,
             streaming_region=streaming_region,
             progress=lambda message: report(f"{name} · {message}"),

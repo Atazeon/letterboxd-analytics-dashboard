@@ -9,16 +9,8 @@ from recommendations import AGE_RATINGS, franchise_note, recommend, recommendati
 from streaming_preferences import remember_streaming
 
 
-@st.cache_data(ttl=86400, max_entries=2000, show_spinner=False)
-def public_movie_data(path, params, _api_key):
-    data = tmdb_get(path, _api_key, **dict(params))
-    if "credits" in data:
-        credits = data["credits"]
-        data["credits"] = {
-            "cast": credits.get("cast", [])[:5],
-            "crew": [person for person in credits.get("crew", []) if person.get("job") == "Director"],
-        }
-    return data
+def public_movie_data(path, params, api_key):
+    return tmdb_get(path, api_key, **dict(params))
 
 
 def region_from_location(location, names):

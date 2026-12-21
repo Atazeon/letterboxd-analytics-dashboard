@@ -95,6 +95,18 @@ class DiaryTests(unittest.TestCase):
             app.run()
             self.assertEqual(fetch.call_count, 1)
 
+    def test_diary_automatically_loads_past_100_movies(self):
+        rows = "".join(f"Unique film {i},2000,4,2026-01-01\n" for i in range(110))
+        upload = Upload((HEADER + rows).encode())
+        with patch("streamlit.file_uploader", return_value=upload), patch(
+            "movie_metadata.fetch_movie_metadata", return_value={"Runtime": 60}
+        ) as fetch:
+            app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "dashboard.py")).run()
+            app.button[0].click().run(timeout=20)
+            self.assertFalse(app.exception)
+            self.assertEqual(app.metric[3].value, "110.0")
+            self.assertEqual(fetch.call_count, 110)
+
     def test_api_failure_keeps_diary(self):
         upload = Upload((HEADER + 'Unknown film,2026,5,2026-12-01\n').encode())
         with patch('streamlit.file_uploader', return_value=upload), patch('movie_metadata.fetch_movie_metadata', side_effect=MetadataError('TMDB unavailable')):
@@ -143,13 +155,13 @@ class DiaryTests(unittest.TestCase):
     def test_tmdb_does_not_fall_back_to_wrong_film(self):
         response = unittest.mock.Mock(status_code=200)
         response.json.return_value = {'results':[{'title':'Different film','release_date':'2016-01-01','id':1}]}
-        with patch('movie_metadata.requests.get', return_value=response) as get:
+        with patch('movie_metadata.requests.Session.get', return_value=response) as get:
             self.assertEqual(fetch_movie_metadata('Arrival', 2016, 'test-key'), {})
             self.assertEqual(get.call_count, 2)
 
     def test_api_key_not_in_errors(self):
         response = unittest.mock.Mock(status_code=401)
-        with patch('movie_metadata.requests.get', return_value=response), self.assertRaises(MetadataError) as error:
+        with patch('movie_metadata.requests.Session.get', return_value=response), self.assertRaises(MetadataError) as error:
             fetch_movie_metadata('Arrival', 2016, 'private-test-key')
         self.assertNotIn('private-test-key', str(error.exception))
 

@@ -10,6 +10,8 @@ Explore your viewing history, find your next film, or pick something to watch wi
 2. Upload the ZIP and select **Open diary**. To try Atazeon’s example, select **Try Atazeon’s example**.
 3. Explore your ratings, monthly viewing trends, genres, five-star favorites, and rewatch history. Select **Find recommendations** for new picks based on your ratings and watchlist. Use **Not interested** or **Seen it** to hide picks in this browser.
 
+Personal recommendations and Movie Night use every rating that matches a TMDB film. The app checks every eligible watchlist entry before narrowing down the candidates. Diary details load automatically. The first lookup for a large profile can take a while. The app reuses TMDB responses across features for up to 24 hours, subject to available cache space and app restarts.
+
 You can set a maximum age rating, include or exclude watchlist films, and allow rewatches. Recommendations come in groups of four when possible, or two when the filters leave fewer varied picks. **More recommendations** adds another group without repeating titles.
 
 ## Saved profiles

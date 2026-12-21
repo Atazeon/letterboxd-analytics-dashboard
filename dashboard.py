@@ -8,7 +8,7 @@ import psycopg
 import streamlit as st
 from dotenv import load_dotenv
 
-from movie_metadata import MetadataError, fetch_movie_metadata
+from movie_metadata import MetadataError, fetch_movie_metadata, parallel_lookup
 
 from export_profile import read_profile
 from pairing_ui import render_pairing
@@ -31,11 +31,6 @@ sync_streaming_preferences()
 example_path = Path(__file__).with_name("final_enriched_diary.csv")
 
 
-@st.cache_data(ttl=86400, max_entries=10000, show_spinner=False)
-def movie_metadata(title, year, _api_key):
-    return fetch_movie_metadata(title, year, _api_key)
-
-
 def get_api_key():
     key = os.getenv("TMDB_API_KEY", "")
     if not key:
@@ -56,29 +51,27 @@ def enrich_upload(frame, fingerprint):
     pending = list(dict.fromkeys(
         (row["Name"], int(row["Year"])) for _, row in frame.iterrows()
         if pd.notna(row["Year"])
-        and (pd.isna(row["Poster_URL"]) or pd.isna(row["Runtime"]) or pd.isna(row["Genres"]))
+        and (pd.isna(row["Poster_URL"]) or pd.isna(row["Runtime"]) or pd.isna(row["Genres"]) or pd.isna(row["TMDB_Rating"]))
         and (row["Name"], int(row["Year"])) not in metadata
     ))
     if api_key and pending and not state["started"]:
         state["started"] = True
         state["error"] = ""
-        batch = pending[:100]
         progress = st.progress(0, text="Finding movie details…")
-        for index, (title, year) in enumerate(batch):
-            try:
-                metadata[title, year] = movie_metadata(title, year, api_key)
-            except MetadataError as error:
-                state["error"] = str(error)
-                break
-            progress.progress((index + 1) / len(batch), text=f"Finding movie details: {index + 1} of {len(batch)}")
-        progress.empty()
-    remaining = sum(key not in metadata for key in pending)
-    if remaining and api_key:
-        if state["error"]:
-            st.warning(state["error"])
-        label = "Retry movie details" if state["error"] else f"Load details for {min(remaining, 100)} more films"
-        st.button(label, on_click=state.update, kwargs={"started": False})
-    elif remaining:
+        try:
+            results = parallel_lookup(lambda key: fetch_movie_metadata(*key, api_key), pending)
+            for index, (key, details) in enumerate(zip(pending, results), 1):
+                metadata[key] = details
+                if index % 10 == 0:
+                    progress.progress(index / len(pending), text=f"Finding movie details: {index} of {len(pending)}")
+        except MetadataError as error:
+            state["error"] = str(error)
+        finally:
+            progress.empty()
+    if state["error"]:
+        st.warning(state["error"])
+        st.button("Retry movie details", on_click=state.update, kwargs={"started": False})
+    elif pending and not api_key:
         st.warning("Movie details aren't configured on this app yet. Diary entries, ratings, and viewing trends are still available.")
     result = frame.copy()
     for index, row in result.iterrows():

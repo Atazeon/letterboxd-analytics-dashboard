@@ -1,8 +1,7 @@
 from collections import Counter, defaultdict
-from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 
-from movie_metadata import MetadataError, MovieNotFound, find_movie, movie_names, title_key
+from movie_metadata import RATED_FIELDS, MetadataError, MovieNotFound, find_movie, movie_names, parallel_lookup, title_key
 
 
 def resolve_movie(film, get):
@@ -213,33 +212,40 @@ def recommend(profile, get, max_runtime=None, watchlist_only=False, allow_rewatc
     if not ratings:
         return {"movies": [], "notes": ["Rate a film on Letterboxd and upload a fresh export to get recommendations."]}
     mean_rating = sum(film["rating"] for film in ratings) / len(ratings)
-    positives = sorted((film for film in ratings if film["rating"] >= max(3, mean_rating)), key=lambda film: (film["rating"], film["date"]), reverse=True)
-    if not positives:
+    positive_threshold = max(3, mean_rating)
+    if not any(film["rating"] >= positive_threshold for film in ratings):
         return {"movies": [], "notes": ["Your export needs at least one film rated 3 stars or higher for recommendations."]}
-    positive_sample = positives[:8]
-    negatives = sorted((film for film in ratings if film["rating"] < mean_rating and film["rating"] <= 2.5), key=lambda film: film["rating"])[:4]
+
+    def rated_details(film):
+        match = resolve_movie(film, get)
+        if not match:
+            return None
+        try:
+            return get(f"movie/{match['id']}", append_to_response=RATED_FIELDS)
+        except MovieNotFound:
+            return None
+
     rated_movies = []
+    matched_ids = set()
     sources = defaultdict(list)
     candidate_ids = {}
     matched_positive_ids = set()
     notes = []
-    for index, film in enumerate(positive_sample + negatives):
-        report(f"Understanding your taste: {index + 1} of {len(positive_sample) + len(negatives)} films")
-        match = resolve_movie(film, get)
-        if not match:
+    ratings = sorted(ratings, key=lambda film: (film["rating"], film["date"]), reverse=True)
+    details = parallel_lookup(rated_details, ratings)
+    for index, (film, movie) in enumerate(zip(ratings, details), 1):
+        if index == 1 or index % 10 == 0 or index == len(ratings):
+            report(f"Understanding your taste: {index} of {len(ratings)} films")
+        if not movie or movie["id"] in matched_ids:
             continue
-        try:
-            movie = get(f"movie/{match['id']}", append_to_response="credits,recommendations,similar,alternative_titles")
-        except MovieNotFound:
-            continue
-        if movie["id"] in {item[0]["id"] for item in rated_movies}:
-            continue
-        rated_movies.append((movie, film["rating"]))
-        if film not in positive_sample:
+        matched_ids.add(movie["id"])
+        rating = film["rating"]
+        rated_movies.append(({k: v for k, v in movie.items() if k not in ("recommendations", "similar")}, rating))
+        if rating < positive_threshold:
             continue
         matched_positive_ids.add(movie["id"])
         if not watchlist_only:
-            for entry in (movie.get("recommendations", {}).get("results", [])[:20] or movie.get("similar", {}).get("results", [])[:10]):
+            for entry in (movie.get("recommendations", {}).get("results", []) or movie.get("similar", {}).get("results", [])):
                 candidate_ids[entry["id"]] = entry
                 if movie["title"] not in sources[entry["id"]]:
                     sources[entry["id"]].append(movie["title"])
@@ -251,21 +257,20 @@ def recommend(profile, get, max_runtime=None, watchlist_only=False, allow_rewatc
     if exclude_watchlist:
         watchlist = []
     watchlist = sorted(watchlist, key=lambda film: ((title_key(film["title"]), film["year"]) in priority_watchlist, film["date"]), reverse=True)
-    for index, film in enumerate(watchlist[:50]):
-        report(f"Checking your watchlist: {index + 1} of {min(len(watchlist), 50)} films")
-        match = resolve_movie(film, get)
+    matches = parallel_lookup(lambda film: resolve_movie(film, get), watchlist)
+    for index, (film, match) in enumerate(zip(watchlist, matches), 1):
+        if index == 1 or index % 10 == 0 or index == len(watchlist):
+            report(f"Checking your watchlist: {index} of {len(watchlist)} films")
         if match:
             watchlist_ids.add(match["id"])
             if (title_key(film["title"]), film["year"]) in priority_watchlist:
                 priority_ids.add(match["id"])
             candidate_ids[match["id"]] = match
-    if len(watchlist) > 50:
-        notes.append("Searched the 50 most recently added eligible films on your watchlist.")
     if not matched_positive_ids:
         return {"movies": [], "notes": ["Your highest-rated films couldn’t be matched on TMDB. A newer export with more ratings may help."]}
     genre_affinity = Counter()
     for movie, rating in rated_movies:
-        weight = taste_weight(rating, mean_rating)
+        weight = taste_weight(rating, mean_rating) / len(rated_movies)
         for genre in movie.get("genres", []):
             genre_affinity[genre["id"]] += weight
     discovery_groups = []
@@ -291,7 +296,7 @@ def recommend(profile, get, max_runtime=None, watchlist_only=False, allow_rewatc
     eligible = [
         movie for movie_id, movie in candidate_ids.items()
         if movie_id not in dismissed_ids
-        and (allow_rewatches or (movie_id not in matched_positive_ids and not watched_movie(movie, seen)))
+        and (allow_rewatches or (movie_id not in matched_ids and not watched_movie(movie, seen)))
         and (not watchlist_only or movie_id in watchlist_ids)
         and not watched_movie(movie, watchlist_keys)
         and not (partner is not None and watched_movie(movie, own_seen) and watched_movie(movie, partner_seen))
@@ -299,7 +304,7 @@ def recommend(profile, get, max_runtime=None, watchlist_only=False, allow_rewatc
 
     def initial_score(movie):
         genres = movie.get("genre_ids", [])
-        return (sum(genre_affinity[genre] for genre in genres) / max(len(genres), 1) * 0.1
+        return (sum(genre_affinity[genre] for genre in genres) / max(len(genres), 1) * 1.2
                 + 0.35 * min(len(sources.get(movie["id"], [])), 3)
                 + 0.5 * (community_quality(movie) - 6.5) + 0.15 * (movie["id"] in watchlist_ids))
     eligible.sort(key=initial_score, reverse=True)
@@ -308,10 +313,6 @@ def recommend(profile, get, max_runtime=None, watchlist_only=False, allow_rewatc
         for candidate in [movie for movie in eligible if movie["id"] in group][:4]:
             shortlist[candidate["id"]] = candidate
     shortlist_limit = 84 if discovery_groups else 60
-    for movie, rating in rated_movies:
-        if movie["id"] in matched_positive_ids:
-            for candidate in [item for item in eligible if movie["title"] in sources.get(item["id"], [])][:5]:
-                shortlist[candidate["id"]] = candidate
     for candidate in eligible:
         if len(shortlist) >= shortlist_limit:
             break
@@ -332,10 +333,9 @@ def recommend(profile, get, max_runtime=None, watchlist_only=False, allow_rewatc
         return details
 
     details_by_id = {}
-    with ThreadPoolExecutor(max_workers=4) as pool:
-        for movie_id, details in zip(shortlist, pool.map(fetch_details, shortlist)):
-            details_by_id[movie_id] = details
-            report(f"Comparing possible picks: {len(details_by_id)} of {len(shortlist)} films")
+    for movie_id, details in zip(shortlist, parallel_lookup(fetch_details, list(shortlist))):
+        details_by_id[movie_id] = details
+        report(f"Comparing possible picks: {len(details_by_id)} of {len(shortlist)} films")
 
     series_openers = {}
     candidates = {}
@@ -388,8 +388,8 @@ def recommend(profile, get, max_runtime=None, watchlist_only=False, allow_rewatc
         }
     movies = rank_movies(candidates.values(), rated_movies, mean_rating, sources, watchlist_ids, seen, max_runtime, allow_rewatches,
                        limit=shortlist_limit if candidate_pool else 12, max_age_rating=max_age_rating, diversify=not candidate_pool)
-    sample_label = "film" if len(rated_movies) == 1 else "films"
-    notes.insert(0, f"Based on {len(rated_movies)} matched {sample_label}, with your full rating history as the baseline.")
+    film_label = "film" if len(ratings) == 1 else "films"
+    notes.insert(0, f"Matched {len(rated_movies)} of {len(ratings)} rated {film_label} on TMDB.")
     if not movies:
         notes.append("No matches with these settings. Try changing the age rating or watchlist filter, or allow rewatches.")
     return {"movies": movies, "notes": notes}

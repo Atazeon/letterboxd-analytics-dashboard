@@ -6,7 +6,7 @@ import pandas as pd
 import psycopg
 import streamlit as st
 
-from movie_metadata import MetadataError, find_movie
+from movie_metadata import MetadataError, find_movie, parallel_lookup
 from pairing import compare_ratings, recommend_pair, shared_unwatched
 from recommendation_ui import prepare_movie_batches, public_movie_data, render_movie_batches, streaming_filters
 from recommendations import AGE_RATINGS
@@ -76,14 +76,14 @@ def render_genres(profiles, names, api_key, known):
         known.update({(row.Name, row.Year): row.Genres.split(", ") for row in example.dropna().itertuples()})
 
     films = {(f["title"], f["year"]) for profile in profiles for f in profile["rated"]}
-    pending = films - known.keys()
+    pending = sorted(films - known.keys())
     if pending and api_key:
         progress = st.progress(0, text="Finding genres…")
         try:
             labels = {g["id"]: g["name"] for g in get("genre/movie/list").get("genres", [])}
-            for index, (title, year) in enumerate(pending, 1):
-                movie = find_movie(title, year, get)
-                known[title, year] = [labels[i] for i in movie.get("genre_ids", []) if i in labels] if movie else []
+            matches = parallel_lookup(lambda key: find_movie(*key, get), pending)
+            for index, (key, movie) in enumerate(zip(pending, matches), 1):
+                known[key] = [labels[i] for i in movie.get("genre_ids", []) if i in labels] if movie else []
                 if index % 10 == 0:
                     progress.progress(index / len(pending), text=f"Finding genres · {index} of {len(pending)}")
         except MetadataError as error:
