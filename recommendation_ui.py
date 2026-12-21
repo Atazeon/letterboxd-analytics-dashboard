@@ -13,26 +13,24 @@ def public_movie_data(path, params, _api_key):
     return tmdb_get(path, _api_key, **dict(params))
 
 
-def watch_region_picker(api_key):
-    if not api_key:
-        return
-    picker = st.expander("Where to watch", key="watch_region_picker", on_change="rerun")
-    if not picker.open and not st.session_state.get("watch_region"):
-        return
-    with picker:
+def watch_region_picker(api_key, key):
+    regions = []
+    if api_key:
         try:
             regions = public_movie_data("watch/providers/regions", (), api_key).get("results", [])
         except MetadataError:
-            st.info("Streaming countries are temporarily unavailable.")
-            return
-        names = {region["iso_3166_1"]: region["english_name"] for region in regions}
-        st.selectbox(
-            "Country for streaming availability",
-            [None, *sorted(names, key=names.get)],
-            format_func=lambda code: names[code] if code else "Select a country",
-            key="watch_region",
-            help="Applies to recommendations and Movie Night.",
-        )
+            pass
+    names = {region["iso_3166_1"]: region["english_name"] for region in regions}
+    return st.selectbox(
+        "Country for streaming availability",
+        sorted(names, key=names.get),
+        index=None,
+        format_func=names.get,
+        placeholder="Select a country" if names else "Streaming countries unavailable",
+        disabled=not names,
+        key=key,
+        help="Optional. Shows local streaming, rental, and purchase options on the picks.",
+    )
 
 
 def watch_options(movie_id, region, api_key):
@@ -84,6 +82,7 @@ def render_recommendations(profile, context, api_key, feedback_key):
         )
         watchlist_only = bool(profile["watchlist"]) and watchlist_filter == "Watchlist only"
         exclude_watchlist = bool(profile["watchlist"]) and watchlist_filter == "Exclude watchlist films"
+        region = watch_region_picker(api_key, "recommendation_watch_region")
         allow_rewatches = st.checkbox("Allow rewatches")
         submitted = st.form_submit_button("Find recommendations", type="primary", width="stretch")
     fingerprint = hashlib.sha256(repr(("even-batches", context, age_rating, watchlist_only, exclude_watchlist, allow_rewatches)).encode()).hexdigest()
@@ -127,11 +126,11 @@ def render_recommendations(profile, context, api_key, feedback_key):
         saved["dismissed"] = dismissed
     if result["movies"] and not filtered["movies"]:
         st.caption("You’ve hidden all of these picks. Find recommendations again for more.")
-    render_movie_batches(filtered, saved["batches"], profile["watched"], api_key, context, feedback_key)
+    render_movie_batches(filtered, saved["batches"], profile["watched"], api_key, context, feedback_key, region=region)
 
 
 
-def render_movie_batches(result, batches, watched_films, api_key, context, feedback_key=None):
+def render_movie_batches(result, batches, watched_films, api_key, context, feedback_key=None, region=None):
     for note in result["notes"]:
         st.caption(note)
     if not result["movies"]:
@@ -144,7 +143,6 @@ def render_movie_batches(result, batches, watched_films, api_key, context, feedb
     next_batch = recommendation_batch(result["movies"], shown)
 
     watched = watched_index(watched_films) if watched_films is not None else None
-    region = st.session_state.get("watch_region")
     for batch in batches:
         if feedback_key is None:
             cards = [movie_card(movie, watched, api_key, region) for movie in batch]
