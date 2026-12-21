@@ -1,4 +1,3 @@
-import hashlib
 from html import escape
 
 import streamlit as st
@@ -287,7 +286,7 @@ def render_recommendations(profile, context, api_key, feedback_key):
         region, services, include_free = streaming_filters(api_key, "recommendation_watch_region")
         allow_rewatches = st.checkbox("Allow rewatches")
         submitted = st.button("Find recommendations", type="primary", width="stretch")
-    fingerprint = hashlib.sha256(repr(("even-batches", context, age_rating, watchlist_only, exclude_watchlist, allow_rewatches)).encode()).hexdigest()
+    settings = (context, age_rating, watchlist_filter, allow_rewatches, region, services, include_free)
     if submitted:
         st.session_state.pop("recommendations", None)
         if not api_key:
@@ -309,17 +308,17 @@ def render_recommendations(profile, context, api_key, feedback_key):
         finally:
             progress.empty()
         st.session_state["recommendations"] = {
-            "fingerprint": fingerprint, "result": result, "region": region, "services": services, "include_free": include_free,
+            "settings": settings, "result": result, "services": services, "include_free": include_free,
         }
     saved = st.session_state.get("recommendations", {})
-    if saved.get("fingerprint") != fingerprint:
+    if saved.get("settings") != settings:
         st.caption("Choose your settings, then find recommendations. Your ratings stay in this session; TMDB receives only movie lookup requests.")
         return
     filtered = prepare_movie_batches(saved, context, dismissed)
     if filtered is not None:
         render_movie_batches(
             filtered, saved["batches"], profile["watched"], api_key, context, feedback_key,
-            region=saved.get("region"),
+            region=region,
         )
 
 

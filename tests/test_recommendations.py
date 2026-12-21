@@ -239,6 +239,12 @@ class RecommendationTests(unittest.TestCase):
             self.assertFalse(app.exception)
             self.assertEqual(engine.call_count,1)
             self.assertTrue(any('Recommendation (2004)' in block.value for block in app.get('html')))
+            regions = {"results": [{"iso_3166_1": "CA", "english_name": "Canada"}]}
+            with patch("recommendation_ui.public_movie_data", side_effect=lambda path, *_: regions if path.endswith("regions") else {"results": []}):
+                app.run()
+                app.selectbox(key="recommendation_watch_region").select("CA").run()
+                self.assertFalse(app.exception)
+                self.assertFalse(any("Recommendation (2004)" in block.value for block in app.get("html")))
             other=AppTest.from_file(script).run()
             next(button for button in other.button if button.label == "Try Atazeon’s example").click().run()
             self.assertFalse(any('Recommendation (2004)' in block.value for block in other.get('html')))

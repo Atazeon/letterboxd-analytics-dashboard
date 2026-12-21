@@ -53,18 +53,19 @@ def offer_save_profile(store, content, profile, diary, context):
         try:
             username = export_username(content)
             previous = store.load(username)
+            changes = profile_changes(profile, previous[0]) if previous is not None else ""
             with st.form(f"save_profile_{context}", clear_on_submit=True):
                 st.write(f"Save as **{username}**")
                 st.caption("Anyone with this username can load the saved diary and use it, along with the saved watchlist, for recommendations and movie-night pairing. A ZIP with the same username can replace it.")
                 if previous is not None:
-                    changes = profile_changes(profile, previous[0])
                     st.caption(f"Compared with saved profile · {changes}" if changes else "Watched, rated, and watchlist counts match the saved profile.")
                 submitted = st.form_submit_button("Save profile")
             if submitted:
                 entries = diary[["Name", "Year", "Rating", "Watched Date"]].copy()
                 entries["Watched Date"] = entries["Watched Date"].dt.strftime("%Y-%m-%d")
                 key = store.save(username, profile, share_watchlist=True, diary=json.loads(entries.to_json(orient="records")))
-                changes = profile_changes(profile, previous[0]) if previous is not None else ""
+                if username in st.session_state.get("movie_pair", {}).get("names", ()):
+                    st.session_state.pop("movie_pair")
                 st.success(f"Saved {username}. {changes}" if changes else f"Saved {username}.")
                 if key:
                     st.write("Copy this key to delete the saved profile later.")
@@ -87,6 +88,7 @@ def offer_delete_profile(store, username, context):
         if submitted and confirmed:
             try:
                 if store.delete(username, key):
+                    st.session_state.pop("movie_pair", None)
                     st.session_state.pop("diary_source", None)
                     st.session_state.pop("recommendations", None)
                     st.success("Deleted the saved profile.")

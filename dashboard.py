@@ -58,13 +58,7 @@ def enrich_upload(frame, fingerprint):
         and (pd.isna(row["Poster_URL"]) or pd.isna(row["Runtime"]) or pd.isna(row["Genres"]))
         and (row["Name"], int(row["Year"])) not in metadata
     ))
-    retry = False
-    if state["error"]:
-        st.warning(state["error"])
-        retry = st.button("Retry movie details")
-    elif pending and state["started"] and api_key:
-        retry = st.button(f"Load details for {min(len(pending), 100)} more films")
-    if api_key and pending and (not state["started"] or retry):
+    if api_key and pending and not state["started"]:
         state["started"] = True
         state["error"] = ""
         batch = pending[:100]
@@ -74,17 +68,16 @@ def enrich_upload(frame, fingerprint):
                 metadata[title, year] = movie_metadata(title, year, api_key)
             except MetadataError as error:
                 state["error"] = str(error)
-                st.warning(str(error))
                 break
             progress.progress((index + 1) / len(batch), text=f"Finding movie details: {index + 1} of {len(batch)}")
         progress.empty()
-        remaining = sum(key not in metadata for key in pending)
-        if remaining and not state["error"]:
-            st.info(f"{remaining} films still need a lookup. Select Load more movie details to continue.")
-            if st.button("Load more movie details"):
-                state["started"] = False
-                st.rerun()
-    elif pending and not api_key:
+    remaining = sum(key not in metadata for key in pending)
+    if remaining and api_key:
+        if state["error"]:
+            st.warning(state["error"])
+        label = "Retry movie details" if state["error"] else f"Load details for {min(remaining, 100)} more films"
+        st.button(label, on_click=state.update, kwargs={"started": False})
+    elif remaining:
         st.warning("Movie details aren't configured on this app yet. Diary entries, ratings, and viewing trends are still available.")
     result = frame.copy()
     for index, row in result.iterrows():
@@ -125,6 +118,8 @@ if try_example or submitted:
     else:
         st.info("Upload a Letterboxd export ZIP or enter a saved Letterboxd username.")
         st.stop()
+    if selection != st.session_state.get("diary_source"):
+        st.session_state.pop("movie_pair", None)
     st.session_state["diary_source"] = selection
     st.session_state.pop("recommendations", None)
 

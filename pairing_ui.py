@@ -86,6 +86,7 @@ def render_pairing(api_key, loaded_username=None):
             rewatch = st.checkbox("Allow a rewatch for one person")
             st.caption("Picks start with films neither of you has watched. Turn on rewatches to include films one of you has seen. Use More recommendations for another set when available.")
             submitted = st.button("Find movie-night picks", type="primary", width="stretch")
+        settings = (rating, rewatch, region, services, include_free)
         if submitted:
             pair.pop("picks", None)
             if not api_key:
@@ -105,10 +106,10 @@ def render_pairing(api_key, loaded_username=None):
                 return
             finally:
                 progress.empty()
-            pair["picks"] = {"result": result, "region": region, "services": services, "include_free": include_free}
-        if "picks" in pair:
-            picks = pair["picks"]
+            pair["picks"] = {"result": result, "settings": settings, "services": services, "include_free": include_free}
+        picks = pair.get("picks")
+        if picks and picks.get("settings") == settings:
             filtered = prepare_movie_batches(picks, f"pair-{context}")
             if filtered is not None:
-                render_movie_batches(filtered, picks["batches"], None, api_key, f"pair-{context}", region=picks["region"])
+                render_movie_batches(filtered, picks["batches"], None, api_key, f"pair-{context}", region=region)
                 st.caption("This product uses the TMDB API but is not endorsed or certified by TMDB.")

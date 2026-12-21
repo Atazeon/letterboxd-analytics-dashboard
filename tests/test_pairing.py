@@ -90,6 +90,12 @@ class PairingTests(unittest.TestCase):
             self.assertFalse(app.exception)
             engine.assert_called_once()
             self.assertTrue(any("Shared watchlist" in block.value for block in app.get("html")))
+            next(box for box in app.checkbox if box.label == "Allow a rewatch for one person").check().run()
+            self.assertFalse(app.exception)
+            self.assertFalse(any("Shared watchlist" in block.value for block in app.get("html")))
+            next(b for b in app.button if b.label == "Try Atazeon’s example").click().run()
+            self.assertFalse(app.exception)
+            self.assertNotIn("movie_pair", app.session_state)
 
 
     def test_loaded_diary_only_requires_the_friends_username(self):

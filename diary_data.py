@@ -28,7 +28,7 @@ def read_export(content, filename, allow_empty=False):
                     if PurePosixPath(item.filename).name.lower() == "diary.csv"
                 ]
                 if len(candidates) != 1:
-                    raise ValueError("The ZIP must contain one diary.csv. Use the original Letterboxd export or upload diary.csv directly.")
+                    raise ValueError("The ZIP must contain one diary.csv. Upload the original Letterboxd ZIP.")
                 member = candidates[0]
                 if member.file_size > MAX_BYTES:
                     raise ValueError("The diary inside this ZIP is larger than 20 MB.")
@@ -37,13 +37,13 @@ def read_export(content, filename, allow_empty=False):
                 if len(content) > MAX_BYTES:
                     raise ValueError("The diary inside this ZIP is larger than 20 MB.")
         except (BadZipFile, RuntimeError, NotImplementedError, OSError) as error:
-            raise ValueError("This ZIP could not be read. Upload the original export or diary.csv.") from error
+            raise ValueError("This ZIP could not be read. Upload a fresh Letterboxd ZIP.") from error
     elif not filename.lower().endswith(".csv"):
         raise ValueError("Choose a Letterboxd ZIP export or diary.csv.")
     try:
         frame = pd.read_csv(BytesIO(content), encoding="utf-8-sig")
     except (pd.errors.ParserError, pd.errors.EmptyDataError, UnicodeError) as error:
-        raise ValueError("This CSV could not be read. Choose diary.csv from your Letterboxd export.") from error
+        raise ValueError("This CSV could not be read. Try a fresh Letterboxd export.") from error
     return normalize_diary(frame, allow_empty=allow_empty)
 
 
