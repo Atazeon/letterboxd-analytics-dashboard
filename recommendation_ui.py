@@ -90,6 +90,26 @@ def group_services(providers, subscriptions_only=False):
     return groups
 
 
+MAIN_STREAMING_SERVICES = (
+    "Netflix", "Amazon Prime Video", "Disney+", "Hulu", "HBO Max", "Apple TV",
+    "Paramount+", "Peacock", "Discovery+", "MGM+", "Crave", "Now TV", "Stan", "Binge",
+)
+
+
+def service_menus(services):
+    priority = {service_key(name): index for index, name in enumerate(MAIN_STREAMING_SERVICES)}
+    main = []
+    channels = []
+    for name in services:
+        label = name.casefold()
+        if any(platform in label for platform in ("amazon channel", "amzon channel", "apple tv channel", "roku premium channel")):
+            channels.append(name)
+        else:
+            main.append(name)
+    main.sort(key=lambda name: (priority.get(service_key(name), len(priority)), name.casefold()))
+    return main, sorted(channels, key=str.casefold)
+
+
 def streaming_filters(api_key, key):
     regions = []
     if api_key:
@@ -131,19 +151,32 @@ def streaming_filters(api_key, key):
     elif not services:
         placeholder = "Streaming services unavailable"
     saved_names = {service_key(service_name(name)) for name in preferences.get("services", [])}
-    st.session_state[f"{key}_services"] = [
-        name for name in services if service_key(name) in saved_names
-    ]
+    main, channels = service_menus(services)
+    main_key = f"{key}_services"
+    channels_key = f"{key}_channels"
+    st.session_state[main_key] = [name for name in main if service_key(name) in saved_names]
+    st.session_state[channels_key] = [name for name in channels if service_key(name) in saved_names]
     selected = service_column.multiselect(
         "My streaming services",
-        sorted(services, key=str.casefold),
+        main,
         placeholder=placeholder,
-        disabled=not services,
-        key=f"{key}_services",
+        disabled=not main,
+        key=main_key,
         help="Limit picks to films included on your selected services.",
         on_change=remember_streaming,
         args=(key,),
     )
+    if channels:
+        with st.expander("More services", key=f"{key}_more_services"):
+            selected_channels = st.multiselect(
+                "Add-on channels",
+                channels,
+                placeholder="Choose add-on channels",
+                key=channels_key,
+                on_change=remember_streaming,
+                args=(key,),
+            )
+        selected = selected + selected_channels
     free_key = f"{key}_free"
     st.session_state[free_key] = bool(preferences.get("include_free")) and bool(region)
     include_free = st.checkbox(
