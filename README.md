@@ -43,9 +43,11 @@ ZIP uploads stay in the current session unless you choose to save a profile. Sav
 
 Under **Watching habits**, **Taste profile** shows the genres, directors, and decades that appear most often among your films rated at least 4 stars, along with your busiest viewing days. **Hidden gems** lists those favorites with 1 to 4,999 TMDB votes, sorted by your rating and then by fewest votes.
 
-Open **Viewing calendar** to see daily watch counts by year. **Biggest rating differences with TMDB** compares your latest diary rating per film with the TMDB average on a five-star scale.
+Open **Viewing calendar** to see daily watch counts by year. **Biggest rating differences with TMDB** compares your current rating per film with the TMDB average on a five-star scale.
 
-TMDB provides posters, runtime, genres, and movie ratings. Films with missing details still count toward diary totals. Hours watched and genre charts use the entries for which those details are available. Rewatches count separately in the diary, and unrated films don’t count toward the average rating.
+Average rating, rating distribution, five-star favorites and TMDB comparisons use one current rating per film from ratings.csv. If the ratings file is missing, the latest rated diary entry for each film is used.
+
+Hours watched and genre counts include each watched or rated film once, plus additional diary viewings. They use available TMDB runtimes and genres. Only diary entries contribute to the monthly chart, calendar, most watched films and rating history.
 
 ## Run locally
 
@@ -66,7 +68,7 @@ For recommendations and movie lookups, set `TMDB_API_KEY` in a local `.env` file
 
 For Streamlit Community Cloud, use `dashboard.py` as the entry point and configure both values in **Settings → Secrets**. Keep credentials out of Git.
 
-To refresh the bundled example, replace `diary.csv`, regenerate `final_enriched_diary.csv` with `python api_test.py`, and update `example-export.zip` with the matching diary, ratings, watched, and watchlist CSVs.
+To refresh the bundled example, replace `diary.csv` and `example-export.zip` with matching data, then run `python api_test.py` to regenerate `final_enriched_diary.csv` and `example-watched.csv`.
 
 GitHub Actions runs the tests on pushes and pull requests with a temporary PostgreSQL database. Set TEST_DATABASE_URL to a disposable local database to include the recovery test locally.
 

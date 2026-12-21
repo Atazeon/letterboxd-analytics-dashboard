@@ -34,7 +34,7 @@ def unique_films(films):
 def make_profile(diary, ratings=None, watched=None, watchlist=None):
     diary_films = records(diary, "Watched Date")
     current_ratings = records(ratings) if ratings is not None else []
-    rating_source = unique_films(diary_films) if ratings is None else current_ratings
+    rating_source = unique_films(f for f in diary_films if f["rating"] is not None) if ratings is None else current_ratings
     rated = {
         (title_key(film["title"]), film["year"]): film
         for film in rating_source if film["rating"] is not None

@@ -24,7 +24,7 @@ def render_gaps(frame):
     if films.empty:
         st.caption("No rating differences to show yet.")
         return
-    st.caption("Your latest diary rating for each film compared with the TMDB average, both out of 5.")
+    st.caption("Your current rating for each film compared with the TMDB average, both out of 5.")
     rows = ""
     for name, year, rating, average, gap in films[["Name", "Year", "Rating", "Average", "Gap"]].itertuples(index=False, name=None):
         title = escape(name) + (f" ({year})" if pd.notna(year) else "")

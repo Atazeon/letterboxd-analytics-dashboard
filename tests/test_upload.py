@@ -77,7 +77,7 @@ class DiaryTests(unittest.TestCase):
         next(button for button in app.button if button.label == "Try Atazeon’s example").click().run()
         self.assertFalse(app.exception)
         self.assertEqual(app.metric[0].value, '81')
-        self.assertEqual(app.metric[1].value, '3.73 / 5')
+        self.assertEqual(app.metric[1].value, '3.66 / 5')
         other = AppTest.from_file(str(Path(__file__).resolve().parents[1] / 'dashboard.py')).run()
         self.assertEqual(len(other.metric), 0)
 
@@ -89,7 +89,7 @@ class DiaryTests(unittest.TestCase):
             app.button[0].click().run()
             self.assertFalse(app.exception)
             self.assertEqual(app.metric[0].value, '2')
-            self.assertEqual(app.metric[1].value, '4.50 / 5')
+            self.assertEqual(app.metric[1].value, '4.00 / 5')
             self.assertEqual(app.metric[3].value, '3.9')
             self.assertEqual(fetch.call_count, 1)
             app.run()

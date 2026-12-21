@@ -18,7 +18,7 @@ from streaming_preferences import sync_streaming_preferences
 from saved_profile_ui import manage_profile, offer_save_profile, profile_store, render_profile_summary
 
 from diary_insights import render_calendar, render_gaps, render_profile_insights
-from diary_data import add_known_metadata, normalize_diary, read_export
+from diary_data import METADATA_COLUMNS, add_known_metadata, film_library, normalize_diary, read_export
 
 load_dotenv(Path(__file__).with_name(".env"))
 
@@ -186,66 +186,71 @@ except psycopg.Error:
 
 render_pairing(get_api_key(), username if source == "saved" else None)
 
-if df is not None and not df.empty:
-    if source != "example" and df is not example:
-        df = enrich_upload(add_known_metadata(df, example), context)
-else:
-    if df is not None:
-        st.info("This export has no diary entries yet.")
-    render_profile_insights(profile, df, context, get_api_key())
-    render_recommendations(profile, context, get_api_key(), feedback_key)
-    st.stop()
+if df is None:
+    df = normalize_diary(pd.DataFrame(columns=["Name", "Year", "Rating", "Watched Date"]), allow_empty=True)
+elif df.empty:
+    st.info("This export has no diary entries yet.")
+
+supplement = pd.read_csv(example_path.with_name("example-watched.csv"))
+known = pd.concat([example[["Name", "Year", *METADATA_COLUMNS]], supplement], ignore_index=True)
+films = add_known_metadata(film_library(df, profile), known)
+if source != "example":
+    films = enrich_upload(films, context)
+df = add_known_metadata(df, films)
 
 st.divider()
-st.subheader("Diary overview", anchor=False)
-ratings = df["Rating"].dropna()
-favorites = df[df["Rating"].eq(5)].drop_duplicates(["Name", "Year"])
+st.subheader("Viewing overview", anchor=False)
+ratings = films["Rating"].dropna()
+favorites = films[films["Rating"].eq(5)]
+minutes = (films["Runtime"] * films["Views"]).sum(min_count=1)
 col1, col2, col3, col4 = st.columns(4, gap="small")
 col1.metric("Diary entries", len(df), border=True)
 col2.metric("Average rating", f"{ratings.mean():.2f} / 5" if not ratings.empty else "Not rated", border=True)
 col3.metric("Films rated 5 stars", len(favorites), border=True)
-col4.metric("Hours watched", f"{df['Runtime'].sum() / 60:.1f}" if df["Runtime"].notna().any() else "Unavailable", border=True)
-
-genre_count = int(df["Genres"].notna().sum())
+col4.metric("Hours watched", f"{minutes / 60:.1f}" if pd.notna(minutes) else "Unavailable", border=True,
+            help="One viewing per watched film plus additional diary viewings, where runtime is available.")
 
 with st.container(key="diary_charts"):
     st.subheader("Watching habits", anchor=False)
-    chart_col1, chart_col2 = st.columns(2)
-    with chart_col1, st.container(border=True):
-        st.markdown("**Entries by month**")
-        dates = df["Watched Date"].dropna()
-        if dates.empty:
-            st.info("No valid watched dates in this diary.")
-        else:
-            months = dates.dt.to_period("M").value_counts().sort_index()
-            months = months.reindex(pd.period_range(months.index.min(), months.index.max(), freq="M"), fill_value=0)
-            months.index = months.index.astype(str)
-            st.bar_chart(months.rename("Entries"), height=240)
-        missing_dates = int(df["Watched Date"].isna().sum())
-        if missing_dates:
-            st.caption(f"{missing_dates} entries without valid watched dates are excluded from the monthly chart.")
-    with chart_col2, st.container(border=True):
+    charts = st.columns(1 if df.empty else 2)
+    if not df.empty:
+        with charts[0].container(border=True):
+            st.markdown("**Entries by month**")
+            dates = df["Watched Date"].dropna()
+            if dates.empty:
+                st.info("No valid watched dates in this diary.")
+            else:
+                months = dates.dt.to_period("M").value_counts().sort_index()
+                months = months.reindex(pd.period_range(months.index.min(), months.index.max(), freq="M"), fill_value=0)
+                months.index = months.index.astype(str)
+                st.bar_chart(months.rename("Entries"), height=240)
+            missing_dates = int(df["Watched Date"].isna().sum())
+            if missing_dates:
+                st.caption(f"{missing_dates} entries without valid watched dates are excluded from the monthly chart.")
+    with charts[-1].container(border=True):
         st.markdown("**Rating distribution**")
         if ratings.empty:
-            st.info("No rated entries yet.")
+            st.info("No rated films yet.")
         else:
-            st.bar_chart(ratings.value_counts().sort_index().rename("Entries"), height=240)
+            st.bar_chart(ratings.value_counts().sort_index().rename("Films"), height=240)
 
     render_profile_insights(profile, df, context, get_api_key())
-    with st.expander("Viewing calendar", on_change="rerun") as calendar:
-        if calendar.open:
-            render_calendar(df)
+    if not df.empty:
+        with st.expander("Viewing calendar", on_change="rerun") as calendar:
+            if calendar.open:
+                render_calendar(df)
     with st.expander("Biggest rating differences with TMDB"):
-        render_gaps(df)
-    if genre_count:
+        render_gaps(films)
+    if films["Genres"].notna().any():
         with st.expander("Top 10 genres"):
-            genres = df["Genres"].dropna().str.split(", ").explode().value_counts().head(10)
-            st.bar_chart(genres.rename("Entries"))
+            genres = films.assign(Genre=films["Genres"].str.split(", ")).explode("Genre")
+            counts = genres.groupby("Genre")["Views"].sum().nlargest(10)
+            st.bar_chart(counts.rename("Viewings"))
 
 st.divider()
 st.subheader("Five-star favorites", anchor=False)
 if favorites.empty:
-    st.info("No five-star entries yet.")
+    st.info("No five-star films yet.")
 else:
     for start in range(0, len(favorites), 5):
         for column, (_, row) in zip(st.columns(5), favorites.iloc[start:start + 5].iterrows()):
@@ -258,62 +263,63 @@ else:
                 else:
                     st.write(title)
 
-st.subheader("Most watched", anchor=False)
-rewatches = []
-for (name, year), entries in df.groupby(["Name", "Year"], dropna=False, sort=False):
-    if len(entries) < 2:
-        continue
-    dated_ratings = entries.dropna(subset=["Watched Date", "Rating"]).iloc[::-1]
-    history = []
-    if dated_ratings["Rating"].nunique() > 1:
-        history = [
-            (f"{rating:g}★", f"{watched_date:%b %d, %Y}")
-            for rating, watched_date in dated_ratings[["Rating", "Watched Date"]].itertuples(index=False, name=None)
-        ]
-    title = f"{name} ({year})" if pd.notna(year) else name
-    poster = next(iter(entries["Poster_URL"].dropna()), None)
-    rewatches.append((title, len(entries), poster, history))
+if not df.empty:
+    st.subheader("Most watched", anchor=False)
+    rewatches = []
+    for (name, year), entries in df.groupby(["Name", "Year"], dropna=False, sort=False):
+        if len(entries) < 2:
+            continue
+        dated_ratings = entries.dropna(subset=["Watched Date", "Rating"]).iloc[::-1]
+        history = []
+        if dated_ratings["Rating"].nunique() > 1:
+            history = [
+                (f"{rating:g}★", f"{watched_date:%b %d, %Y}")
+                for rating, watched_date in dated_ratings[["Rating", "Watched Date"]].itertuples(index=False, name=None)
+            ]
+        title = f"{name} ({year})" if pd.notna(year) else name
+        poster = next(iter(entries["Poster_URL"].dropna()), None)
+        rewatches.append((title, len(entries), poster, history))
 
-if rewatches:
-    most_watches = max(row[1] for row in rewatches)
-    rewatches = sorted(
-        (row for row in rewatches if row[1] == most_watches),
-        key=lambda row: row[0].casefold(),
-    )
-    for start in range(0, len(rewatches), 5):
-        for column, (title, count, poster, history) in zip(st.columns(5), rewatches[start:start + 5]):
-            with column:
-                if poster:
-                    st.image(poster, width="stretch")
-                else:
-                    st.html('<div class="rewatch-poster-placeholder">No poster available</div>')
-                safe_title = escape(title)
-                rating_line = ""
-                if history:
-                    ratings = " → ".join(rating for rating, _ in history)
-                    details = escape("Rating history: " + " → ".join(f"{rating} ({day})" for rating, day in history))
-                    rating_line = f'<div class="rewatch-ratings" title="{details}" aria-label="{details}">{ratings}</div>'
-                st.html(f"""
-                    <div class="rewatch-details">
-                        <div class="rewatch-title" title="{safe_title}">{safe_title}</div>
-                        <div class="rewatch-count">Watched {count} times</div>
-                        {rating_line}
-                    </div>
-                """)
-else:
-    st.caption("Films you’ve logged at least twice will appear here.")
-
-with st.expander("All diary entries"):
-    entries = df[["Name", "Year", "Rating", "Watched Date"]]
-    if st.toggle("Interactive view", help="Search, sort, download or open the diary in full screen."):
-        st.dataframe(entries, hide_index=True, width="stretch")
+    if rewatches:
+        most_watches = max(row[1] for row in rewatches)
+        rewatches = sorted(
+            (row for row in rewatches if row[1] == most_watches),
+            key=lambda row: row[0].casefold(),
+        )
+        for start in range(0, len(rewatches), 5):
+            for column, (title, count, poster, history) in zip(st.columns(5), rewatches[start:start + 5]):
+                with column:
+                    if poster:
+                        st.image(poster, width="stretch")
+                    else:
+                        st.html('<div class="rewatch-poster-placeholder">No poster available</div>')
+                    safe_title = escape(title)
+                    rating_line = ""
+                    if history:
+                        ratings = " → ".join(rating for rating, _ in history)
+                        details = escape("Rating history: " + " → ".join(f"{rating} ({day})" for rating, day in history))
+                        rating_line = f'<div class="rewatch-ratings" title="{details}" aria-label="{details}">{ratings}</div>'
+                    st.html(f"""
+                        <div class="rewatch-details">
+                            <div class="rewatch-title" title="{safe_title}">{safe_title}</div>
+                            <div class="rewatch-count">Watched {count} times</div>
+                            {rating_line}
+                        </div>
+                    """)
     else:
-        display = entries.copy()
-        display["Year"] = entries["Year"].astype("string")
-        display["Rating"] = entries["Rating"].map(lambda value: f"{value:g} ★", na_action="ignore")
-        display["Watched Date"] = entries["Watched Date"].dt.strftime("%Y-%m-%d")
-        table = display.fillna("—").to_html(index=False, border=0, classes="film-table")
-        st.html(f'<div class="diary-table">{table}</div>')
+        st.caption("Films you’ve logged at least twice will appear here.")
+
+    with st.expander("All diary entries"):
+        entries = df[["Name", "Year", "Rating", "Watched Date"]]
+        if st.toggle("Interactive view", help="Search, sort, download or open the diary in full screen."):
+            st.dataframe(entries, hide_index=True, width="stretch")
+        else:
+            display = entries.copy()
+            display["Year"] = entries["Year"].astype("string")
+            display["Rating"] = entries["Rating"].map(lambda value: f"{value:g} ★", na_action="ignore")
+            display["Watched Date"] = entries["Watched Date"].dt.strftime("%Y-%m-%d")
+            table = display.fillna("—").to_html(index=False, border=0, classes="film-table")
+            st.html(f'<div class="diary-table">{table}</div>')
 
 st.divider()
 render_recommendations(profile, context, get_api_key(), feedback_key)

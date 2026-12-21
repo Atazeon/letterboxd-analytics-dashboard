@@ -1,8 +1,11 @@
+from collections import Counter
 from io import BytesIO
 from pathlib import PurePosixPath
 from zipfile import BadZipFile, ZipFile
 
 import pandas as pd
+
+from movie_metadata import title_key
 
 MAX_BYTES = 20 * 1024 * 1024
 METADATA_COLUMNS = ["Runtime", "Genres", "Poster_URL", "TMDB_Rating", "Language"]
@@ -85,3 +88,22 @@ def add_known_metadata(frame, example):
             values = pd.Series(known[column].reindex(keys).to_numpy(), index=result.index)
             result[column] = values if result[column].isna().all() else result[column].where(result[column].notna(), values)
     return result
+
+
+def film_library(diary, profile):
+    ratings = {(title_key(f["title"]), f["year"]): f["rating"] for f in profile["rated"]}
+    views = Counter()
+    films = {}
+    for name, year, rating, date in diary[["Name", "Year", "Rating", "Watched Date"]].itertuples(index=False):
+        key = title_key(name), year
+        views[key] += 1
+        films.setdefault(key, (name, year, date))
+        if pd.isna(year) and pd.notna(rating):
+            ratings.setdefault(key, rating)
+    for group in ("watched", "rated"):
+        for film in profile[group]:
+            name, year = film["title"], film["year"]
+            films.setdefault((title_key(name), year), (name, year, pd.NaT))
+    rows = [(*film, ratings.get(key), views.get(key, 1)) for key, film in films.items()]
+    result = pd.DataFrame(rows, columns=["Name", "Year", "Watched Date", "Rating", "Views"])
+    return normalize_diary(result, allow_empty=True)

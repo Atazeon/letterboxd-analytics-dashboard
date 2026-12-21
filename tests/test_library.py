@@ -1,0 +1,47 @@
+from pathlib import Path
+from unittest import TestCase
+from unittest.mock import patch
+from zipfile import ZipFile
+
+from streamlit.testing.v1 import AppTest
+
+from diary_data import film_library, read_export
+from export_profile import read_profile
+from test_upload import HEADER, Upload
+
+
+def library_export(diary=""):
+    upload = Upload((HEADER + diary).encode())
+    with ZipFile(upload, "a") as archive:
+        archive.writestr("watched.csv", "Name,Year\nSample A,2000\nSample B,2001\n")
+        archive.writestr("ratings.csv", "Name,Year,Rating\nSample A,2000,3\nSample C,2002,5\n")
+        archive.writestr("watchlist.csv", "Name,Year\nSample D,2003\n")
+    return upload
+
+
+class LibraryTests(TestCase):
+    def test_current_rating_replaces_history_without_losing_rewatches(self):
+        content = library_export("Sample A,2000,5,2020-02-01\nSample A,2000,4,2021-02-01\n").getvalue()
+        diary = read_export(content, "sample.zip")
+        profile = read_profile(content, "sample.zip", diary)
+        films = film_library(diary, profile).set_index("Name")
+        self.assertEqual(films["Views"].to_dict(), {"Sample A": 2, "Sample B": 1, "Sample C": 1})
+        self.assertEqual(films["Rating"].dropna().to_dict(), {"Sample A": 3, "Sample C": 5})
+        self.assertEqual(diary["Rating"].tolist(), [4, 5])
+
+    def test_empty_diary_uses_full_profile_without_inventing_dates(self):
+        details = {"Runtime": 100, "Genres": "Drama", "TMDB_Rating": 7.5}
+        with patch("streamlit.file_uploader", return_value=library_export()), \
+                patch("movie_metadata.fetch_movie_metadata", return_value=details) as fetch, \
+                patch("recommendation_ui.public_movie_data", return_value={}), \
+                patch.dict("os.environ", {"TMDB_API_KEY": "test-key"}):
+            app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "dashboard.py")).run()
+            app.button[0].click().run()
+            self.assertFalse(app.exception)
+            self.assertEqual(fetch.call_count, 3)
+            self.assertEqual([metric.value for metric in app.metric], ["0", "4.00 / 5", "1", "5.0"])
+            labels = {e.label for e in app.expander}
+            self.assertIn("Top 10 genres", labels)
+            self.assertNotIn("Viewing calendar", labels)
+            self.assertNotIn("All diary entries", labels)
+            self.assertTrue(any("Sample C (2002)" in block.value for block in app.get("html")))
