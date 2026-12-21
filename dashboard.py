@@ -203,10 +203,7 @@ col2.metric("Average rating", f"{ratings.mean():.2f} / 5" if not ratings.empty e
 col3.metric("Films rated 5 stars", len(favorites), border=True)
 col4.metric("Hours watched", f"{df['Runtime'].sum() / 60:.1f}" if df["Runtime"].notna().any() else "Unavailable", border=True)
 
-runtime_count = int(df["Runtime"].notna().sum())
 genre_count = int(df["Genres"].notna().sum())
-if runtime_count < len(df) or genre_count < len(df):
-    st.caption(f"Runtime available for {runtime_count} of {len(df)} entries; genres for {genre_count}. Some films couldn't be matched or have missing TMDB details. Hours and genre counts include only entries with that metadata. All entries count toward diary and rating statistics.")
 
 with st.container(key="diary_charts"):
     st.subheader("Watching habits", anchor=False)
