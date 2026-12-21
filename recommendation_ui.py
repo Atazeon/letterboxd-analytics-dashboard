@@ -13,6 +13,23 @@ def public_movie_data(path, params, _api_key):
     return tmdb_get(path, _api_key, **dict(params))
 
 
+def region_from_location(location, names):
+    location = location.strip().casefold()
+    country = location.rsplit(",", 1)[-1].strip()
+    aliases = {"usa": "US", "u.s.a.": "US", "u.s.": "US", "uk": "GB", "u.k.": "GB"}
+    match = aliases.get(country)
+    if match in names:
+        return match
+    if len(location) == 2 and location.upper() in names:
+        return location.upper()
+    return next((code for code, name in names.items() if country == name.casefold()), None)
+
+
+def remember_watch_region(key, default):
+    if key in st.session_state and st.session_state[key] != default:
+        st.session_state["preferred_watch_region"] = st.session_state[key]
+
+
 def watch_region_picker(api_key, key):
     regions = []
     if api_key:
@@ -21,7 +38,14 @@ def watch_region_picker(api_key, key):
         except MetadataError:
             pass
     names = {region["iso_3166_1"]: region["english_name"] for region in regions}
-    return st.selectbox(
+    default = st.session_state.get(
+        "preferred_watch_region",
+        region_from_location(st.session_state.get("export_location", ""), names),
+    )
+    if default not in names:
+        default = None
+    st.session_state[key] = default
+    region = st.selectbox(
         "Country for streaming availability",
         sorted(names, key=names.get),
         index=None,
@@ -31,6 +55,7 @@ def watch_region_picker(api_key, key):
         key=key,
         help="Optional. Shows local streaming, rental, and purchase options on the picks.",
     )
+    return region, default
 
 
 def watch_options(movie_id, region, api_key):
@@ -82,9 +107,12 @@ def render_recommendations(profile, context, api_key, feedback_key):
         )
         watchlist_only = bool(profile["watchlist"]) and watchlist_filter == "Watchlist only"
         exclude_watchlist = bool(profile["watchlist"]) and watchlist_filter == "Exclude watchlist films"
-        region = watch_region_picker(api_key, "recommendation_watch_region")
+        region, default_region = watch_region_picker(api_key, "recommendation_watch_region")
         allow_rewatches = st.checkbox("Allow rewatches")
-        submitted = st.form_submit_button("Find recommendations", type="primary", width="stretch")
+        submitted = st.form_submit_button(
+            "Find recommendations", type="primary", width="stretch",
+            on_click=remember_watch_region, args=("recommendation_watch_region", default_region),
+        )
     fingerprint = hashlib.sha256(repr(("even-batches", context, age_rating, watchlist_only, exclude_watchlist, allow_rewatches)).encode()).hexdigest()
     if submitted:
         st.session_state.pop("recommendations", None)

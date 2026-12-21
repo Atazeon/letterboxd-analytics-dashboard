@@ -13,7 +13,7 @@ from movie_metadata import MetadataError, fetch_movie_metadata
 from export_profile import read_profile
 from pairing_ui import render_pairing
 from recommendation_ui import render_recommendations
-from saved_profiles import export_username
+from saved_profiles import export_account
 from saved_profile_ui import offer_delete_profile, offer_save_profile, profile_store, render_profile_summary
 
 from diary_data import add_known_metadata, normalize_diary, read_export
@@ -126,6 +126,7 @@ if try_example or submitted:
     st.session_state["diary_source"] = selection
     st.session_state.pop("recommendations", None)
 
+st.session_state.pop("export_location", None)
 selection = st.session_state.get("diary_source")
 if selection is None:
     render_pairing(get_api_key())
@@ -179,7 +180,9 @@ try:
         profile = read_profile(content, filename, df)
         context = hashlib.sha256(content).hexdigest()
         try:
-            feedback_key = "profile-" + export_username(content)
+            export_name, location = export_account(content)
+            st.session_state["export_location"] = location
+            feedback_key = "profile-" + export_name
         except ValueError:
             feedback_key = "upload-" + context
         offer_save_profile(store, content, profile, df, context)

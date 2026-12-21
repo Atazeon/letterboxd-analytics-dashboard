@@ -17,7 +17,7 @@ def username_key(username):
     return username.strip().lower()
 
 
-def export_username(content):
+def export_account(content):
     if len(content) > MAX_BYTES:
         raise ValueError("Choose an export smaller than 20 MB.")
     try:
@@ -31,7 +31,12 @@ def export_username(content):
         raise ValueError("The export profile could not be read.") from error
     if len(rows) != 1:
         raise ValueError("The export must have one account in profile.csv.")
-    return username_key(rows[0].get("Username") or "")
+    row = rows[0]
+    return username_key(row.get("Username") or ""), (row.get("Location") or "").strip()
+
+
+def export_username(content):
+    return export_account(content)[0]
 
 
 def key_digest(key):

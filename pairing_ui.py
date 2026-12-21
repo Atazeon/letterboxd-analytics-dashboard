@@ -4,7 +4,7 @@ import streamlit as st
 
 from movie_metadata import MetadataError
 from pairing import recommend_pair, shared_unwatched
-from recommendation_ui import public_movie_data, render_movie_batches, watch_region_picker
+from recommendation_ui import public_movie_data, remember_watch_region, render_movie_batches, watch_region_picker
 from recommendations import AGE_RATINGS, recommendation_batch
 from saved_profile_ui import profile_store, render_profile_summary
 from saved_profiles import username_key
@@ -82,10 +82,13 @@ def render_pairing(api_key, loaded_username=None):
         context = "-".join(names)
         with st.form(f"pair_options_{context}"):
             rating = st.selectbox("Maximum age rating for movie night", ["Any rating", *AGE_RATINGS])
-            region = watch_region_picker(api_key, "pair_watch_region")
+            region, default_region = watch_region_picker(api_key, "pair_watch_region")
             rewatch = st.checkbox("Allow a rewatch for one person")
             st.caption("Picks start with films neither of you has watched. Turn on rewatches to include films one of you has seen. Use More recommendations for another set when available.")
-            submitted = st.form_submit_button("Find movie-night picks", type="primary", width="stretch")
+            submitted = st.form_submit_button(
+                "Find movie-night picks", type="primary", width="stretch",
+                on_click=remember_watch_region, args=("pair_watch_region", default_region),
+            )
         if submitted:
             pair.pop("result", None)
             if not api_key:
