@@ -37,7 +37,7 @@ def shared_unwatched(profiles):
 
 
 def recommend_pair(names, profiles, get, max_age_rating=None, allow_rewatch=False, progress=None, streaming_region=None, mood=None):
-    report = progress or (lambda message: None)
+    report = progress or (lambda message, *counts: None)
     shared_keys = watched_index(shared_unwatched(profiles))
     pools = []
     for index, (name, profile) in enumerate(zip(names, profiles)):
@@ -46,7 +46,7 @@ def recommend_pair(names, profiles, get, max_age_rating=None, allow_rewatch=Fals
             profile, get, candidate_pool=True, partner=other,
             allow_rewatches=allow_rewatch, max_age_rating=max_age_rating, priority_watchlist=shared_keys,
             streaming_region=streaming_region, mood=mood,
-            progress=lambda message: report(f"{name} · {message}"),
+            progress=lambda message, *counts: report(f"{name} · {message}", *counts),
         )
         if "candidates" not in pool:
             return {"movies": [], "notes": [f"{name}: {note}" for note in pool["notes"]]}
@@ -88,7 +88,7 @@ def recommend_pair(names, profiles, get, max_age_rating=None, allow_rewatch=Fals
         shared_unseen = both_watchlisted and not any(watched_movie(left, history) for history in seen)
         if both_watchlisted:
             reasons.insert(0, "On both watchlists.")
-        shared.append({**left, "reasons": reasons, "shared_unseen": shared_unseen, "pair_order": (
+        shared.append({**left, "support_count": min(left["support_count"], right["support_count"]), "reasons": reasons, "shared_unseen": shared_unseen, "pair_order": (
             shared_unseen, min(left["score"], right["score"]), both_watchlisted,
             left["score"] + right["score"], movie_id,
         )})

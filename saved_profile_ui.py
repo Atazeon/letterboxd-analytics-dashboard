@@ -1,6 +1,7 @@
 import hashlib
 import json
 import os
+import secrets
 
 import psycopg
 import streamlit as st
@@ -60,6 +61,13 @@ def profile_changes(profile, previous):
     return changes
 
 
+def show_credentials(key, recovery):
+    st.write("Save your management key to update, restore or delete this profile.")
+    st.code(key)
+    st.write("Store this one-time recovery code separately. These codes are shown only once.")
+    st.code(recovery)
+
+
 def offer_save_profile(store, content, profile, diary, context, filename):
     if store is None:
         return
@@ -72,8 +80,9 @@ def offer_save_profile(store, content, profile, diary, context, filename):
             changes = profile_changes(profile, previous[0]) if previous is not None else []
             with st.form(f"save_profile_{context}", clear_on_submit=True):
                 st.write(f"Save as **{username}**")
-                st.caption("Anyone with this username can load the saved diary and use it, along with the saved watchlist, for recommendations and movie-night pairing. A ZIP with the same username can replace it.")
+                st.caption("Anyone with this username can load the saved diary and use it, along with the saved watchlist, for recommendations and movie-night pairing. Updates require the management key.")
                 if previous is not None:
+                    credential = st.text_input("Management key", type="password")
                     st.markdown("**Update preview**")
                     if changes:
                         st.text("\n".join(changes))
@@ -89,31 +98,19 @@ def offer_save_profile(store, content, profile, diary, context, filename):
             if submitted:
                 entries = diary[["Name", "Year", "Rating", "Watched Date"]].copy()
                 entries["Watched Date"] = entries["Watched Date"].dt.strftime("%Y-%m-%d")
-                key = store.save(username, profile, share_watchlist=True, exported_at=timestamp, diary=json.loads(entries.to_json(orient="records")))
+                recovery = secrets.token_urlsafe(32)
+                key = store.save(username, profile, share_watchlist=True, management_key=credential if previous else "",
+                                 recovery_code=recovery, exported_at=timestamp, diary=json.loads(entries.to_json(orient="records")))
                 if username in st.session_state.get("movie_pair", {}).get("names", ()):
                     st.session_state.pop("movie_pair")
                 st.success(f"Saved {username}.")
                 if key:
-                    st.write("Keep this management key to restore or delete your profile.")
-                    st.code(key)
+                    show_credentials(key, recovery)
                 saved = store.load(username)
                 if saved is not None:
                     render_profile_summary(username, *saved)
-            elif previous is not None:
-                with st.form(f"regenerate_key_{context}", clear_on_submit=True):
-                    st.write("Lost your management key?")
-                    confirmed = st.checkbox(f"Invalidate the current key for {username}")
-                    regenerate = st.form_submit_button("Regenerate management key")
-                if regenerate:
-                    if not confirmed:
-                        st.info("Confirm that you want to invalidate the current key.")
-                        return
-                    key = store.regenerate_key(username, previous[1])
-                    if key is None:
-                        st.error("The saved profile changed. Reopen the ZIP and try again.")
-                        return
-                    st.success("The old key is invalid. Copy the new key now.")
-                    st.code(key)
+            elif previous:
+                st.caption("Lost your key? Open the saved username and choose Manage profile → Replace keys.")
         except ValueError as error:
             st.error(str(error))
         except psycopg.Error:
@@ -123,6 +120,21 @@ def offer_save_profile(store, content, profile, diary, context, filename):
 def manage_profile(store, username, context, updated):
     if st.session_state.pop("profile_restored", False):
         st.success("Restored the previous profile.")
+    with st.expander("Replace keys"):
+        st.caption("Use your management key or recovery code to get a new pair. Both old codes will expire. Older profiles need their original key to set up recovery.")
+        with st.form(f"replace_keys_{context}", clear_on_submit=True):
+            credential = st.text_input("Management key or recovery code", type="password")
+            replace = st.form_submit_button("Replace keys")
+        if replace:
+            try:
+                codes = store.regenerate_key(username, updated, credential)
+                if codes:
+                    show_credentials(*codes)
+                else:
+                    st.error("Check your key or recovery code and reload the profile.")
+            except psycopg.Error:
+                st.error("Could not replace keys. Try again shortly.")
+
     with st.expander("Restore previous profile"):
         st.caption("Undo the last change to your saved films and diary. Each profile keeps one backup.")
         with st.form(f"restore_profile_{context}", clear_on_submit=True):

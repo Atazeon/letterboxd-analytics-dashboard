@@ -12,12 +12,16 @@ Explore your viewing history, find your next film, or pick something to watch wi
 
 ## Explore the dashboard
 
-- **Overview** shows your stats, charts, calendar, five-star favorites and diary. Rating history appears directly under your most-watched films.
-- **Your taste** shows your taste profile, hidden gems and biggest rating differences with TMDB.
+- **Overview** shows your stats, charts, calendar, five-star favorites and diary. Tap a rating under a most-watched film to see its viewing date. Select a year for diary-only statistics, or **All time** to include the full library.
+- **Your taste** compares average ratings and favorite genres across diary years and shows your taste profile, hidden gems and biggest rating differences with TMDB.
 - **Discover** lets you search for a movie or select **Find recommendations**. Use **Not interested** or **Seen it** to hide picks in this browser.
 - **Movie Night** compares two saved profiles and recommends films for both of you.
 
 Under **Discover**, search for a title like `Dune` and choose the version you want, or enter `Dune (1984)` directly. **Taste match** estimates how often you gave similar films at least 4 stars. It gives shared directors and cast more weight than shared genres. A small sample pulls the percentage toward 50%. Your own rating for the selected film is excluded. If there’s no overlap, the app skips the score.
+
+**Random unwatched watchlist pick** uses your mood, age and streaming filters. Choose a country for availability. The picker skips hidden films, upcoming releases and sequels whose first film you haven't seen.
+
+Confidence describes how many distinct rated films share a director, cast member or genre with the pick. Limited means fewer than 5, moderate means 5–19 and high means 20 or more. Movie Night uses the smaller of the two counts. This measures the amount of history available, not the probability you’ll like a film.
 
 Personal recommendations and Movie Night use every rating that matches a TMDB film. The app checks every eligible watchlist entry before narrowing down the candidates. Diary details load automatically. The first lookup for a large profile can take a while. The app reuses TMDB responses across features for up to 24 hours, subject to available cache space and app restarts.
 
@@ -29,9 +33,9 @@ You can set a maximum age rating, include or exclude watchlist films, and allow 
 
 After opening your ZIP, expand **Save this profile** and select **Save profile**. The app reads your Letterboxd username from the export. Anyone who knows that username can load the saved diary, including watched dates, and use the profile’s ratings, watched history, and watchlist for recommendations.
 
-To return later, enter your username in **Saved Letterboxd username** and select **Open diary**. A new ZIP with the same username replaces the saved data. The update preview counts additions and removals separately for watched films, ratings, and watchlist entries. It also shows how many ratings changed. Older ZIPs require confirmation. The app compares the UTC dates in the export filenames, falling back to the most recent diary entries when either timestamp is missing. Keep the management key shown on the first save. Use it under **Manage profile** to restore the previous version or delete the profile. A save with different film data replaces the single backup. Restoring uses up that backup.
+To return later, enter your username in **Saved Letterboxd username** and select **Open diary**. To update a saved profile, upload a fresh ZIP with the same username and enter your management key. The update preview counts additions and removals separately for watched films, ratings, and watchlist entries. It also shows how many ratings changed. Older ZIPs require confirmation. The app compares the UTC dates in the export filenames, falling back to the most recent diary entries when either timestamp is missing. Keep the management key shown on the first save. Use it under **Manage profile** to restore the previous version or delete the profile. A save with different film data replaces the single backup. Restoring uses up that backup.
 
-Lost your key? Open a Letterboxd ZIP with the same username, expand **Save this profile**, confirm that the old key should be invalidated, and select **Regenerate management key**. Copy the new key immediately. This only changes the key. The app checks the username in the ZIP, which can be edited, so anyone who supplies a matching export can take control of the saved profile.
+Save the one-time recovery code separately from your key. Under **Manage profile → Replace keys**, either credential generates a new pair and invalidates both old codes. If you saved a profile before recovery codes existed, use your original management key to set up recovery. Without either credential, there is no self-service reset. The first save reserves the username but cannot verify ownership of the Letterboxd account.
 
 Choose a country in the recommendation or Movie Night filters, then open **Where to watch** on each card for JustWatch listings. Select **My streaming services** to limit picks to those services. Select **Show free and free with ads movies** to include free viewing options. If there aren’t enough matches, select **Include rentals**. The app remembers your country and services in the same browser. JustWatch supplies regional plan information. If it’s unavailable, the service list uses built-in exclusions.
 
@@ -41,6 +45,8 @@ Choose a country in the recommendation or Movie Night filters, then open **Where
 2. Open **Movie Night** from the start page or the tabs, enter both Letterboxd usernames, and select **Load both profiles**. If your saved diary is already open, **Use my loaded profile** fills your side of the pair.
 3. Check **Genre preferences** to compare average ratings and film counts across shared genres. Every rated film is checked. The breakdown shows how many films had genre data for each person.
 4. Check the last updated dates and film counts, then select **Find movie-night picks**.
+
+Download a square PNG card with both usernames, your score and up to three shared favorites.
 
 Compatibility measures rating agreement across films you both rated. A match scores 100% and a 4½-star gap scores 0%, averaged across shared films. Below the score you’ll see shared favorites (both rated at least four stars) and the five biggest rating differences among the remaining films.
 

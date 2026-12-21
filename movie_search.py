@@ -4,7 +4,7 @@ import streamlit as st
 
 from movie_metadata import MetadataError, parallel_lookup, rated_movie, tmdb_get
 from recommendation_ui import movie_card
-from recommendations import features, movie_age_rating, watched_index, watched_movie
+from recommendations import confidence, features, movie_age_rating, watched_index, watched_movie
 
 
 def search_movies(query, get):
@@ -70,8 +70,7 @@ def taste_match(movie, history):
     noun = "film" if count == 1 else "films"
     reasons.append(f"You gave 4 stars or more to {liked} of {count} similar {noun}.")
     reasons.append(closest[1])
-    if count < 5:
-        reasons.append("Early estimate based on a small number of films.")
+    reasons.append(f"{confidence(count)} confidence based on {count} related {noun}.")
     return score, reasons
 
 
@@ -83,7 +82,7 @@ def render_movie_search(profile, context, api_key):
     with st.form(f"movie_search_{context}"):
         st.markdown("**Search for a movie**")
         field, button = st.columns([4, 1], vertical_alignment="bottom")
-        query = field.text_input("Movie title", placeholder="Try Dune or Dune (1984)", label_visibility="collapsed").strip()
+        query = field.text_input("Movie title", key=f"search_title_{context}", placeholder="Try Dune or Dune (1984)", label_visibility="collapsed").strip()
         submitted = button.form_submit_button("Search", width="stretch")
         st.caption("See how closely a film matches your taste, even if you’ve already watched it.")
     if submitted:

@@ -127,8 +127,10 @@
     line-height: 1.35;
 }
 .rewatch-count { opacity: .75; }
-.rewatch-ratings { color: #e6bc83; }
-.rewatch-ratings span { white-space: nowrap; }
+.rewatch-ratings { color: #e6bc83; position: relative; }
+.rewatch-ratings details { display: inline-block; }
+.rewatch-ratings summary { white-space: nowrap; list-style: none; padding: .35rem .15rem; cursor: pointer; }
+.rewatch-ratings summary::-webkit-details-marker { display: none; }
 .rewatch-title {
     display: -webkit-box;
     -webkit-box-orient: vertical;
@@ -341,3 +343,15 @@
     .st-key-overview_metrics [data-testid="stMetricValue"] { font-size: 1.45rem; }
 }
 </style>
+.rewatch-ratings small {
+    white-space: nowrap;
+    position: absolute;
+    bottom: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: .3rem .5rem;
+    border-radius: .4rem;
+    background: #243444;
+    color: #fff;
+    z-index: 2;
+}

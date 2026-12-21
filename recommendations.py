@@ -1,3 +1,4 @@
+import random
 from collections import Counter, defaultdict
 from datetime import date
 
@@ -113,12 +114,15 @@ def rank_movies(candidates, rated_movies, mean_rating, source_links, watchlist_i
     affinity = defaultdict(lambda: defaultdict(float))
     support = defaultdict(Counter)
     evidence = defaultdict(lambda: defaultdict(list))
+    related = defaultdict(set)
     for movie, rating in rated_movies:
         weight = taste_weight(rating, mean_rating)
         for group, values in features(movie).items():
             for key, name in values:
                 affinity[group][key] += weight
                 support[group][key] += 1
+                if group in ("genres", "directors", "cast"):
+                    related[group, key].add(movie["id"])
                 if weight > 0:
                     evidence[group][key].append((rating, movie["title"]))
     group_weights = {"genres": 1.2, "directors": 2.5, "cast": 0.8, "languages": 0.1, "decades": 0.2}
@@ -177,7 +181,10 @@ def rank_movies(candidates, rated_movies, mean_rating, source_links, watchlist_i
         score += (community_quality(movie) - 6.5) * 0.5
         if not reasons:
             continue
-        ranked.append({**movie, "age_rating": age_rating, "score": score, "reasons": reasons[:2], "features": movie_features})
+        matches = set().union(*(related[group, key] for group in ("genres", "directors", "cast")
+                                for key, _ in movie_features[group]))
+        matches.discard(movie["id"])
+        ranked.append({**movie, "support_count": len(matches), "age_rating": age_rating, "score": score, "reasons": reasons[:2], "features": movie_features})
     if not diversify:
         return sorted(ranked, key=lambda movie: (movie["score"], movie["id"]), reverse=True)[:limit]
 
@@ -223,7 +230,7 @@ def rank_movies(candidates, rated_movies, mean_rating, source_links, watchlist_i
 
 
 def recommend(profile, get, max_runtime=None, watchlist_only=False, allow_rewatches=False, progress=None, exclude_watchlist=False, max_age_rating=None, candidate_pool=False, partner=None, priority_watchlist=None, dismissed_ids=(), streaming_region=None, mood=None):
-    report = progress or (lambda text: None)
+    report = progress or (lambda text, *counts: None)
     ratings = profile["rated"]
     own_seen = watched_index(profile["watched"])
     partner_seen = watched_index(partner["watched"]) if partner is not None else set()
@@ -248,7 +255,7 @@ def recommend(profile, get, max_runtime=None, watchlist_only=False, allow_rewatc
     details = parallel_lookup(rated_details, ratings)
     for index, (film, movie) in enumerate(zip(ratings, details), 1):
         if index == 1 or index % 10 == 0 or index == len(ratings):
-            report(f"Understanding your taste: {index} of {len(ratings)} films")
+            report("Comparing ratings", index, len(ratings))
         if not movie or movie["id"] in matched_ids:
             continue
         matched_ids.add(movie["id"])
@@ -273,7 +280,7 @@ def recommend(profile, get, max_runtime=None, watchlist_only=False, allow_rewatc
     matches = parallel_lookup(lambda film: resolve_movie(film, get), watchlist)
     for index, (film, match) in enumerate(zip(watchlist, matches), 1):
         if index == 1 or index % 10 == 0 or index == len(watchlist):
-            report(f"Checking your watchlist: {index} of {len(watchlist)} films")
+            report("Checking watchlist", index, len(watchlist))
         if match:
             watchlist_ids.add(match["id"])
             if (title_key(film["title"]), film["year"]) in priority_watchlist:
@@ -357,7 +364,7 @@ def recommend(profile, get, max_runtime=None, watchlist_only=False, allow_rewatc
     details_by_id = {}
     for movie_id, details in zip(shortlist, parallel_lookup(fetch_details, list(shortlist))):
         details_by_id[movie_id] = details
-        report(f"Comparing possible picks: {len(details_by_id)} of {len(shortlist)} films")
+        report("Comparing possible picks", len(details_by_id), len(shortlist))
 
     series_openers = {}
     candidates = {}
@@ -479,3 +486,36 @@ def franchise_note(movie, parts, watched):
     if watched_movie(previous, watched):
         return f"Continue the series. You’ve already seen {title}, the previous film."
     return f"This is a later entry in the series. Consider watching {title} first."
+
+def confidence(count):
+    return "Limited" if count < 5 else "Moderate" if count < 20 else "High"
+
+
+def random_watchlist_pick(profile, get, eligible, dismissed, previous=None):
+    seen = watched_index(profile["watched"] + profile["rated"])
+    choices = [film for film in profile["watchlist"] if (title_key(film["title"]), film["year"]) not in seen]
+    random.shuffle(choices)
+    fallback = None
+    for film in choices:
+        try:
+            match = resolve_movie(film, get)
+            if not match or match["id"] in dismissed:
+                continue
+            movie = get(f"movie/{match['id']}", append_to_response="alternative_titles,keywords,release_dates,watch/providers")
+            release = movie.get("release_date") or ""
+            if not release or release > date.today().isoformat() or movie.get("adult") or watched_movie(movie, seen):
+                continue
+            if not eligible(movie):
+                continue
+            collection = movie.get("belongs_to_collection")
+            if collection:
+                parts = get(f"collection/{collection['id']}").get("parts", [])
+                first = min((m for m in parts if m.get("release_date")), key=lambda m: m["release_date"], default=None)
+                if not first or (first["id"] != movie["id"] and not watched_movie(first, seen)):
+                    continue
+            if movie["id"] != previous:
+                return movie
+            fallback = movie
+        except MovieNotFound:
+            continue
+    return fallback

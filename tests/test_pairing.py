@@ -108,6 +108,8 @@ class PairingTests(unittest.TestCase):
             app = AppTest.from_file(str(app_path)).run()
             app.text_input[0].set_value("Alex")
             next(b for b in app.button if b.label == "Open diary").click().run()
+            app.session_state["dashboard_tabs"] = "Movie Night"
+            app.run()
             self.assertFalse(app.exception)
             self.assertTrue(next(c for c in app.checkbox if c.label == "Use my loaded profile").value)
             self.assertTrue(all(field.label != "First saved username" for field in app.text_input))

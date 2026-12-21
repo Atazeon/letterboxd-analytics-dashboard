@@ -23,7 +23,7 @@ class SavedProfileTests(unittest.TestCase):
         film = {"title": "Arrival", "year": 2016, "rating": 5, "date": "2026-01-01"}
         with patch.object(store, "connect", return_value=connection):
             key = store.save("example", {"rated": [film], "watched": [film], "watchlist": [film]}, False)
-        username, digest, films, comparison = db.execute.call_args.args[1]
+        username, digest, films, _, _, comparison = db.execute.call_args.args[1]
         self.assertEqual(username, "example")
         self.assertEqual(digest, key_digest(key))
         self.assertNotEqual(digest, key)
@@ -57,7 +57,7 @@ class SavedProfileTests(unittest.TestCase):
             statement, params = db.execute.call_args.args
             self.assertEqual(params[0], "example")
             self.assertIn("ON CONFLICT (username) DO UPDATE", statement)
-            self.assertNotIn("management_digest =", statement.split("RETURNING")[0])
+            self.assertNotIn("management_digest =", statement.split("WHERE")[0])
             db.execute.return_value.fetchone.return_value = None
             self.assertFalse(store.delete("example", "wrong-key"))
 
@@ -84,5 +84,7 @@ class SavedProfileTests(unittest.TestCase):
             self.assertEqual(metrics["Rated films"], "0")
             self.assertEqual(metrics["Watchlist films"], "0")
             self.assertTrue(any(caption.value.startswith("Last updated ") for caption in app.caption))
-            self.assertTrue(any(button.label == "Find recommendations" for button in app.button))
             store.load.assert_called_once_with("example")
+            app.session_state["dashboard_tabs"] = "Discover"
+            app.run()
+            self.assertTrue(any(button.label == "Find recommendations" for button in app.button))

@@ -5,7 +5,7 @@ import streamlit as st
 
 from movie_metadata import MetadataError, title_key, tmdb_get
 from recommendation_feedback import clear_feedback, read_feedback, record_feedback
-from recommendations import AGE_RATINGS, MOODS, franchise_note, recommend, recommendation_batch, watched_index
+from recommendations import AGE_RATINGS, MOODS, confidence, matches_mood, movie_age_rating, random_watchlist_pick, franchise_note, recommend, recommendation_batch, watched_index
 from streaming_preferences import remember_streaming
 
 
@@ -308,6 +308,49 @@ def mood_filter(key):
     return None if choice == "Any mood" else choice
 
 
+def progress_reporter(slot):
+    def report(stage, done=0, total=0):
+        if total:
+            slot.progress(done / total, text=f"{stage} · {done} of {total}")
+        else:
+            slot.info(stage)
+    return report
+
+
+def watchlist_picker(profile, api_key, settings, dismissed):
+    _, age, mood, _, _, region, services, free = settings
+
+    def eligible(movie):
+        tier, label = movie_age_rating(movie)
+        if age != "Any rating" and (tier is None or tier > AGE_RATINGS.index(age)):
+            return False
+        movie["age_rating"] = label
+        movie["streaming"] = movie.get("watch/providers", {}).get("results", {}).get(region, {})
+        return matches_mood(movie, mood) and (not (services or free) or matches_streaming(movie, services, False, free))
+
+    saved, pick = st.session_state.get("random_pick", (None, None))
+    if saved != settings or (pick and pick["id"] in dismissed):
+        pick = None
+    if st.button("Random unwatched watchlist pick", width="stretch",
+                 help="Uses your age, mood and streaming filters. Always picks an unseen watchlist film."):
+        if not api_key:
+            st.warning("Watchlist picks need a TMDB connection.")
+            return
+        try:
+            with st.spinner("Finding an unwatched film…", show_time=True):
+                pick = random_watchlist_pick(profile, lambda path, **params: tmdb_get(path, api_key, **params),
+                                             eligible, dismissed, pick["id"] if pick else None)
+            st.session_state["random_pick"] = (settings, pick)
+            if not pick:
+                st.info("No unwatched watchlist films matched. Try broadening your filters.")
+        except MetadataError as error:
+            st.warning(str(error))
+    if pick:
+        st.subheader("From your watchlist", anchor=False)
+        card = movie_card({**pick, "reasons": []}, None, api_key, region)
+        st.html(f'<div class="search-result">{card}</div>')
+
+
 def render_recommendations(profile, context, api_key, feedback_key):
     st.subheader("Find your next movie", anchor=False)
     st.caption(f"Rated films: {len(profile['rated'])} · Watched films: {len(profile['watched'])} · Watchlist: {len(profile['watchlist'])}")
@@ -321,7 +364,7 @@ def render_recommendations(profile, context, api_key, feedback_key):
     with st.container(border=True, key=f"recommendation_options_{context}"):
         age_rating = st.selectbox(
             "Maximum age rating", ["Any rating", *AGE_RATINGS],
-            help="Uses U.S. film and TV ratings first, then approximate equivalents from the UK, Canada, and Australia. R and NC-17 share the highest option. Movies without a supported rating are skipped when you set a limit.",
+            key=f"filter_age_{context}", help="Uses U.S. film and TV ratings first, then approximate equivalents from the UK, Canada, and Australia. R and NC-17 share the highest option. Movies without a supported rating are skipped when you set a limit.",
         )
         watchlist_filter = st.selectbox(
             "Watchlist", ["Include watchlist films", "Watchlist only", "Exclude watchlist films"],
@@ -331,21 +374,23 @@ def render_recommendations(profile, context, api_key, feedback_key):
         watchlist_only = bool(profile["watchlist"]) and watchlist_filter == "Watchlist only"
         exclude_watchlist = bool(profile["watchlist"]) and watchlist_filter == "Exclude watchlist films"
         region, services, include_free = streaming_filters(api_key, "recommendation_watch_region")
-        allow_rewatches = st.checkbox("Allow rewatches")
+        allow_rewatches = st.checkbox("Allow rewatches", key=f"filter_rewatch_{context}")
         submitted = st.button("Find recommendations", type="primary", width="stretch")
     settings = (context, age_rating, mood, watchlist_filter, allow_rewatches, region, services, include_free)
+    if profile["watchlist"] and not exclude_watchlist:
+        watchlist_picker(profile, api_key, settings, dismissed)
     if submitted:
         st.session_state.pop("recommendations", None)
         if not api_key:
             st.warning("Recommendations aren't available right now because the app's movie service isn't configured. Your diary is still available.")
             return
-        progress = st.empty()
+        progress = st.progress(0, text="Preparing recommendations…")
         try:
             result = recommend(
                 profile,
                 lambda path, **params: public_movie_data(path, tuple(sorted(params.items())), api_key),
                 max_age_rating=None if age_rating == "Any rating" else age_rating, watchlist_only=watchlist_only, allow_rewatches=allow_rewatches,
-                progress=lambda text: progress.info(text), exclude_watchlist=exclude_watchlist, candidate_pool=True, dismissed_ids=dismissed,
+                progress=progress_reporter(progress), exclude_watchlist=exclude_watchlist, candidate_pool=True, dismissed_ids=dismissed,
                 streaming_region=region if services or include_free else None, mood=mood,
             )
         except MetadataError as error:
@@ -374,7 +419,7 @@ def render_movie_batches(result, batches, watched_films, api_key, context, feedb
         st.caption(note)
     if not result["movies"]:
         return
-    st.caption("These are taste-based suggestions, not predicted ratings. Community scores below come from TMDB.")
+    st.caption("Confidence counts rated films with a shared genre, director or cast member. Limited · under 5, moderate · 5–19, high · 20+.")
     shown = [movie for batch in batches for movie in batch]
     if not shown:
         st.caption("Fewer than two varied picks match these settings. Try broadening your filters.")
@@ -424,6 +469,12 @@ def movie_card(movie, watched, api_key, region=None, match_score=None):
     score = f"TMDB {movie['vote_average']:.1f}/10" if movie.get("vote_count", 0) > 0 else "No TMDB rating yet"
     rating = movie.get("age_rating") or "Age rating unavailable"
     reasons = list(movie["reasons"])
+    count = movie.get("support_count")
+    if count is not None:
+        noun = "film" if count == 1 else "films"
+        qualifier = "at least " if watched is None else ""
+        suffix = " each" if watched is None else ""
+        match = f'<p class="movie-meta">{confidence(count)} confidence · {qualifier}{count} related {noun}{suffix}</p>'
     collection = movie.get("belongs_to_collection") or {}
     if watched is not None and collection.get("id"):
         try:

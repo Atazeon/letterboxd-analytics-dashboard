@@ -31,7 +31,7 @@ class NavigationTests(TestCase):
         app.session_state["dashboard_tabs"] = "Your taste"
         app.run()
         self.assertEqual([h.value for h in app.tabs[1].subheader],
-                         ["Taste profile", "Hidden gems", "Biggest rating differences with TMDB"])
+                         ["Taste over time", "Taste profile", "Hidden gems", "Biggest rating differences with TMDB"])
         self.assertFalse(app.tabs[1].expander)
         app.session_state["dashboard_tabs"] = "Movie Night"
         app.run()

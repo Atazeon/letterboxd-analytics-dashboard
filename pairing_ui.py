@@ -6,9 +6,10 @@ import pandas as pd
 import psycopg
 import streamlit as st
 
+from compatibility_card import compatibility_card
 from movie_metadata import MetadataError, find_movie, parallel_lookup
 from pairing import compare_ratings, recommend_pair, shared_unwatched
-from recommendation_ui import mood_filter, prepare_movie_batches, public_movie_data, render_movie_batches, streaming_filters
+from recommendation_ui import mood_filter, prepare_movie_batches, progress_reporter, public_movie_data, render_movie_batches, streaming_filters
 from recommendations import AGE_RATINGS
 from saved_profile_ui import profile_store, render_profile_summary
 from saved_profiles import username_key
@@ -50,6 +51,9 @@ def render_compatibility(profiles, names):
         </section>
     """)
 
+
+    st.download_button("Download compatibility card", compatibility_card(names, score, count, favorites),
+                       file_name="movie-night.png", mime="image/png", on_click="ignore")
 
 def genre_averages(rated, lookup):
     ratings = defaultdict(list)
@@ -189,10 +193,10 @@ def render_pairing(api_key, loaded_username=None):
     st.subheader("Find a film together", anchor=False)
     context = "-".join(names)
     with st.container(border=True, key=f"pair_options_{context}"):
-        rating = st.selectbox("Maximum age rating for movie night", ["Any rating", *AGE_RATINGS])
+        rating = st.selectbox("Maximum age rating for movie night", ["Any rating", *AGE_RATINGS], key=f"filter_pair_age_{context}")
         mood = mood_filter(f"pair_mood_{context}")
         region, services, include_free = streaming_filters(api_key, "pair_watch_region")
-        rewatch = st.checkbox("Allow a rewatch for one person")
+        rewatch = st.checkbox("Allow a rewatch for one person", key=f"filter_pair_rewatch_{context}")
         st.caption("Picks start with films neither of you has watched. Turn on rewatches to include films one of you has seen. Use More recommendations for another set when available.")
         submitted = st.button("Find movie-night picks", type="primary", width="stretch")
     settings = (rating, mood, rewatch, region, services, include_free)
@@ -201,13 +205,13 @@ def render_pairing(api_key, loaded_username=None):
         if not api_key:
             st.warning("The movie service is unavailable right now.")
             return
-        progress = st.empty()
+        progress = st.progress(0, text="Preparing Movie Night…")
         try:
             result = recommend_pair(
                 names, profiles,
                 lambda path, **params: public_movie_data(path, tuple(sorted(params.items())), api_key),
                 max_age_rating=None if rating == "Any rating" else rating,
-                allow_rewatch=rewatch, progress=progress.info,
+                allow_rewatch=rewatch, progress=progress_reporter(progress),
                 streaming_region=region if services or include_free else None, mood=mood,
             )
         except MetadataError as error:

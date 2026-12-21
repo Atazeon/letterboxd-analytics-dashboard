@@ -87,6 +87,8 @@ class ProfileStore:
 
             db.execute("ALTER TABLE letterboxd_profiles ADD COLUMN IF NOT EXISTS previous_films JSONB")
 
+            db.execute("ALTER TABLE letterboxd_profiles ADD COLUMN IF NOT EXISTS recovery_digest TEXT")
+
     def load(self, username):
         with self.connect() as db:
             return db.execute(
@@ -94,7 +96,7 @@ class ProfileStore:
                 (username_key(username),),
             ).fetchone()
 
-    def save(self, username, profile, share_watchlist, diary=None, exported_at=None):
+    def save(self, username, profile, share_watchlist, diary=None, exported_at=None, management_key="", recovery_code=None):
         films = {
             group: [
                 {"title": film["title"], "year": film["year"],
@@ -112,8 +114,8 @@ class ProfileStore:
         digest = key_digest(key)
         with self.connect() as db:
             created = db.execute("""
-                INSERT INTO letterboxd_profiles (username, management_digest, films)
-                VALUES (%s, %s, %s)
+                INSERT INTO letterboxd_profiles (username, management_digest, films, recovery_digest)
+                VALUES (%s, %s, %s, %s)
                 ON CONFLICT (username) DO UPDATE
                 SET previous_films = CASE
                         WHEN (letterboxd_profiles.films - 'exported_at') IS DISTINCT FROM (EXCLUDED.films - 'exported_at')
@@ -121,19 +123,24 @@ class ProfileStore:
                         ELSE letterboxd_profiles.previous_films
                     END,
                     films = EXCLUDED.films, updated_at = now()
+                WHERE letterboxd_profiles.management_digest = %s
                 RETURNING management_digest = %s
-            """, (username_key(username), digest, Jsonb(films), digest)).fetchone()[0]
-        return key if created else None
+            """, (username_key(username), digest, Jsonb(films),
+                  key_digest(recovery_code) if recovery_code else None, key_digest(management_key), digest)).fetchone()
+        if not created:
+            raise ValueError("Enter the current management key to update this profile.")
+        return key if created[0] else None
 
-    def regenerate_key(self, username, updated):
+    def regenerate_key(self, username, updated, credential):
         key = secrets.token_urlsafe(32)
+        recovery = secrets.token_urlsafe(32)
         with self.connect() as db:
             changed = db.execute("""
-                UPDATE letterboxd_profiles SET management_digest = %s
-                WHERE username = %s AND updated_at = %s
+                UPDATE letterboxd_profiles SET management_digest = %s, recovery_digest = %s
+                WHERE username = %s AND updated_at = %s AND %s IN (management_digest, recovery_digest)
                 RETURNING username
-            """, (key_digest(key), username_key(username), updated)).fetchone()
-        return key if changed else None
+            """, (key_digest(key), key_digest(recovery), username_key(username), updated, key_digest(credential))).fetchone()
+        return (key, recovery) if changed else None
 
     def restore(self, username, key, updated):
         with self.connect() as db:

@@ -1,0 +1,71 @@
+from io import BytesIO
+from pathlib import Path
+from unittest import TestCase
+from unittest.mock import patch
+
+import pandas as pd
+from PIL import Image
+from streamlit.testing.v1 import AppTest
+
+from compatibility_card import compatibility_card
+from diary_insights import yearly_taste
+from recommendations import confidence, random_watchlist_pick, rank_movies
+from test_recommendations import film, movie
+
+
+class UpgradeTests(TestCase):
+    def test_card_handles_long_names_and_no_favorites(self):
+        for favorites in ([], [("Long film " * 80, 5, 5)]):
+            image = Image.open(BytesIO(compatibility_card(["w" * 30, "test"], 100, 1, favorites)))
+            self.assertEqual(image.size, (1080, 1080))
+            image.verify()
+
+    def test_unwatched_picker(self):
+        films = [movie(i, title) for i, title in enumerate(["Watched", "Hidden", "Sequel", "Previous", "New", "Filtered"])]
+        films[2]["belongs_to_collection"] = {"id": 1}
+        profile = {"rated": [], "watched": [film("Watched")], "watchlist": [film(m["title"]) for m in films]}
+
+        def get(path, **params):
+            if path == "search/movie":
+                return {"results": films}
+            if path == "collection/1":
+                return {"parts": [movie(7, "First", 1999), films[2]]}
+            return films[int(path.split("/")[1])]
+
+        pick = random_watchlist_pick(profile, get, lambda m: m["id"] != 5, {1}, previous=3)
+        self.assertEqual(pick["title"], "New")
+        self.assertIsNone(random_watchlist_pick(profile, get, lambda m: False, set()))
+
+    def test_confidence_counts_distinct_films(self):
+        seed = movie(1, "Favorite")
+        picks = rank_movies([movie(2, "New")], [(seed, 5)], 5, {}, set(), set())
+        self.assertEqual(picks[0]["support_count"], 1)
+        self.assertEqual([confidence(n) for n in (4, 5, 20)], ["Limited", "Moderate", "High"])
+
+    def test_taste_by_viewing_year(self):
+        frame = pd.DataFrame({"Watched Date": pd.to_datetime(["2025-01-01", "2025-01-02", "2026-01-01", None]),
+                              "Rating": [4, 5, 1, 2], "Genres": ["Drama, Crime", "Drama", None, "Drama"]})
+        trends = yearly_taste(frame)
+        self.assertEqual(trends["Top genres"].tolist(), ["Drama (4.5 ★)", "—"])
+        self.assertEqual(trends["Average rating"].tolist(), [4.5, 1])
+
+    def test_year_and_filters_survive_tab_changes(self):
+        self.enterContext(patch("recommendation_ui.public_movie_data", return_value={}))
+        app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "dashboard.py")).run()
+        next(b for b in app.button if b.label == "Try Atazeon’s example").click().run()
+        total = int(app.metric[0].value)
+        period = next(box for box in app.selectbox if box.label == "Overview period")
+        period.select(period.options[1]).run()
+        filtered = int(app.metric[0].value)
+        self.assertLess(filtered, total)
+        self.assertFalse(any(b.label == "Find recommendations" for b in app.button))
+        app.session_state["dashboard_tabs"] = "Discover"
+        app.run()
+        next(c for c in app.checkbox if c.label == "Allow rewatches").check().run()
+        app.session_state["dashboard_tabs"] = "Overview"
+        app.run()
+        self.assertEqual(int(app.metric[0].value), filtered)
+        app.session_state["dashboard_tabs"] = "Discover"
+        app.run()
+        self.assertTrue(next(c for c in app.checkbox if c.label == "Allow rewatches").value)
+        self.assertFalse(app.exception)

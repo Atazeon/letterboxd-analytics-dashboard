@@ -50,6 +50,8 @@ class MovieSearchTests(TestCase):
                 patch("recommendation_ui.public_movie_data", return_value={}), patch.dict("os.environ", {"TMDB_API_KEY": "test"}):
             app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "dashboard.py")).run()
             next(b for b in app.button if b.label == "Try Atazeon’s example").click().run()
+            app.session_state["dashboard_tabs"] = "Discover"
+            app.run()
             def search(value):
                 next(box for box in app.text_input if box.label == "Movie title").set_value(value)
                 next(b for b in app.button if b.label == "Search").click().run()

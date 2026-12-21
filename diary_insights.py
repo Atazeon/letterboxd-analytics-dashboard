@@ -66,7 +66,8 @@ def poster_card(name, year, poster, entries=None):
         history = entries.dropna(subset=["Rating", "Watched Date"]).iloc[::-1]
         if len(history) > 1:
             steps = " → ".join(
-                f'<span title="{date:%b %d, %Y}">{rating:g} ★</span>'
+                f'<details name="viewing-date"><summary title="{date:%b %d, %Y}" aria-label="{rating:g} stars on {date:%b %d, %Y}">{rating:g} ★</summary>'
+                f'<small>{date:%b %d, %Y}</small></details>'
                 for rating, date in history[["Rating", "Watched Date"]].itertuples(index=False, name=None)
             )
             details += f'<div class="rewatch-ratings" aria-label="Rating history">{steps}</div>'
@@ -90,6 +91,7 @@ def render_posters(films, diary):
     if most < 2:
         st.caption("Films you’ve logged at least twice will appear here.")
         return
+    st.caption("Tap a rating to see the viewing date.")
     cards = []
     for (name, year), entries in grouped:
         if len(entries) == most:
@@ -103,7 +105,7 @@ def render_calendar(frame):
     if not years:
         st.caption("Add watched dates to see your viewing calendar.")
         return
-    year = st.selectbox("Year", years, width=160) if len(years) > 1 else years[0]
+    year = st.selectbox("Calendar year", years, width=160, key="overview_calendar") if len(years) > 1 else years[0]
     st.caption(f"{year} · Darker to brighter green shows 1, 2 or 3+ viewings. Hover over a date for titles.")
     st.html(calendar_html(frame, int(year)))
 
@@ -142,6 +144,7 @@ def favorite_details(rated, api_key):
 
 def render_taste(favorites, diary):
     st.caption("Your most frequent picks among films you rated 4 stars or higher. Each film counts once.")
+    st.caption("Tap a rating to see the viewing date.")
     cards = []
     for label, counts in taste_summary(favorites).items():
         lines = "".join(
@@ -195,3 +198,25 @@ def render_profile_insights(profile, diary, context, api_key):
     render_taste(saved[1], diary)
     st.subheader("Hidden gems", anchor=False)
     render_gems(saved[1])
+
+def yearly_taste(diary):
+    rows = []
+    for year, entries in diary.groupby(diary["Watched Date"].dt.year):
+        genres = entries.dropna(subset=["Rating", "Genres"]).copy()
+        genres["Genre"] = genres["Genres"].str.split(", ")
+        stats = genres.explode("Genre").groupby("Genre")["Rating"].agg(["mean", "size"])
+        top = stats[stats["size"] >= 2].sort_values(["mean", "size"], ascending=False).head(3)
+        favorites = " · ".join(f"{name} ({row['mean']:.1f} ★)" for name, row in top.iterrows())
+        rows.append((str(int(year)), len(entries), entries["Rating"].mean(), favorites or "—"))
+    return pd.DataFrame(rows, columns=["Year", "Viewings", "Average rating", "Top genres"])
+
+
+def render_evolution(diary):
+    if diary["Watched Date"].dt.year.nunique() < 2:
+        return
+    trends = yearly_taste(diary)
+    st.subheader("Taste over time", anchor=False)
+    st.caption("Diary ratings by viewing year. Top genres need at least two rated viewings that year.")
+    st.line_chart(trends, x="Year", y="Average rating", height=180)
+    st.dataframe(trends, hide_index=True, width="stretch",
+                 column_config={"Average rating": st.column_config.NumberColumn(format="%.2f")})
