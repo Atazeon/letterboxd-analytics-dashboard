@@ -256,31 +256,40 @@ else:
                 else:
                     st.write(title)
 
+st.subheader("Rewatch tracker", anchor=False)
+rewatches = []
+for (name, year), entries in df.groupby(["Name", "Year"], dropna=False, sort=False):
+    if len(entries) < 2:
+        continue
+    dated_ratings = entries.dropna(subset=["Watched Date", "Rating"]).iloc[::-1]
+    history = ""
+    if dated_ratings["Rating"].nunique() > 1:
+        history = " → ".join(
+            f"{rating:g}★ ({watched_date:%b %d, %Y})"
+            for rating, watched_date in dated_ratings[["Rating", "Watched Date"]].itertuples(index=False, name=None)
+        )
+    title = f"{name} ({year})" if pd.notna(year) else name
+    poster = next(iter(entries["Poster_URL"].dropna()), None)
+    rewatches.append((title, len(entries), poster, history))
+
+if rewatches:
+    rewatches.sort(key=lambda row: (-row[1], row[0].casefold()))
+    for start in range(0, len(rewatches), 5):
+        for column, (title, count, poster, history) in zip(st.columns(5), rewatches[start:start + 5]):
+            with column:
+                if poster:
+                    st.image(poster, caption=title)
+                else:
+                    st.write(title)
+                st.caption(f"Watched {count} times")
+                if history:
+                    with st.expander("Rating history"):
+                        st.write(history)
+else:
+    st.caption("Films you’ve logged at least twice will appear here.")
+
 with st.expander("All diary entries"):
     st.dataframe(df[["Name", "Year", "Rating", "Watched Date"]], hide_index=True, width="stretch")
-
-with st.expander("Rewatch tracker"):
-    rewatches = []
-    for (name, year), entries in df.groupby(["Name", "Year"], dropna=False, sort=False):
-        if len(entries) < 2:
-            continue
-        dated_ratings = entries.dropna(subset=["Watched Date", "Rating"]).iloc[::-1]
-        history = ""
-        if dated_ratings["Rating"].nunique() > 1:
-            history = " → ".join(
-                f"{rating:g}★ ({watched_date:%b %d, %Y})"
-                for rating, watched_date in dated_ratings[["Rating", "Watched Date"]].itertuples(index=False, name=None)
-            )
-        title = f"{name} ({year})" if pd.notna(year) else name
-        rewatches.append((title, len(entries), history))
-    if rewatches:
-        rewatches.sort(key=lambda row: (-row[1], row[0].casefold()))
-        st.dataframe(
-            pd.DataFrame(rewatches, columns=["Film", "Times watched", "Rating history"]),
-            hide_index=True,
-        )
-    else:
-        st.caption("Films you’ve logged at least twice will appear here.")
 
 st.divider()
 render_recommendations(profile, context, get_api_key(), feedback_key)
