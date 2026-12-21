@@ -1,3 +1,5 @@
+from html import escape
+
 import pandas as pd
 import psycopg
 import streamlit as st
@@ -8,6 +10,43 @@ from recommendation_ui import prepare_movie_batches, public_movie_data, render_m
 from recommendations import AGE_RATINGS
 from saved_profile_ui import profile_store, render_profile_summary
 from saved_profiles import username_key
+
+
+def render_compatibility(profiles, names):
+    comparison, favorites, differences = compare_ratings(profiles)
+    if comparison is None:
+        st.caption("Rate a film in common to see your Movie Night compatibility.")
+        return
+
+    score, count = comparison
+    films = "film" if count == 1 else "films"
+    estimate = " · Early estimate" if count < 5 else ""
+
+    def panel(title, rows, empty):
+        content = f"<strong>{title}</strong>"
+        if rows:
+            content += f"<table><thead><tr><th>Film</th><th>{escape(names[0])}</th><th>{escape(names[1])}</th></tr></thead><tbody>"
+            for film, first, second in rows:
+                content += f"<tr><td>{escape(film)}</td><td>{first:g} ★</td><td>{second:g} ★</td></tr>"
+            content += "</tbody></table>"
+        else:
+            content += f"<div>{empty}</div>"
+        return f"<section>{content}</section>"
+
+    st.html(f"""
+        <details class="compatibility">
+            <summary>
+                <span class="match-score" style="--score:{score}%"><b>{score}%</b></span>
+                <span><strong>Movie Night compatibility</strong><br>
+                You both rated {count} {films}{estimate}</span>
+            </summary>
+            <div class="match-lists">
+                {panel("Shared favorites", favorites, "No films you both rated 4 stars or higher yet.")}
+                {panel("Biggest rating differences", differences, "All your shared ratings match.")}
+            </div>
+            <small>Shared favorites earned at least 4 stars from both of you. Compatibility uses your average rating gap, from 100% for identical ratings to 0% for a 4½-star gap.</small>
+        </details>
+    """)
 
 
 def render_pairing(api_key, loaded_username=None):
@@ -69,26 +108,7 @@ def render_pairing(api_key, loaded_username=None):
                 with column:
                     render_profile_summary(name, *record)
         profiles = [record[0] for record in records]
-        comparison, favorites, disagreements = compare_ratings(profiles)
-        if comparison is None:
-            st.caption("Rate a film in common to see your Movie Night compatibility.")
-        else:
-            score, count = comparison
-            label = "film" if count == 1 else "films"
-            with st.expander(f"Compatibility · {score}% across {count} shared {label}"):
-                st.caption("Based on your average rating difference. Identical ratings score 100%, and a 4½-star gap scores 0%.")
-                if count < 5:
-                    st.caption("Only a few films overlap, so this is an early estimate.")
-                for heading, rows, empty in (
-                    ("Shared favorites · both rated 4 stars or higher", favorites, "No shared favorites yet."),
-                    ("Biggest rating differences", disagreements, "All your shared ratings match."),
-                ):
-                    st.write(f"**{heading}**")
-                    if rows:
-                        table = pd.DataFrame(rows, columns=["Film", *names])
-                        st.dataframe(table, hide_index=True, width="stretch")
-                    else:
-                        st.caption(empty)
+        render_compatibility(profiles, names)
         shared_films = shared_unwatched(profiles)
         with st.expander(f"Shared watchlist · {len(shared_films)} unwatched"):
             if shared_films:
