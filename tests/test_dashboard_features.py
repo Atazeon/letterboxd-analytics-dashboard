@@ -20,6 +20,20 @@ class DashboardFeatureTests(unittest.TestCase):
         self.assertTrue(older_export_warning(None, diary, saved))
         self.assertIsNone(older_export_warning(None, diary, {}))
 
+    def test_shared_favorites_never_repeat_in_differences(self):
+        left = {"rated": [film("Se7en", rating=4), film("12 Angry Men", rating=5)]}
+        right = {"rated": [film("Se7en", rating=5), film("12 Angry Men", rating=4)]}
+        score, favorites, differences = compare_ratings([left, right])
+        self.assertEqual(score, (78, 2))
+        self.assertEqual(len(favorites), 2)
+        self.assertEqual(differences, [])
+        for i in range(5):
+            left["rated"].append(film(str(i), rating=3))
+            right["rated"].append(film(str(i), rating=3.5))
+        _, favorites, differences = compare_ratings([left, right])
+        self.assertEqual(len(differences), 5)
+        self.assertTrue(set(favorites).isdisjoint(differences))
+
     def test_compatibility(self):
         left = {"rated": [film("A"), film("B"), film("C")]}
         right = {"rated": [film("A"), film("B", rating=0.5), film("C", year=2001)]}

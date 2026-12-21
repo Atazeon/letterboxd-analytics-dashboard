@@ -44,7 +44,7 @@ def render_compatibility(profiles, names):
             </summary>
             <div class="match-lists">
                 {panel("Shared favorites", favorites, "No films you both rated 4 stars or higher yet.")}
-                {panel("Biggest rating differences", differences, "All your shared ratings match.")}
+                {panel("Biggest rating differences", differences, "No rating differences outside your shared favorites.")}
             </div>
             <small>Shared favorites earned at least 4 stars from both of you. Compatibility uses your average rating gap, from 100% for identical ratings to 0% for a 4½-star gap.</small>
         </details>

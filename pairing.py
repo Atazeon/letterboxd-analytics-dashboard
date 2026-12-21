@@ -16,9 +16,13 @@ def compare_ratings(profiles):
     ]
     gaps = [abs(first - second) for _, first, second in rows]
     score = round(100 * (1 - sum(gaps) / (4.5 * len(rows))))
-    favorites = [row for row in rows if min(row[1:]) >= 4]
+    favorites, disagreements = [], []
+    for row, gap in zip(rows, gaps):
+        if min(row[1:]) >= 4:
+            favorites.append(row)
+        elif gap > 0:
+            disagreements.append(row)
     favorites.sort(key=lambda row: sum(row[1:]), reverse=True)
-    disagreements = [row for row, gap in zip(rows, gaps) if gap > 0]
     disagreements.sort(key=lambda row: abs(row[1] - row[2]), reverse=True)
     return (score, len(rows)), favorites, disagreements[:5]
 
