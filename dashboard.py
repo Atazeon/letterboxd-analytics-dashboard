@@ -196,10 +196,11 @@ else:
 st.divider()
 st.subheader("Diary overview", anchor=False)
 ratings = df["Rating"].dropna()
+favorites = df[df["Rating"].eq(5)].drop_duplicates(["Name", "Year"])
 col1, col2, col3, col4 = st.columns(4, gap="small")
 col1.metric("Diary entries", len(df), border=True)
 col2.metric("Average rating", f"{ratings.mean():.2f} / 5" if not ratings.empty else "Not rated", border=True)
-col3.metric("Films rated 5 stars", int(df["Rating"].eq(5).sum()), border=True)
+col3.metric("Films rated 5 stars", len(favorites), border=True)
 col4.metric("Hours watched", f"{df['Runtime'].sum() / 60:.1f}" if df["Runtime"].notna().any() else "Unavailable", border=True)
 
 runtime_count = int(df["Runtime"].notna().sum())
@@ -237,7 +238,6 @@ with st.container(key="diary_charts"):
 
 st.divider()
 st.subheader("Five-star favorites", anchor=False)
-favorites = df[df["Rating"].eq(5)]
 if favorites.empty:
     st.info("No five-star entries yet.")
 else:
