@@ -39,7 +39,9 @@ def streaming_filters(api_key, key):
         "region", region_from_location(st.session_state.get("export_location", ""), names),
     )
     st.session_state[key] = default_region if default_region in names else None
-    region = st.selectbox(
+    with st.container(key=f"{key}_filters"):
+        country_column, service_column = st.columns(2)
+    region = country_column.selectbox(
         "Country for streaming availability",
         sorted(names, key=names.get),
         index=None,
@@ -66,7 +68,7 @@ def streaming_filters(api_key, key):
     elif not services:
         placeholder = "Streaming services unavailable"
     st.session_state[f"{key}_services"] = [name for name in preferences.get("services", []) if name in services]
-    selected = st.multiselect(
+    selected = service_column.multiselect(
         "My streaming services",
         sorted(services, key=str.casefold),
         placeholder=placeholder,
