@@ -28,31 +28,17 @@ def region_from_location(location, names):
 
 def streaming_filters(api_key, key):
     regions = []
-    providers = []
     if api_key:
         try:
             regions = public_movie_data("watch/providers/regions", (), api_key).get("results", [])
         except MetadataError:
             pass
-        if regions:
-            try:
-                providers = public_movie_data("watch/providers/movie", (), api_key).get("results", [])
-            except MetadataError:
-                pass
     names = {region["iso_3166_1"]: region["english_name"] for region in regions}
-    services = {}
-    for provider in providers:
-        services.setdefault(provider["provider_name"], set()).add(provider["provider_id"])
     preferences = st.session_state.get("preferred_streaming", {})
     default_region = preferences.get(
         "region", region_from_location(st.session_state.get("export_location", ""), names),
     )
-    default = {
-        "region": default_region if default_region in names else None,
-        "services": [service for service in preferences.get("services", []) if service in services],
-    }
-    st.session_state[key] = default["region"]
-    st.session_state[f"{key}_services"] = default["services"]
+    st.session_state[key] = default_region if default_region in names else None
     region = st.selectbox(
         "Country for streaming availability",
         sorted(names, key=names.get),
@@ -62,16 +48,35 @@ def streaming_filters(api_key, key):
         disabled=not names,
         key=key,
         help="Optional. Shows local streaming, rental, and purchase options on the picks.",
+        on_change=remember_streaming,
+        args=(key,),
     )
+    services = {}
+    if region:
+        try:
+            providers = public_movie_data("watch/providers/movie", (("watch_region", region),), api_key)
+            for provider in providers.get("results", []):
+                services.setdefault(provider["provider_name"], set()).add(provider["provider_id"])
+        except MetadataError:
+            pass
+
+    placeholder = "Choose services to filter picks"
+    if not region:
+        placeholder = "Select a country first"
+    elif not services:
+        placeholder = "Streaming services unavailable"
+    st.session_state[f"{key}_services"] = [name for name in preferences.get("services", []) if name in services]
     selected = st.multiselect(
         "My streaming services",
         sorted(services, key=str.casefold),
-        placeholder="Choose services to filter picks" if services else "Streaming services unavailable",
+        placeholder=placeholder,
         disabled=not services,
         key=f"{key}_services",
-        help="Choose a country to filter picks to titles included on these services.",
+        help="Limit picks to films included on your selected services.",
+        on_change=remember_streaming,
+        args=(key,),
     )
-    return region, sorted({provider_id for name in selected for provider_id in services[name]}), default
+    return region, sorted({provider_id for name in selected for provider_id in services[name]})
 
 
 def watch_options(movie_id, region, api_key, availability=None):
@@ -157,7 +162,7 @@ def render_recommendations(profile, context, api_key, feedback_key):
             help="Remove Not interested and Seen it feedback saved for this diary in this browser.",
             on_click=clear_feedback, args=(feedback_key,),
         )
-    with st.form(f"recommendation_options_{context}"):
+    with st.container(border=True, key=f"recommendation_options_{context}"):
         age_rating = st.selectbox(
             "Maximum age rating", ["Any rating", *AGE_RATINGS],
             help="Uses U.S. film and TV ratings first, then approximate equivalents from the UK, Canada, and Australia. R and NC-17 share the highest option. Movies without a supported rating are skipped when you set a limit.",
@@ -168,20 +173,14 @@ def render_recommendations(profile, context, api_key, feedback_key):
         )
         watchlist_only = bool(profile["watchlist"]) and watchlist_filter == "Watchlist only"
         exclude_watchlist = bool(profile["watchlist"]) and watchlist_filter == "Exclude watchlist films"
-        region, services, default_streaming = streaming_filters(api_key, "recommendation_watch_region")
+        region, services = streaming_filters(api_key, "recommendation_watch_region")
         allow_rewatches = st.checkbox("Allow rewatches")
-        submitted = st.form_submit_button(
-            "Find recommendations", type="primary", width="stretch",
-            on_click=remember_streaming, args=("recommendation_watch_region", default_streaming),
-        )
+        submitted = st.button("Find recommendations", type="primary", width="stretch")
     fingerprint = hashlib.sha256(repr(("even-batches", context, age_rating, watchlist_only, exclude_watchlist, allow_rewatches)).encode()).hexdigest()
     if submitted:
         st.session_state.pop("recommendations", None)
         if not api_key:
             st.warning("Recommendations aren't available right now because the app's movie service isn't configured. Your diary is still available.")
-            return
-        if services and not region:
-            st.info("Choose a country to filter by streaming service.")
             return
         progress = st.empty()
         try:

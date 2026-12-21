@@ -39,10 +39,10 @@ def sync_streaming_preferences():
         st.session_state.setdefault("preferred_streaming", preferences)
 
 
-def remember_streaming(key, default):
+def remember_streaming(key):
     region = st.session_state.get(key)
     services = st.session_state.get(f"{key}_services", [])
     preferences = {"region": region, "services": services}
-    if preferences != default:
+    if preferences != st.session_state.get("preferred_streaming"):
         st.session_state["preferred_streaming"] = preferences
         st.session_state["streaming_revision"] = st.session_state.get("streaming_revision", 0) + 1
