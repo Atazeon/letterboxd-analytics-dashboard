@@ -25,7 +25,7 @@ def render_compatibility(profiles, names):
     def panel(title, rows, empty):
         content = f"<strong>{title}</strong>"
         if rows:
-            content += f"<table><thead><tr><th>Film</th><th>{escape(names[0])}</th><th>{escape(names[1])}</th></tr></thead><tbody>"
+            content += f"<table class='film-table'><thead><tr><th>Film</th><th>{escape(names[0])}</th><th>{escape(names[1])}</th></tr></thead><tbody>"
             for film, first, second in rows:
                 content += f"<tr><td>{escape(film)}</td><td>{first:g} ★</td><td>{second:g} ★</td></tr>"
             content += "</tbody></table>"

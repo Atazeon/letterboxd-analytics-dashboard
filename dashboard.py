@@ -303,7 +303,16 @@ else:
     st.caption("Films you’ve logged at least twice will appear here.")
 
 with st.expander("All diary entries"):
-    st.dataframe(df[["Name", "Year", "Rating", "Watched Date"]], hide_index=True, width="stretch")
+    entries = df[["Name", "Year", "Rating", "Watched Date"]]
+    if st.toggle("Interactive view", help="Search, sort, download or open the diary in full screen."):
+        st.dataframe(entries, hide_index=True, width="stretch")
+    else:
+        display = entries.copy()
+        display["Year"] = entries["Year"].astype("string")
+        display["Rating"] = entries["Rating"].map(lambda value: f"{value:g} ★", na_action="ignore")
+        display["Watched Date"] = entries["Watched Date"].dt.strftime("%Y-%m-%d")
+        table = display.fillna("—").to_html(index=False, border=0, classes="film-table")
+        st.html(f'<div class="diary-table">{table}</div>')
 
 st.divider()
 render_recommendations(profile, context, get_api_key(), feedback_key)

@@ -197,23 +197,41 @@
     gap: 1.5rem;
     margin: 1rem 0;
 }
-.match-lists table {
+.film-table {
+    border-collapse: collapse;
+    font-size: .9rem;
     width: 100%;
     margin-top: .5rem;
     font-variant-numeric: tabular-nums;
 }
-.match-lists :is(th, td) {
+.film-table :is(th, td) {
     border: 0;
     border-bottom: 1px solid var(--border-color, #344454);
     padding: .5rem 0 .5rem .5rem;
     text-align: right;
     overflow-wrap: anywhere;
 }
-.match-lists :is(th, td):first-child {
+.film-table :is(th, td):first-child {
     text-align: left;
     padding-left: 0;
     width: 54%;
 }
-.match-lists td:not(:first-child) { white-space: nowrap; color: #e6bc83; }
-.match-lists th, .compatibility small { opacity: .75; }
+.match-lists td:not(:first-child), .diary-table td:nth-child(3) { white-space: nowrap; color: #e6bc83; }
+.film-table th, .compatibility small { opacity: .75; }
+.diary-table {
+    max-height: 28rem;
+    overflow: auto;
+}
+.diary-table th {
+    position: sticky;
+    top: 0;
+    background: var(--background-color, #10151c);
+    opacity: 1;
+    color: #b8c2ce;
+}
+.diary-table :is(th, td):not(:first-child) { white-space: nowrap; }
+@media (max-width: 480px) {
+    .diary-table .film-table { font-size: .8rem; }
+    .diary-table .film-table :is(th, td):first-child { width: auto; }
+}
 </style>
