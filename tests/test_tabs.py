@@ -1,0 +1,44 @@
+from pathlib import Path
+from unittest import TestCase
+from unittest.mock import patch
+
+from streamlit.testing.v1 import AppTest
+
+from test_recommendations import movie
+
+
+class NavigationTests(TestCase):
+    def test_tabs_show_history_and_keep_discover_results(self):
+        favorites = [{"title": "Example", "year": 2001, "genres": ["Drama"],
+                      "directors": ["Director"], "rating": 5, "votes": 100}]
+        results = {"movies": [{**movie(i, title), "reasons": ["Shared genre"]}
+                              for i, title in enumerate(["First pick", "Second pick"], 1)], "notes": []}
+        self.enterContext(patch.dict("os.environ", {"TMDB_API_KEY": "test"}))
+        self.enterContext(patch("recommendation_ui.public_movie_data", return_value={}))
+        engine = self.enterContext(patch("recommendation_ui.recommend", return_value=results))
+        details = self.enterContext(patch("diary_insights.favorite_details", return_value=favorites))
+        app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "dashboard.py")).run()
+        next(b for b in app.button if b.label == "Try Atazeon’s example").click().run()
+        self.assertFalse(app.exception)
+        self.assertEqual([t.label for t in app.tabs], ["Overview", "Your taste", "Discover", "Movie Night"])
+        self.assertTrue(any('aria-label="Rating history"' in block.value and "→" in block.value
+                            for block in app.tabs[0].get("html")))
+        self.assertFalse(app.tabs[0].expander)
+        details.assert_not_called()
+        app.session_state["dashboard_tabs"] = "Discover"
+        app.run()
+        next(b for b in app.tabs[2].button if b.label == "Find recommendations").click().run()
+        app.session_state["dashboard_tabs"] = "Your taste"
+        app.run()
+        self.assertEqual([h.value for h in app.tabs[1].subheader],
+                         ["Taste profile", "Hidden gems", "Biggest rating differences with TMDB"])
+        self.assertFalse(app.tabs[1].expander)
+        app.session_state["dashboard_tabs"] = "Movie Night"
+        app.run()
+        self.assertTrue(any(b.label == "Load both profiles" for b in app.tabs[3].button))
+        app.session_state["dashboard_tabs"] = "Discover"
+        app.run()
+        self.assertFalse(app.exception)
+        self.assertTrue(any("First pick" in b.value for b in app.tabs[2].get("html")))
+        engine.assert_called_once()
+        details.assert_called_once()

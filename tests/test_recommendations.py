@@ -279,13 +279,13 @@ class RecommendationTests(unittest.TestCase):
         with patch('streamlit.file_uploader',return_value=UploadedExport(buffer.getvalue())), patch('recommendation_ui.recommend',return_value={'movies':[],'notes':[]}):
             app=AppTest.from_file(script).run()
             app.button[0].click().run()
-            app.selectbox[1].select("Watchlist only")
+            next(box for box in app.selectbox if box.label == "Watchlist").select("Watchlist only")
             next(button for button in app.button if button.label=='Find recommendations').click().run()
-            self.assertEqual(app.selectbox[1].value, "Watchlist only")
+            self.assertEqual(next(box for box in app.selectbox if box.label == "Watchlist").value, "Watchlist only")
             with patch("streamlit.file_uploader", return_value=None):
                 next(button for button in app.button if button.label == "Try Atazeon’s example").click().run()
             self.assertFalse(app.exception)
-            self.assertEqual(app.selectbox[1].value, "Include watchlist films")
+            self.assertEqual(next(box for box in app.selectbox if box.label == "Watchlist").value, "Include watchlist films")
 
     def test_unseen_series_starts_with_first_film(self):
         seed = movie(1, "Favorite")

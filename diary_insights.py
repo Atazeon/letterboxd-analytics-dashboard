@@ -54,6 +54,50 @@ def calendar_html(frame, year):
     return f'<strong>{summary}</strong><div class="viewing-calendar">{"".join(months)}</div>'
 
 
+def poster_card(name, year, poster, entries=None):
+    title = escape(f"{name} ({year})" if pd.notna(year) else name)
+    art = (
+        f'<img src="{escape(poster)}" loading="lazy" alt="">'
+        if pd.notna(poster) else '<div class="rewatch-poster-placeholder">No poster available</div>'
+    )
+    details = f'<div class="rewatch-title" title="{title}">{title}</div>'
+    if entries is not None:
+        details += f'<div class="rewatch-count">Watched {len(entries)} times</div>'
+        history = entries.dropna(subset=["Rating", "Watched Date"]).iloc[::-1]
+        if len(history) > 1:
+            steps = " → ".join(
+                f'<span title="{date:%b %d, %Y}">{rating:g} ★</span>'
+                for rating, date in history[["Rating", "Watched Date"]].itertuples(index=False, name=None)
+            )
+            details += f'<div class="rewatch-ratings" aria-label="Rating history">{steps}</div>'
+    return f'<div class="rewatch-details">{art}{details}</div>'
+
+
+def render_posters(films, diary):
+    st.subheader("Five-star favorites", anchor=False)
+    favorites = films[films["Rating"].eq(5)]
+    if favorites.empty:
+        st.caption("No five-star films yet.")
+    else:
+        cards = [poster_card(row.Name, row.Year, row.Poster_URL) for row in favorites.itertuples()]
+        st.html(f'<div class="poster-grid">{"".join(cards)}</div>')
+
+    if diary.empty:
+        return
+    st.subheader("Most watched", anchor=False)
+    grouped = diary.groupby(["Name", "Year"], dropna=False)
+    most = grouped.size().max()
+    if most < 2:
+        st.caption("Films you’ve logged at least twice will appear here.")
+        return
+    cards = []
+    for (name, year), entries in grouped:
+        if len(entries) == most:
+            poster = next(iter(entries["Poster_URL"].dropna()), None)
+            cards.append(poster_card(name, year, poster, entries))
+    st.html(f'<div class="poster-grid">{"".join(cards)}</div>')
+
+
 def render_calendar(frame):
     years = sorted(frame["Watched Date"].dropna().dt.year.unique(), reverse=True)
     if not years:
@@ -132,14 +176,9 @@ def render_gems(favorites):
 
 
 def render_profile_insights(profile, diary, context, api_key):
-    taste = st.expander("Taste profile", on_change="rerun")
-    gems = st.expander("Hidden gems", on_change="rerun")
-    if not (taste.open or gems.open):
-        return
-    panels = [panel for panel in (taste, gems) if panel.open]
+    st.subheader("Taste profile", anchor=False)
     if not api_key:
-        for panel in panels:
-            panel.info("Movie details are unavailable right now.")
+        st.info("Movie details are unavailable right now.")
         return
     saved = st.session_state.get("favorite_details")
     if not saved or saved[0] != context:
@@ -148,16 +187,11 @@ def render_profile_insights(profile, diary, context, api_key):
                 saved = (context, favorite_details(profile["rated"], api_key))
                 st.session_state["favorite_details"] = saved
         except MetadataError as error:
-            for panel in panels:
-                panel.warning(str(error))
+            st.warning(str(error))
             return
     if not saved[1]:
-        for panel in panels:
-            panel.caption("Rate a film at least 4 stars to see it here.")
+        st.caption("Rate a film at least 4 stars to see your taste profile and hidden gems.")
         return
-    if taste.open:
-        with taste:
-            render_taste(saved[1], diary)
-    if gems.open:
-        with gems:
-            render_gems(saved[1])
+    render_taste(saved[1], diary)
+    st.subheader("Hidden gems", anchor=False)
+    render_gems(saved[1])

@@ -106,16 +106,29 @@
     display: flex;
     min-width: 0;
 }
+.poster-grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 1.25rem 1rem;
+}
+.poster-grid img {
+    width: 100%;
+    aspect-ratio: 2/3;
+    object-fit: cover;
+    border-radius: .65rem;
+    margin-bottom: .4rem;
+}
 .rewatch-details {
+    align-content: start;
     display: grid;
     gap: .2rem;
     text-align: center;
     font-size: .875rem;
     line-height: 1.35;
 }
-.rewatch-count, .rewatch-ratings {
-    opacity: .75;
-}
+.rewatch-count { opacity: .75; }
+.rewatch-ratings { color: #e6bc83; }
+.rewatch-ratings span { white-space: nowrap; }
 .rewatch-title {
     display: -webkit-box;
     -webkit-box-orient: vertical;
@@ -139,12 +152,14 @@
         flex-direction: column;
     }
     [data-testid="stForm"] [data-testid="stHorizontalBlock"],
+    .st-key-pair_insights [data-testid="stHorizontalBlock"],
     .st-key-pair_summaries [data-testid="stHorizontalBlock"],
     .st-key-diary_charts [data-testid="stHorizontalBlock"],
     [class*="_watch_region_filters"] [data-testid="stHorizontalBlock"] {
         flex-direction: column;
     }
     [data-testid="stForm"] [data-testid="stColumn"],
+    .st-key-pair_insights [data-testid="stColumn"],
     .st-key-pair_summaries [data-testid="stColumn"],
     .st-key-diary_charts [data-testid="stColumn"],
     [class*="_watch_region_filters"] [data-testid="stColumn"] {
@@ -158,22 +173,11 @@
     padding: 1rem;
     font-size: .9rem;
 }
-.compatibility summary {
+.compatibility-heading {
     display: flex;
     align-items: center;
     gap: 1rem;
-    cursor: pointer;
 }
-.compatibility summary::after {
-    content: "";
-    margin-left: auto;
-    flex: 0 0 .5rem;
-    height: .5rem;
-    border: solid currentColor;
-    border-width: 0 2px 2px 0;
-    transform: rotate(45deg);
-}
-.compatibility[open] summary::after { transform: rotate(225deg); }
 .compatibility strong { font-size: 1.05rem; }
 .match-score, .match-score b {
     display: grid;
@@ -236,7 +240,7 @@
 }
 .viewing-calendar {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     gap: 1.25rem;
     margin: 1rem 0;
 }
@@ -247,7 +251,7 @@
     margin-top: .4rem;
     text-align: center;
     font-size: .8rem;
-    line-height: 1.75rem;
+    line-height: 1.35rem;
     font-variant-numeric: tabular-nums;
 }
 .viewing-calendar span { border-radius: .3rem; color: #aebbc8; }
@@ -296,5 +300,44 @@
         grid-column: 1;
         grid-row: 1 / span 4;
     }
+}
+[role="tablist"] {
+    gap: .25rem;
+    padding: .25rem;
+    border-radius: .8rem;
+    background: var(--secondary-background-color, #19232e);
+}
+[role="tablist"] [role="tab"] {
+    flex: 1 1 0;
+    min-width: 0;
+    justify-content: center;
+    border-radius: .55rem;
+    padding: .55rem .25rem;
+    height: auto;
+}
+[role="tablist"] [role="tab"] p { font-weight: 600; font-size: 1rem; }
+[role="tablist"] [role="tab"][aria-selected="true"] {
+    background: #68d7b0;
+    color: #10151c;
+}
+[role="tablist"]::after, [role="tab"] .react-aria-SelectionIndicator { display: none; }
+@media (max-width: 1030px) {
+    .viewing-calendar { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 780px) {
+    .viewing-calendar, .poster-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .st-key-overview_metrics [data-testid="stHorizontalBlock"] {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .st-key-overview_metrics [data-testid="stColumn"] { width: 100% !important; }
+}
+@media (max-width: 570px) {
+    [data-testid="stMainBlockContainer"] h1 { font-size: clamp(1.5rem, 7.4vw, 2rem); }
+    .viewing-calendar, .poster-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem .65rem; }
+    .viewing-calendar section > div { gap: 2px; font-size: .72rem; }
+    [role="tablist"] [role="tab"] p { font-size: clamp(.72rem, 3.5vw, .9rem); }
+    [role="tablist"] [role="tab"] { flex: 1 1 auto; padding: .55rem 0; }
+    .st-key-overview_metrics [data-testid="stMetricValue"] { font-size: 1.45rem; }
 }
 </style>
