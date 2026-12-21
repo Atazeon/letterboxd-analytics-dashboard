@@ -1,9 +1,10 @@
 import unittest
+from unittest.mock import patch
 
 import pandas as pd
 
 from diary_insights import calendar_html, rating_gaps
-from pairing_ui import genre_averages
+from pairing_ui import genre_averages, render_genres
 from saved_profile_ui import profile_changes
 from test_recommendations import film
 
@@ -35,6 +36,18 @@ class InsightTests(unittest.TestCase):
                                        lambda title, year: genres.get(title))
         self.assertEqual(matched, 2)
         self.assertEqual(data, {"Drama": (3.5, 2), "Comedy": (5, 1)})
+
+    @patch("pairing_ui.st")
+    @patch("pairing_ui.public_movie_data", return_value={"genres": [{"id": 1, "name": "Drama"}]})
+    @patch("pairing_ui.find_movie", return_value={"genre_ids": [1]})
+    def test_genres_include_every_rating_and_reuse_shared_lookups(self, find, get, ui):
+        profiles = [{"rated": [film(str(i)) for i in range(45)]}, {"rated": [film("44")]}]
+        known = {(str(i), 2000): ["Drama"] for i in range(44)}
+        for _ in range(2):
+            render_genres(profiles, ("a", "b"), "key", known)
+        find.assert_called_once()
+        self.assertIn("45/45", ui.caption.call_args.args[0])
+        self.assertIn("(45)", ui.html.call_args.args[0])
 
     def test_preview_detects_equal_count_swaps_and_rating_edits(self):
         old = {"watched": [film("A")], "rated": [film("A")], "watchlist": [film("B")]}

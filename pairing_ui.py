@@ -63,7 +63,7 @@ def genre_averages(rated, lookup):
     return {genre: (sum(values) / len(values), len(values)) for genre, values in ratings.items()}, matched
 
 
-def render_genres(profiles, names, api_key):
+def render_genres(profiles, names, api_key, known):
     if not all(p["rated"] for p in profiles):
         st.caption("Both profiles need ratings to compare genres.")
         return
@@ -71,24 +71,35 @@ def render_genres(profiles, names, api_key):
     def get(path, **params):
         return public_movie_data(path, tuple(sorted(params.items())), api_key)
 
-    def lookup(title, year):
-        if (title, year) in known:
-            return known[title, year]
-        if not api_key:
-            return []
-        movie = find_movie(title, year, get)
-        return [labels[i] for i in movie.get("genre_ids", []) if i in labels] if movie else []
+    if not known:
+        example = pd.read_csv(Path(__file__).with_name("final_enriched_diary.csv"), usecols=["Name", "Year", "Genres"])
+        known.update({(row.Name, row.Year): row.Genres.split(", ") for row in example.dropna().itertuples()})
 
-    example = pd.read_csv(Path(__file__).with_name("final_enriched_diary.csv"), usecols=["Name", "Year", "Genres"])
-    known = {(row.Name, row.Year): row.Genres.split(", ") for row in example.dropna().itertuples()}
-    try:
-        with st.spinner("Comparing your genres…"):
-            labels = {g["id"]: g["name"] for g in get("genre/movie/list").get("genres", [])} if api_key else {}
-            (left, a), (right, b) = [genre_averages(p["rated"][:40], lookup) for p in profiles]
-    except MetadataError as error:
-        st.warning(str(error))
-        return
-    st.caption(f"Based on up to 40 rated films each. Genres found for {a} films from {names[0]} and {b} from {names[1]}. Counts appear in parentheses.")
+    films = {(f["title"], f["year"]) for profile in profiles for f in profile["rated"]}
+    pending = films - known.keys()
+    if pending and api_key:
+        progress = st.progress(0, text="Finding genres…")
+        try:
+            labels = {g["id"]: g["name"] for g in get("genre/movie/list").get("genres", [])}
+            for index, (title, year) in enumerate(pending, 1):
+                movie = find_movie(title, year, get)
+                known[title, year] = [labels[i] for i in movie.get("genre_ids", []) if i in labels] if movie else []
+                if index % 10 == 0:
+                    progress.progress(index / len(pending), text=f"Finding genres · {index} of {len(pending)}")
+        except MetadataError as error:
+            st.warning(str(error))
+            st.button("Retry genre lookup")
+        finally:
+            progress.empty()
+
+    def lookup(title, year):
+        return known.get((title, year))
+
+    (left, a), (right, b) = [genre_averages(p["rated"], lookup) for p in profiles]
+    st.caption(
+        f"Rated films with genres · {names[0]} {a}/{len(profiles[0]['rated'])} · "
+        f"{names[1]} {b}/{len(profiles[1]['rated'])}. Counts appear in parentheses."
+    )
     common = left.keys() & right.keys()
     if not common:
         st.caption("No rated genres in common yet.")
@@ -168,7 +179,7 @@ def render_pairing(api_key, loaded_username=None):
         render_compatibility(profiles, names)
         with st.expander("Genre preferences", on_change="rerun") as genres:
             if genres.open:
-                render_genres(profiles, names, api_key)
+                render_genres(profiles, names, api_key, pair.setdefault("genres", {}))
         shared_films = shared_unwatched(profiles)
         with st.expander(f"Shared watchlist · {len(shared_films)} unwatched"):
             if shared_films:

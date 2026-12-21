@@ -26,7 +26,7 @@ Choose a country in the recommendation or Movie Night filters, then open **Where
 
 1. Save a profile for each person.
 2. Open **Movie night · Pair two profiles**, enter both Letterboxd usernames, and select **Load both profiles**. If your saved diary is already open, **Use my loaded profile** fills your side of the pair.
-3. Open **Genre preferences** to compare average ratings and film counts across shared genres. This uses up to 40 rated films per person.
+3. Open **Genre preferences** to compare average ratings and film counts across shared genres. Every rated film is checked. The breakdown shows how many films had genre data for each person.
 4. Check the last updated dates and film counts, then select **Find movie-night picks**.
 
 Compatibility measures rating agreement across films you both rated. A match scores 100% and a 4½-star gap scores 0%, averaged across shared films. Expand the score to see shared favorites (both rated at least four stars) and the five biggest differences.
