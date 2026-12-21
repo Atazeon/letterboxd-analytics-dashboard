@@ -5,6 +5,7 @@ import os
 import psycopg
 import streamlit as st
 
+from movie_metadata import title_key
 from saved_profiles import ProfileStore, export_timestamp, export_username, older_export_warning
 
 
@@ -38,12 +39,25 @@ def render_profile_summary(username, profile, updated):
 
 
 def profile_changes(profile, previous):
+    def index(films):
+        return {(title_key(f["title"]), f["year"]): f.get("rating") for f in films}
+
     changes = []
-    for group in ("watched", "rated", "watchlist"):
-        difference = len(profile[group]) - len(previous[group])
-        if difference:
-            changes.append(f"{difference:+d} {group}")
-    return " · ".join(changes)
+    for group, label in (("watched", "Watched"), ("rated", "Ratings"), ("watchlist", "Watchlist")):
+        current, old = index(profile[group]), index(previous.get(group, []))
+        added, removed = len(current.keys() - old.keys()), len(old.keys() - current.keys())
+        counts = []
+        if added:
+            counts.append(f"{added} added")
+        if removed:
+            counts.append(f"{removed} removed")
+        if group == "rated":
+            updated = sum(current[key] != old[key] for key in current.keys() & old.keys())
+            if updated:
+                counts.append(f"{updated} changed")
+        if counts:
+            changes.append(f"{label} · {', '.join(counts)}")
+    return changes
 
 
 def offer_save_profile(store, content, profile, diary, context, filename):
@@ -55,12 +69,16 @@ def offer_save_profile(store, content, profile, diary, context, filename):
             previous = store.load(username)
             timestamp = export_timestamp(filename)
             warning = older_export_warning(timestamp, diary, previous[0]) if previous else None
-            changes = profile_changes(profile, previous[0]) if previous is not None else ""
+            changes = profile_changes(profile, previous[0]) if previous is not None else []
             with st.form(f"save_profile_{context}", clear_on_submit=True):
                 st.write(f"Save as **{username}**")
                 st.caption("Anyone with this username can load the saved diary and use it, along with the saved watchlist, for recommendations and movie-night pairing. A ZIP with the same username can replace it.")
                 if previous is not None:
-                    st.caption(f"Compared with saved profile · {changes}" if changes else "Watched, rated, and watchlist counts match the saved profile.")
+                    st.markdown("**Update preview**")
+                    if changes:
+                        st.text("\n".join(changes))
+                    else:
+                        st.caption("Watched films, ratings and watchlist are unchanged.")
                 if warning:
                     st.warning(warning)
                     overwrite = st.checkbox("Replace the saved profile with this older export", key=f"overwrite_{context}_{previous[1]}")
@@ -74,7 +92,7 @@ def offer_save_profile(store, content, profile, diary, context, filename):
                 key = store.save(username, profile, share_watchlist=True, exported_at=timestamp, diary=json.loads(entries.to_json(orient="records")))
                 if username in st.session_state.get("movie_pair", {}).get("names", ()):
                     st.session_state.pop("movie_pair")
-                st.success(f"Saved {username}. {changes}" if changes else f"Saved {username}.")
+                st.success(f"Saved {username}.")
                 if key:
                     st.write("Keep this management key to restore or delete your profile.")
                     st.code(key)

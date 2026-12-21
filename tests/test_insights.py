@@ -1,0 +1,43 @@
+import unittest
+
+import pandas as pd
+
+from diary_insights import calendar_html, rating_gaps
+from pairing_ui import genre_averages
+from saved_profile_ui import profile_changes
+from test_recommendations import film
+
+
+class InsightTests(unittest.TestCase):
+    def test_rating_gaps_use_latest_rated_viewing_and_skip_missing_scores(self):
+        frame = pd.DataFrame({
+            "Name": ["A", "A", "A", "B", "C", "D"], "Year": [2000] * 6,
+            "Watched Date": pd.date_range("2024-01-01", periods=6),
+            "Rating": [1, 5, None, 2, 4, 5], "TMDB_Rating": [8, 8, 8, 9, 0, None],
+        })
+        gaps = rating_gaps(frame)
+        self.assertEqual(gaps["Name"].tolist(), ["B", "A"])
+        self.assertEqual(gaps["Gap"].tolist(), [-2.5, 1])
+
+    def test_calendar_counts_rewatches_and_escapes_titles(self):
+        frame = pd.DataFrame({
+            "Name": ["<A>", "<A>", "B", "C"],
+            "Watched Date": pd.to_datetime(["2024-02-29", "2024-02-29", "2023-01-01", None]),
+        })
+        html = calendar_html(frame, 2024)
+        self.assertEqual(html.count("data-count="), 366)
+        self.assertIn('data-count="2" title="February 29 · &lt;A&gt;, &lt;A&gt;"', html)
+        self.assertIn("2 entries over 1 day", html)
+
+    def test_genres_average_matched_films_only(self):
+        genres = {"A": ["Drama", "Comedy"], "B": ["Drama"]}
+        data, matched = genre_averages([film("A"), film("B", rating=2), film("C")],
+                                       lambda title, year: genres.get(title))
+        self.assertEqual(matched, 2)
+        self.assertEqual(data, {"Drama": (3.5, 2), "Comedy": (5, 1)})
+
+    def test_preview_detects_equal_count_swaps_and_rating_edits(self):
+        old = {"watched": [film("A")], "rated": [film("A")], "watchlist": [film("B")]}
+        new = dict(old, rated=[film("A", rating=3)], watchlist=[film("C")])
+        self.assertEqual(profile_changes(new, old), ["Ratings · 1 changed", "Watchlist · 1 added, 1 removed"])
+        self.assertEqual(profile_changes(old, old), [])

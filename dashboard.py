@@ -17,6 +17,7 @@ from saved_profiles import export_account
 from streaming_preferences import sync_streaming_preferences
 from saved_profile_ui import manage_profile, offer_save_profile, profile_store, render_profile_summary
 
+from diary_insights import render_calendar, render_gaps
 from diary_data import add_known_metadata, normalize_diary, read_export
 
 load_dotenv(Path(__file__).with_name(".env"))
@@ -236,6 +237,11 @@ with st.container(key="diary_charts"):
         else:
             st.bar_chart(ratings.value_counts().sort_index().rename("Entries"), height=240)
 
+    with st.expander("Viewing calendar", on_change="rerun") as calendar:
+        if calendar.open:
+            render_calendar(df)
+    with st.expander("Biggest rating differences with TMDB"):
+        render_gaps(df)
     if genre_count:
         with st.expander("Top 10 genres"):
             genres = df["Genres"].dropna().str.split(", ").explode().value_counts().head(10)

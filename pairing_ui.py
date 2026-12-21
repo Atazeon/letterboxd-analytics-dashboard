@@ -1,10 +1,12 @@
+from collections import defaultdict
 from html import escape
+from pathlib import Path
 
 import pandas as pd
 import psycopg
 import streamlit as st
 
-from movie_metadata import MetadataError
+from movie_metadata import MetadataError, find_movie
 from pairing import compare_ratings, recommend_pair, shared_unwatched
 from recommendation_ui import prepare_movie_batches, public_movie_data, render_movie_batches, streaming_filters
 from recommendations import AGE_RATINGS
@@ -47,6 +49,61 @@ def render_compatibility(profiles, names):
             <small>Shared favorites earned at least 4 stars from both of you. Compatibility uses your average rating gap, from 100% for identical ratings to 0% for a 4½-star gap.</small>
         </details>
     """)
+
+
+def genre_averages(rated, lookup):
+    ratings = defaultdict(list)
+    matched = 0
+    for film in rated:
+        genres = lookup(film["title"], film["year"])
+        if genres:
+            matched += 1
+            for genre in set(genres):
+                ratings[genre].append(film["rating"])
+    return {genre: (sum(values) / len(values), len(values)) for genre, values in ratings.items()}, matched
+
+
+def render_genres(profiles, names, api_key):
+    if not all(p["rated"] for p in profiles):
+        st.caption("Both profiles need ratings to compare genres.")
+        return
+
+    def get(path, **params):
+        return public_movie_data(path, tuple(sorted(params.items())), api_key)
+
+    def lookup(title, year):
+        if (title, year) in known:
+            return known[title, year]
+        if not api_key:
+            return []
+        movie = find_movie(title, year, get)
+        return [labels[i] for i in movie.get("genre_ids", []) if i in labels] if movie else []
+
+    example = pd.read_csv(Path(__file__).with_name("final_enriched_diary.csv"), usecols=["Name", "Year", "Genres"])
+    known = {(row.Name, row.Year): row.Genres.split(", ") for row in example.dropna().itertuples()}
+    try:
+        with st.spinner("Comparing your genres…"):
+            labels = {g["id"]: g["name"] for g in get("genre/movie/list").get("genres", [])} if api_key else {}
+            (left, a), (right, b) = [genre_averages(p["rated"][:40], lookup) for p in profiles]
+    except MetadataError as error:
+        st.warning(str(error))
+        return
+    st.caption(f"Based on up to 40 rated films each. Genres found for {a} films from {names[0]} and {b} from {names[1]}. Counts appear in parentheses.")
+    common = left.keys() & right.keys()
+    if not common:
+        st.caption("No rated genres in common yet.")
+        return
+    rows = ""
+    for genre in sorted(common, key=lambda g: (-min(left[g][0], right[g][0]), g)):
+        x, y = left[genre][0], right[genre][0]
+        label = "Both enjoy" if min(x, y) >= 4 else "Different tastes" if abs(x - y) >= 1 else "Similar ratings"
+        rows += f"<tr><td>{escape(genre)}<br><small>{label}</small></td>"
+        for average, count in (left[genre], right[genre]):
+            rows += f"<td>{average:.1f} ★ <small>({count})</small></td>"
+        rows += "</tr>"
+    st.html(f"""<div class="diary-table genre-table"><table class="film-table">
+        <thead><tr><th>Genre</th><th>{escape(names[0])}</th><th>{escape(names[1])}</th></tr></thead>
+        <tbody>{rows}</tbody></table></div>""")
 
 
 def render_pairing(api_key, loaded_username=None):
@@ -109,6 +166,9 @@ def render_pairing(api_key, loaded_username=None):
                     render_profile_summary(name, *record)
         profiles = [record[0] for record in records]
         render_compatibility(profiles, names)
+        with st.expander("Genre preferences", on_change="rerun") as genres:
+            if genres.open:
+                render_genres(profiles, names, api_key)
         shared_films = shared_unwatched(profiles)
         with st.expander(f"Shared watchlist · {len(shared_films)} unwatched"):
             if shared_films:
