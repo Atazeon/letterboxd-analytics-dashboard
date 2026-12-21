@@ -37,21 +37,35 @@ def render_profile_summary(username, profile, updated):
         watchlist.metric("Watchlist films", len(profile["watchlist"]))
 
 
+def profile_changes(profile, previous):
+    changes = []
+    for group in ("watched", "rated", "watchlist"):
+        difference = len(profile[group]) - len(previous[group])
+        if difference:
+            changes.append(f"{difference:+d} {group}")
+    return " · ".join(changes)
+
+
 def offer_save_profile(store, content, profile, diary, context):
     if store is None:
         return
     with st.expander("Save this profile"):
         try:
             username = export_username(content)
+            previous = store.load(username)
             with st.form(f"save_profile_{context}", clear_on_submit=True):
                 st.write(f"Save as **{username}**")
                 st.caption("Anyone with this username can load the saved diary and use it, along with the saved watchlist, for recommendations and movie-night pairing. A ZIP with the same username can replace it.")
+                if previous is not None:
+                    changes = profile_changes(profile, previous[0])
+                    st.caption(f"Compared with saved profile · {changes}" if changes else "Watched, rated, and watchlist counts match the saved profile.")
                 submitted = st.form_submit_button("Save profile")
             if submitted:
                 entries = diary[["Name", "Year", "Rating", "Watched Date"]].copy()
                 entries["Watched Date"] = entries["Watched Date"].dt.strftime("%Y-%m-%d")
                 key = store.save(username, profile, share_watchlist=True, diary=json.loads(entries.to_json(orient="records")))
-                st.success(f"Saved {username}.")
+                changes = profile_changes(profile, previous[0]) if previous is not None else ""
+                st.success(f"Saved {username}. {changes}" if changes else f"Saved {username}.")
                 if key:
                     st.write("Copy this key to delete the saved profile later.")
                     st.code(key)

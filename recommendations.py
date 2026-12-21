@@ -191,7 +191,7 @@ def rank_movies(candidates, rated_movies, mean_rating, source_links, watchlist_i
     return selected
 
 
-def recommend(profile, get, max_runtime=None, watchlist_only=False, allow_rewatches=False, progress=None, exclude_watchlist=False, max_age_rating=None, candidate_pool=False, partner=None, priority_watchlist=None, dismissed_ids=()):
+def recommend(profile, get, max_runtime=None, watchlist_only=False, allow_rewatches=False, progress=None, exclude_watchlist=False, max_age_rating=None, candidate_pool=False, partner=None, priority_watchlist=None, dismissed_ids=(), streaming_region=None):
     report = progress or (lambda text: None)
     ratings = profile["rated"]
     own_seen = watched_index(profile["watched"])
@@ -305,12 +305,21 @@ def recommend(profile, get, max_runtime=None, watchlist_only=False, allow_rewatc
         shortlist[candidate["id"]] = candidate
     details_by_id = {}
 
+    detail_fields = "credits,alternative_titles,keywords,release_dates"
+    if streaming_region:
+        detail_fields += ",watch/providers"
+
     def details_for(movie_id):
         if movie_id not in details_by_id:
             details_by_id[movie_id] = get(
                 f"movie/{movie_id}",
-                append_to_response="credits,alternative_titles,keywords,release_dates",
+                append_to_response=detail_fields,
             )
+            if streaming_region:
+                details = dict(details_by_id[movie_id])
+                providers = details.pop("watch/providers", {}).get("results", {})
+                details["streaming"] = providers.get(streaming_region, {})
+                details_by_id[movie_id] = details
         return details_by_id[movie_id]
 
     series_openers = {}

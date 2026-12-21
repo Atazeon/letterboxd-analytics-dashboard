@@ -14,6 +14,7 @@ from export_profile import read_profile
 from pairing_ui import render_pairing
 from recommendation_ui import render_recommendations
 from saved_profiles import export_account
+from streaming_preferences import sync_streaming_preferences
 from saved_profile_ui import offer_delete_profile, offer_save_profile, profile_store, render_profile_summary
 
 from diary_data import add_known_metadata, normalize_diary, read_export
@@ -24,6 +25,7 @@ st.set_page_config(page_title="Letterboxd Analytics", layout="wide")
 st.html(Path(__file__).with_name("dashboard.css").read_text())
 st.title("Letterboxd Analytics")
 st.caption("Explore your film diary and find your next watch.")
+sync_streaming_preferences()
 
 example_path = Path(__file__).with_name("final_enriched_diary.csv")
 

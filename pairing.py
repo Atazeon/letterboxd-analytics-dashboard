@@ -11,7 +11,7 @@ def shared_unwatched(profiles):
     return [film for key, film in watchlists[0].items() if key in watchlists[1] and key not in seen]
 
 
-def recommend_pair(names, profiles, get, max_age_rating=None, allow_rewatch=False, progress=None):
+def recommend_pair(names, profiles, get, max_age_rating=None, allow_rewatch=False, progress=None, streaming_region=None):
     report = progress or (lambda message: None)
     shared_keys = watched_index(shared_unwatched(profiles))
     pools = []
@@ -20,6 +20,7 @@ def recommend_pair(names, profiles, get, max_age_rating=None, allow_rewatch=Fals
         pool = recommend(
             profile, get, candidate_pool=True, partner=other,
             allow_rewatches=allow_rewatch, max_age_rating=max_age_rating, priority_watchlist=shared_keys,
+            streaming_region=streaming_region,
             progress=lambda message: report(f"{name} · {message}"),
         )
         if "candidates" not in pool:

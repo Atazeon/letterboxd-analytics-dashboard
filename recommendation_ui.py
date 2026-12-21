@@ -6,6 +6,7 @@ import streamlit as st
 from movie_metadata import MetadataError, tmdb_get
 from recommendation_feedback import clear_feedback, read_feedback, record_feedback
 from recommendations import AGE_RATINGS, franchise_note, recommend, recommendation_batch, watched_index
+from streaming_preferences import remember_streaming
 
 
 @st.cache_data(ttl=86400, max_entries=2000, show_spinner=False)
@@ -25,26 +26,31 @@ def region_from_location(location, names):
     return next((code for code, name in names.items() if country == name.casefold()), None)
 
 
-def remember_watch_region(key, default):
-    if key in st.session_state and st.session_state[key] != default:
-        st.session_state["preferred_watch_region"] = st.session_state[key]
-
-
-def watch_region_picker(api_key, key):
+def streaming_filters(api_key, key):
     regions = []
+    providers = []
     if api_key:
         try:
             regions = public_movie_data("watch/providers/regions", (), api_key).get("results", [])
         except MetadataError:
             pass
+        if regions:
+            try:
+                providers = public_movie_data("watch/providers/movie", (), api_key).get("results", [])
+            except MetadataError:
+                pass
     names = {region["iso_3166_1"]: region["english_name"] for region in regions}
-    default = st.session_state.get(
-        "preferred_watch_region",
-        region_from_location(st.session_state.get("export_location", ""), names),
+    services = {provider["provider_id"]: provider["provider_name"] for provider in providers}
+    preferences = st.session_state.get("preferred_streaming", {})
+    default_region = preferences.get(
+        "region", region_from_location(st.session_state.get("export_location", ""), names),
     )
-    if default not in names:
-        default = None
-    st.session_state[key] = default
+    default = {
+        "region": default_region if default_region in names else None,
+        "services": [service for service in preferences.get("services", []) if service in services],
+    }
+    st.session_state[key] = default["region"]
+    st.session_state[f"{key}_services"] = default["services"]
     region = st.selectbox(
         "Country for streaming availability",
         sorted(names, key=names.get),
@@ -55,16 +61,25 @@ def watch_region_picker(api_key, key):
         key=key,
         help="Optional. Shows local streaming, rental, and purchase options on the picks.",
     )
-    return region, default
+    selected = st.multiselect(
+        "My streaming services",
+        sorted(services, key=lambda service: services[service].casefold()),
+        format_func=services.get,
+        placeholder="Choose services to filter picks" if services else "Streaming services unavailable",
+        disabled=not services,
+        key=f"{key}_services",
+        help="Choose a country to filter picks to titles included on these services.",
+    )
+    return region, selected, default
 
 
-def watch_options(movie_id, region, api_key):
-    try:
-        regions = public_movie_data(f"movie/{movie_id}/watch/providers", (), api_key).get("results", {})
-    except MetadataError:
-        return "<details><summary>Where to watch</summary><p>Streaming listings are temporarily unavailable.</p></details>"
-
-    availability = regions.get(region, {})
+def watch_options(movie_id, region, api_key, availability=None):
+    if availability is None:
+        try:
+            regions = public_movie_data(f"movie/{movie_id}/watch/providers", (), api_key).get("results", {})
+        except MetadataError:
+            return "<details><summary>Where to watch</summary><p>Streaming listings are temporarily unavailable.</p></details>"
+        availability = regions.get(region, {})
     groups = (
         ("flatrate", "Subscription"),
         ("free", "Free"),
@@ -74,7 +89,7 @@ def watch_options(movie_id, region, api_key):
     )
     options = []
     for key, label in groups:
-        providers = dict.fromkeys(item["provider_name"] for item in availability.get(key, []))
+        providers = dict.fromkeys(item["provider_name"] for item in availability.get(key, []) if item.get("provider_name"))
         if providers:
             options.append(f"<p><strong>{label}</strong> · {escape(', '.join(providers))}</p>")
     if not options:
@@ -84,6 +99,51 @@ def watch_options(movie_id, region, api_key):
         options.append(f'<p><a href="{escape(link, quote=True)}" target="_blank" rel="noopener noreferrer">View watch options ↗</a></p>')
     options.append('<p class="movie-meta">Availability by <a href="https://www.justwatch.com/" target="_blank" rel="noopener noreferrer">JustWatch</a>.</p>')
     return "<details><summary>Where to watch</summary>" + "".join(options) + "</details>"
+
+
+def prepare_movie_batches(saved, context, dismissed=()):
+    result = saved["result"]
+    movies = [movie for movie in result["movies"] if movie["id"] not in dismissed]
+    services = set(saved.get("services", ()))
+    rentals = saved.get("include_rentals", False)
+    if services:
+        movies = [movie for movie in movies if matches_streaming(movie, services, rentals)]
+        if result["movies"] and not recommendation_batch(movies, []):
+            if not rentals:
+                st.info("Fewer than two varied picks are available on your selected streaming services.")
+                if st.button("Include rentals", key=f"include_rentals_{context}"):
+                    saved["include_rentals"] = True
+                    st.rerun()
+            else:
+                st.info("Fewer than two varied picks are available with rentals included. Try changing your filters.")
+            return None
+        if rentals:
+            st.caption("Rental options are included in these picks.")
+    elif result["movies"] and not movies:
+        st.caption("You’ve hidden all of these picks. Find recommendations again for more.")
+
+    filters = (frozenset(dismissed), rentals)
+    if saved.get("batch_filters") != filters:
+        shown = []
+        batches = []
+        for _ in range(max(1, len(saved.get("batches", [])))):
+            batch = recommendation_batch(movies, shown)
+            if not batch:
+                break
+            batches.append(batch)
+            shown.extend(batch)
+        saved["batches"] = batches
+        saved["batch_filters"] = filters
+    return {**result, "movies": movies}
+
+
+def matches_streaming(movie, services, rentals):
+    availability = movie.get("streaming", {})
+    return (rentals and bool(availability.get("rent"))) or any(
+        provider.get("provider_id") in services
+        for group in ("flatrate", "free", "ads")
+        for provider in availability.get(group, [])
+    )
 
 
 def render_recommendations(profile, context, api_key, feedback_key):
@@ -107,17 +167,20 @@ def render_recommendations(profile, context, api_key, feedback_key):
         )
         watchlist_only = bool(profile["watchlist"]) and watchlist_filter == "Watchlist only"
         exclude_watchlist = bool(profile["watchlist"]) and watchlist_filter == "Exclude watchlist films"
-        region, default_region = watch_region_picker(api_key, "recommendation_watch_region")
+        region, services, default_streaming = streaming_filters(api_key, "recommendation_watch_region")
         allow_rewatches = st.checkbox("Allow rewatches")
         submitted = st.form_submit_button(
             "Find recommendations", type="primary", width="stretch",
-            on_click=remember_watch_region, args=("recommendation_watch_region", default_region),
+            on_click=remember_streaming, args=("recommendation_watch_region", default_streaming),
         )
     fingerprint = hashlib.sha256(repr(("even-batches", context, age_rating, watchlist_only, exclude_watchlist, allow_rewatches)).encode()).hexdigest()
     if submitted:
         st.session_state.pop("recommendations", None)
         if not api_key:
             st.warning("Recommendations aren't available right now because the app's movie service isn't configured. Your diary is still available.")
+            return
+        if services and not region:
+            st.info("Choose a country to filter by streaming service.")
             return
         progress = st.empty()
         try:
@@ -126,6 +189,7 @@ def render_recommendations(profile, context, api_key, feedback_key):
                 lambda path, **params: public_movie_data(path, tuple(sorted(params.items())), api_key),
                 max_age_rating=None if age_rating == "Any rating" else age_rating, watchlist_only=watchlist_only, allow_rewatches=allow_rewatches,
                 progress=lambda text: progress.info(text), exclude_watchlist=exclude_watchlist, candidate_pool=True, dismissed_ids=dismissed,
+                streaming_region=region if services else None,
             )
         except MetadataError as error:
             st.warning(str(error))
@@ -133,29 +197,19 @@ def render_recommendations(profile, context, api_key, feedback_key):
             return
         finally:
             progress.empty()
-        st.session_state["recommendations"] = {"fingerprint": fingerprint, "result": result,
-                                               "batches": [recommendation_batch(result["movies"], [])], "dismissed": dismissed}
+        st.session_state["recommendations"] = {
+            "fingerprint": fingerprint, "result": result, "region": region, "services": services,
+        }
     saved = st.session_state.get("recommendations", {})
     if saved.get("fingerprint") != fingerprint:
         st.caption("Choose your settings, then find recommendations. Your ratings stay in this session; TMDB receives only movie lookup requests.")
         return
-    result = saved["result"]
-    filtered = {**result, "movies": [movie for movie in result["movies"] if movie["id"] not in dismissed]}
-    if saved["dismissed"] != dismissed:
-        shown = []
-        batches = []
-        for _ in saved["batches"]:
-            batch = recommendation_batch(filtered["movies"], shown)
-            if not batch:
-                break
-            batches.append(batch)
-            shown.extend(batch)
-        saved["batches"] = batches
-        saved["dismissed"] = dismissed
-    if result["movies"] and not filtered["movies"]:
-        st.caption("You’ve hidden all of these picks. Find recommendations again for more.")
-    render_movie_batches(filtered, saved["batches"], profile["watched"], api_key, context, feedback_key, region=region)
-
+    filtered = prepare_movie_batches(saved, context, dismissed)
+    if filtered is not None:
+        render_movie_batches(
+            filtered, saved["batches"], profile["watched"], api_key, context, feedback_key,
+            region=saved.get("region"),
+        )
 
 
 def render_movie_batches(result, batches, watched_films, api_key, context, feedback_key=None, region=None):
@@ -220,7 +274,7 @@ def movie_card(movie, watched, api_key, region=None):
             pass
     explanation = "".join(f"<p>{escape(reason)}</p>" for reason in reasons)
     synopsis = escape(movie.get("overview") or "No synopsis available.")
-    availability = watch_options(movie_id, region, api_key) if region and api_key else ""
+    availability = watch_options(movie_id, region, api_key, movie.get("streaming")) if region and api_key else ""
     return f"""
         <article class="movie-card">
             {image}

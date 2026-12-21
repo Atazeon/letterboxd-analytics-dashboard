@@ -16,9 +16,9 @@ You can set a maximum age rating, include or exclude watchlist films, and allow 
 
 After opening your ZIP, expand **Save this profile** and select **Save profile**. The app reads your Letterboxd username from the export. Anyone who knows that username can load the saved diary, including watched dates, and use the profile’s ratings, watched history, and watchlist for recommendations.
 
-To return later, enter your username in **Saved Letterboxd username** and select **Open diary**. A new ZIP with the same username replaces the saved data. Keep the management key shown on the first save. You’ll need it to delete the profile.
+To return later, enter your username in **Saved Letterboxd username** and select **Open diary**. A new ZIP with the same username replaces the saved data. Before saving, you’ll see how the watched, rated, and watchlist counts compare. Keep the management key shown on the first save. You’ll need it to delete the profile.
 
-Choose a country in the recommendation or Movie Night filters, then open **Where to watch** on each card for JustWatch listings.
+Choose a country in the recommendation or Movie Night filters, then open **Where to watch** on each card for JustWatch listings. Select **My streaming services** to limit picks to those services. If there aren’t enough matches, select **Include rentals**. The app remembers your country and services in the same browser.
 
 ## Movie night
 
