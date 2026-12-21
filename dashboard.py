@@ -256,7 +256,7 @@ else:
                 else:
                     st.write(title)
 
-st.subheader("Rewatch tracker", anchor=False)
+st.subheader("Most watched", anchor=False)
 rewatches = []
 for (name, year), entries in df.groupby(["Name", "Year"], dropna=False, sort=False):
     if len(entries) < 2:
