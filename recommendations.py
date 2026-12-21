@@ -94,7 +94,7 @@ def rank_movies(candidates, rated_movies, mean_rating, source_links, watchlist_i
     watched = watched if isinstance(watched, set) else watched_index(watched)
     affinity = defaultdict(lambda: defaultdict(float))
     support = defaultdict(Counter)
-    evidence = defaultdict(dict)
+    evidence = defaultdict(lambda: defaultdict(list))
     for movie, rating in rated_movies:
         weight = taste_weight(rating, mean_rating)
         for group, values in features(movie).items():
@@ -102,7 +102,7 @@ def rank_movies(candidates, rated_movies, mean_rating, source_links, watchlist_i
                 affinity[group][key] += weight
                 support[group][key] += 1
                 if weight > 0:
-                    evidence[group].setdefault(key, (name, movie["title"]))
+                    evidence[group][key].append((rating, movie["title"]))
     group_weights = {"genres": 1.2, "directors": 2.5, "cast": 0.8, "languages": 0.1, "decades": 0.2}
     for group, weights in affinity.items():
         for key in weights:
@@ -129,21 +129,33 @@ def rank_movies(candidates, rated_movies, mean_rating, source_links, watchlist_i
         movie_features = features(movie)
         for group, values in movie_features.items():
             score += group_weights[group] * sum(affinity[group].get(key, 0) for key, _ in values) / max(1, len(values))
-        for group, label in (("directors", "Directed by"), ("cast", "Features")):
-            matches = [(affinity[group].get(key, 0), key) for key, _ in movie_features[group] if key in evidence[group] and affinity[group].get(key, 0) > 0]
+        for group, role in (("directors", "directed by"), ("cast", "featuring")):
+            matches = [
+                (affinity[group][key], key, name) for key, name in movie_features[group]
+                if key in evidence[group] and affinity[group][key] > 0
+            ]
             if matches:
-                _, key = max(matches)
-                name, favorite = evidence[group][key]
-                reasons.append(f"{label} {name}, who also worked on {favorite}.")
+                _, key, name = max(matches)
+                favorites = evidence[group][key]
+                rating, favorite = max(favorites)
+                if len(favorites) > 1:
+                    minimum = min(score for score, _ in favorites)
+                    reasons.append(f"You rated {len(favorites)} films {role} {name} at least {minimum:g} stars.")
+                elif group == "directors":
+                    reasons.append(f"{name} also directed {favorite}, which you rated {rating:g} stars.")
+                else:
+                    reasons.append(f"You gave {favorite} {rating:g} stars. {name} appears in both films.")
         sources = source_links.get(movie["id"], [])
         if sources:
             score += 0.35 * min(len(sources), 3)
             reasons.append(f"TMDB suggests this alongside {sources[0]}, a film you liked.")
         if movie["id"] in watchlist_ids:
             reasons.append("Already on your watchlist.")
-        genre_matches = [name for key, name in movie_features["genres"] if key in evidence["genres"] and affinity["genres"].get(key, 0) > 0]
-        if genre_matches:
-            reasons.append("Shares " + " and ".join(genre_matches[:2]) + " with films you liked.")
+        for genre_id, genre in movie_features["genres"]:
+            if genre_id in evidence["genres"] and affinity["genres"][genre_id] > 0:
+                rating, favorite = max(evidence["genres"][genre_id])
+                reasons.append(f"Another {genre.lower()} film like {favorite}, which you rated {rating:g} stars.")
+                break
         score += (community_quality(movie) - 6.5) * 0.5
         if not reasons:
             continue

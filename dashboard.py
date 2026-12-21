@@ -182,7 +182,7 @@ try:
             feedback_key = "profile-" + export_name
         except ValueError:
             feedback_key = "upload-" + context
-        offer_save_profile(store, content, profile, df, context)
+        offer_save_profile(store, content, profile, df, context, filename)
 except ValueError as error:
     st.error(str(error))
     st.stop()

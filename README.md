@@ -16,7 +16,7 @@ You can set a maximum age rating, include or exclude watchlist films, and allow 
 
 After opening your ZIP, expand **Save this profile** and select **Save profile**. The app reads your Letterboxd username from the export. Anyone who knows that username can load the saved diary, including watched dates, and use the profile’s ratings, watched history, and watchlist for recommendations.
 
-To return later, enter your username in **Saved Letterboxd username** and select **Open diary**. A new ZIP with the same username replaces the saved data. Before saving, you’ll see how the watched, rated, and watchlist counts compare. Keep the management key shown on the first save. Use it to restore the previous version or delete the profile. A save with different film data replaces the single backup. Restoring uses up that backup.
+To return later, enter your username in **Saved Letterboxd username** and select **Open diary**. A new ZIP with the same username replaces the saved data. Before saving, you’ll see how the watched, rated, and watchlist counts compare. Older ZIPs require confirmation. The app compares the UTC dates in the export filenames, falling back to the most recent diary entries when either timestamp is missing. Keep the management key shown on the first save. Use it to restore the previous version or delete the profile. A save with different film data replaces the single backup. Restoring uses up that backup.
 
 Lost your key? Open a Letterboxd ZIP with the same username, expand **Save this profile**, confirm that the old key should be invalidated, and select **Regenerate management key**. Copy the new key immediately. This only changes the key. The app checks the username in the ZIP, which can be edited, so anyone who supplies a matching export can take control of the saved profile.
 
@@ -27,6 +27,8 @@ Choose a country in the recommendation or Movie Night filters, then open **Where
 1. Save a profile for each person.
 2. Open **Movie night · Pair two profiles**, enter both Letterboxd usernames, and select **Load both profiles**. If your saved diary is already open, **Use my loaded profile** fills your side of the pair.
 3. Check the last updated dates and film counts, then select **Find movie-night picks**.
+
+Compatibility measures rating agreement across films you both rated. A match scores 100% and a 4½-star gap scores 0%, averaged across shared films. Expand the score to see shared favorites (both rated at least four stars) and the five biggest differences.
 
 Picks are ranked by how well they fit both people, and each card gives a reason for each person. The **Shared watchlist** shows films both people saved and neither has watched. Eligible shared films get priority in the picks. By default, picks skip anything either person has seen. The rewatch option allows films one person has already seen. A sequel can appear once both people have watched the first film in its series.
 

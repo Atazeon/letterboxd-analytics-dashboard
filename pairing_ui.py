@@ -3,7 +3,7 @@ import psycopg
 import streamlit as st
 
 from movie_metadata import MetadataError
-from pairing import recommend_pair, shared_unwatched
+from pairing import compare_ratings, recommend_pair, shared_unwatched
 from recommendation_ui import prepare_movie_batches, public_movie_data, render_movie_batches, streaming_filters
 from recommendations import AGE_RATINGS
 from saved_profile_ui import profile_store, render_profile_summary
@@ -69,6 +69,26 @@ def render_pairing(api_key, loaded_username=None):
                 with column:
                     render_profile_summary(name, *record)
         profiles = [record[0] for record in records]
+        comparison, favorites, disagreements = compare_ratings(profiles)
+        if comparison is None:
+            st.caption("Rate a film in common to see your Movie Night compatibility.")
+        else:
+            score, count = comparison
+            label = "film" if count == 1 else "films"
+            with st.expander(f"Compatibility · {score}% across {count} shared {label}"):
+                st.caption("Based on your average rating difference. Identical ratings score 100%, and a 4½-star gap scores 0%.")
+                if count < 5:
+                    st.caption("Only a few films overlap, so this is an early estimate.")
+                for heading, rows, empty in (
+                    ("Shared favorites · both rated 4 stars or higher", favorites, "No shared favorites yet."),
+                    ("Biggest rating differences", disagreements, "All your shared ratings match."),
+                ):
+                    st.write(f"**{heading}**")
+                    if rows:
+                        table = pd.DataFrame(rows, columns=["Film", *names])
+                        st.dataframe(table, hide_index=True, width="stretch")
+                    else:
+                        st.caption(empty)
         shared_films = shared_unwatched(profiles)
         with st.expander(f"Shared watchlist · {len(shared_films)} unwatched"):
             if shared_films:

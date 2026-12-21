@@ -61,6 +61,16 @@
     padding: .5rem .65rem;
 }
 .movie-card summary { cursor: pointer; }
+.provider-logos {
+    display: inline-flex;
+    vertical-align: middle;
+    gap: .3rem;
+    margin-inline-start: .35rem;
+}
+.provider-logos img {
+    border-radius: .35rem;
+    object-fit: cover;
+}
 .movie-card details p { margin-top: .5rem; }
 .movie-site-links {
     display: flex;

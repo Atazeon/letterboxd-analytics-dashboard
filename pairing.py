@@ -4,6 +4,27 @@ from movie_metadata import title_key
 from recommendations import rank_movies, recommend, watched_index, watched_movie
 
 
+def compare_ratings(profiles):
+    left, right = [
+        {(title_key(film["title"]), film["year"]): film for film in profile["rated"]}
+        for profile in profiles
+    ]
+    common = sorted(left.keys() & right.keys())
+    if not common:
+        return None, [], []
+    rows = [
+        (f"{left[key]['title']} ({key[1]})", left[key]["rating"], right[key]["rating"])
+        for key in common
+    ]
+    gaps = [abs(first - second) for _, first, second in rows]
+    score = round(100 * (1 - sum(gaps) / (4.5 * len(rows))))
+    favorites = [row for row in rows if min(row[1:]) >= 4]
+    favorites.sort(key=lambda row: sum(row[1:]), reverse=True)
+    disagreements = [row for row, gap in zip(rows, gaps) if gap > 0]
+    disagreements.sort(key=lambda row: abs(row[1] - row[2]), reverse=True)
+    return (score, len(rows)), favorites, disagreements[:5]
+
+
 def shared_unwatched(profiles):
     watchlists = [
         {(title_key(film["title"]), film["year"]): film for film in profile["watchlist"]}

@@ -5,7 +5,7 @@ import os
 import psycopg
 import streamlit as st
 
-from saved_profiles import ProfileStore, export_username
+from saved_profiles import ProfileStore, export_timestamp, export_username, older_export_warning
 
 
 @st.cache_resource
@@ -46,24 +46,32 @@ def profile_changes(profile, previous):
     return " · ".join(changes)
 
 
-def offer_save_profile(store, content, profile, diary, context):
+def offer_save_profile(store, content, profile, diary, context, filename):
     if store is None:
         return
     with st.expander("Save this profile"):
         try:
             username = export_username(content)
             previous = store.load(username)
+            timestamp = export_timestamp(filename)
+            warning = older_export_warning(timestamp, diary, previous[0]) if previous else None
             changes = profile_changes(profile, previous[0]) if previous is not None else ""
             with st.form(f"save_profile_{context}", clear_on_submit=True):
                 st.write(f"Save as **{username}**")
                 st.caption("Anyone with this username can load the saved diary and use it, along with the saved watchlist, for recommendations and movie-night pairing. A ZIP with the same username can replace it.")
                 if previous is not None:
                     st.caption(f"Compared with saved profile · {changes}" if changes else "Watched, rated, and watchlist counts match the saved profile.")
+                if warning:
+                    st.warning(warning)
+                    overwrite = st.checkbox("Replace the saved profile with this older export", key=f"overwrite_{context}_{previous[1]}")
                 submitted = st.form_submit_button("Save profile")
+            if submitted and warning and not overwrite:
+                st.info("Confirm the replacement or upload a newer ZIP.")
+                return
             if submitted:
                 entries = diary[["Name", "Year", "Rating", "Watched Date"]].copy()
                 entries["Watched Date"] = entries["Watched Date"].dt.strftime("%Y-%m-%d")
-                key = store.save(username, profile, share_watchlist=True, diary=json.loads(entries.to_json(orient="records")))
+                key = store.save(username, profile, share_watchlist=True, exported_at=timestamp, diary=json.loads(entries.to_json(orient="records")))
                 if username in st.session_state.get("movie_pair", {}).get("names", ()):
                     st.session_state.pop("movie_pair")
                 st.success(f"Saved {username}. {changes}" if changes else f"Saved {username}.")

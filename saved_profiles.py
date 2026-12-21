@@ -3,6 +3,7 @@ import hashlib
 import io
 import re
 import secrets
+from datetime import datetime
 from zipfile import BadZipFile, ZipFile
 
 import psycopg
@@ -39,6 +40,29 @@ def export_username(content):
     return export_account(content)[0]
 
 
+def export_timestamp(filename):
+    match = re.search(r"-(\d{4}-\d{2}-\d{2}-\d{2}-\d{2})-utc(?: \(\d+\))?\.zip$", filename, re.I)
+    if match:
+        try:
+            return datetime.strptime(match[1], "%Y-%m-%d-%H-%M").isoformat(timespec="minutes")
+        except ValueError:
+            return None
+    return None
+
+
+def older_export_warning(timestamp, diary, saved):
+    previous = saved.get("exported_at")
+    if timestamp and previous:
+        if timestamp < previous:
+            return f"This export is from {timestamp.replace('T', ' ')} UTC. The saved export is newer ({previous.replace('T', ' ')} UTC)."
+        return None
+    last_saved = max((entry.get("Watched Date") or "" for entry in saved.get("diary", [])), default="")
+    latest = max(diary["Watched Date"].dropna().dt.strftime("%Y-%m-%d"), default="")
+    if last_saved > latest:
+        return f"The saved diary has an entry from {last_saved} that’s newer than this diary. This ZIP may be older."
+    return None
+
+
 def key_digest(key):
     return hashlib.sha256(key.strip().encode()).hexdigest()
 
@@ -70,7 +94,7 @@ class ProfileStore:
                 (username_key(username),),
             ).fetchone()
 
-    def save(self, username, profile, share_watchlist, diary=None):
+    def save(self, username, profile, share_watchlist, diary=None, exported_at=None):
         films = {
             group: [
                 {"title": film["title"], "year": film["year"],
@@ -82,6 +106,8 @@ class ProfileStore:
         }
         if diary is not None:
             films["diary"] = diary
+        if exported_at:
+            films["exported_at"] = exported_at
         key = secrets.token_urlsafe(32)
         digest = key_digest(key)
         with self.connect() as db:
@@ -90,7 +116,7 @@ class ProfileStore:
                 VALUES (%s, %s, %s)
                 ON CONFLICT (username) DO UPDATE
                 SET previous_films = CASE
-                        WHEN letterboxd_profiles.films IS DISTINCT FROM EXCLUDED.films
+                        WHEN (letterboxd_profiles.films - 'exported_at') IS DISTINCT FROM (EXCLUDED.films - 'exported_at')
                         THEN letterboxd_profiles.films
                         ELSE letterboxd_profiles.previous_films
                     END,

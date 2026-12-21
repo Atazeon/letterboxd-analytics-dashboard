@@ -236,8 +236,14 @@ def watch_options(movie_id, region, api_key, availability=None):
         ("buy", "Buy"),
     )
     options = []
+    logos = {}
     for key, label in groups:
         providers = group_services(availability.get(key, []))
+        for provider in availability.get(key, []):
+            path = provider.get("logo_path")
+            if path and path.startswith("/") and provider.get("provider_name"):
+                name = service_name(provider["provider_name"])
+                logos.setdefault(name, path)
         if providers:
             options.append(f"<p><strong>{label}</strong> · {escape(', '.join(providers))}</p>")
     if not options:
@@ -246,7 +252,14 @@ def watch_options(movie_id, region, api_key, availability=None):
     if link.startswith("https://www.themoviedb.org/"):
         options.append(f'<p><a href="{escape(link, quote=True)}" target="_blank" rel="noopener noreferrer">View watch options ↗</a></p>')
     options.append('<p class="movie-meta">Availability by <a href="https://www.justwatch.com/" target="_blank" rel="noopener noreferrer">JustWatch</a>.</p>')
-    return "<details><summary>Where to watch</summary>" + "".join(options) + "</details>"
+    icons = "".join(
+        f'<img width="26" height="26" loading="lazy" src="https://image.tmdb.org/t/p/w92{escape(path)}" '
+        f'alt="{escape(name)}" title="{escape(name)}">'
+        for name, path in list(logos.items())[:4]
+    )
+    if icons:
+        icons = f'<span class="provider-logos">{icons}</span>'
+    return f"<details><summary>Where to watch {icons}</summary>" + "".join(options) + "</details>"
 
 
 def prepare_movie_batches(saved, context, dismissed=()):
