@@ -7,6 +7,26 @@ from saved_profiles import ProfileStore
 
 @unittest.skipUnless(os.getenv("TEST_DATABASE_URL"), "Needs a test Postgres database")
 class RecoveryTests(unittest.TestCase):
+    def test_regenerate_key_preserves_profile_and_backup(self):
+        store = ProfileStore(os.environ["TEST_DATABASE_URL"])
+        store.initialize()
+        name = uuid4().hex[:24]
+        original_key = store.save(name, {"watched": []}, True)
+        self.addCleanup(store.delete, name, original_key)
+        original, first_update = store.load(name)
+        store.save(name, {"watched": [{"title": "Arrival", "year": 2016}]}, True)
+        current, updated = store.load(name)
+        self.assertIsNone(store.regenerate_key(name, first_update))
+        replacement = store.regenerate_key(name.upper(), updated)
+        self.assertTrue(replacement)
+        self.addCleanup(store.delete, name, replacement)
+        self.assertEqual(store.load(name), (current, updated))
+        self.assertFalse(store.delete(name, original_key))
+        self.assertFalse(store.restore(name, original_key, updated))
+        self.assertTrue(store.restore(name, replacement, updated))
+        self.assertEqual(store.load(name)[0], original)
+        self.assertTrue(store.delete(name, replacement))
+
     def test_restore_previous_version_once(self):
         store = ProfileStore(os.environ["TEST_DATABASE_URL"])
         store.initialize()

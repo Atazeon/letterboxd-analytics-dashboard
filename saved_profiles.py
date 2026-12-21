@@ -99,6 +99,16 @@ class ProfileStore:
             """, (username_key(username), digest, Jsonb(films), digest)).fetchone()[0]
         return key if created else None
 
+    def regenerate_key(self, username, updated):
+        key = secrets.token_urlsafe(32)
+        with self.connect() as db:
+            changed = db.execute("""
+                UPDATE letterboxd_profiles SET management_digest = %s
+                WHERE username = %s AND updated_at = %s
+                RETURNING username
+            """, (key_digest(key), username_key(username), updated)).fetchone()
+        return key if changed else None
+
     def restore(self, username, key, updated):
         with self.connect() as db:
             return db.execute("""

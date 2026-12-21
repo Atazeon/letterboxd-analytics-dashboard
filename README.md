@@ -18,6 +18,8 @@ After opening your ZIP, expand **Save this profile** and select **Save profile**
 
 To return later, enter your username in **Saved Letterboxd username** and select **Open diary**. A new ZIP with the same username replaces the saved data. Before saving, you’ll see how the watched, rated, and watchlist counts compare. Keep the management key shown on the first save. Use it to restore the previous version or delete the profile. A save with different film data replaces the single backup. Restoring uses up that backup.
 
+Lost your key? Open a Letterboxd ZIP with the same username, expand **Save this profile**, confirm that the old key should be invalidated, and select **Regenerate management key**. Copy the new key immediately. This only changes the key. The app checks the username in the ZIP, which can be edited, so anyone who supplies a matching export can take control of the saved profile.
+
 Choose a country in the recommendation or Movie Night filters, then open **Where to watch** on each card for JustWatch listings. Select **My streaming services** to limit picks to those services. Select **Show free and free with ads movies** to include free viewing options. If there aren’t enough matches, select **Include rentals**. The app remembers your country and services in the same browser. JustWatch supplies regional plan information. If it’s unavailable, the service list uses built-in exclusions.
 
 ## Movie night

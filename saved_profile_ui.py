@@ -73,6 +73,21 @@ def offer_save_profile(store, content, profile, diary, context):
                 saved = store.load(username)
                 if saved is not None:
                     render_profile_summary(username, *saved)
+            elif previous is not None:
+                with st.form(f"regenerate_key_{context}", clear_on_submit=True):
+                    st.write("Lost your management key?")
+                    confirmed = st.checkbox(f"Invalidate the current key for {username}")
+                    regenerate = st.form_submit_button("Regenerate management key")
+                if regenerate:
+                    if not confirmed:
+                        st.info("Confirm that you want to invalidate the current key.")
+                        return
+                    key = store.regenerate_key(username, previous[1])
+                    if key is None:
+                        st.error("The saved profile changed. Reopen the ZIP and try again.")
+                        return
+                    st.success("The old key is invalid. Copy the new key now.")
+                    st.code(key)
         except ValueError as error:
             st.error(str(error))
         except psycopg.Error:
