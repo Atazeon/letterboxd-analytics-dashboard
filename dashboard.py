@@ -263,12 +263,12 @@ for (name, year), entries in df.groupby(["Name", "Year"], dropna=False, sort=Fal
     if len(entries) < 2:
         continue
     dated_ratings = entries.dropna(subset=["Watched Date", "Rating"]).iloc[::-1]
-    history = ""
+    history = []
     if dated_ratings["Rating"].nunique() > 1:
-        history = " → ".join(
-            f"{rating:g}★ ({watched_date:%b %d, %Y})"
+        history = [
+            (f"{rating:g}★", f"{watched_date:%b %d, %Y}")
             for rating, watched_date in dated_ratings[["Rating", "Watched Date"]].itertuples(index=False, name=None)
-        )
+        ]
     title = f"{name} ({year})" if pd.notna(year) else name
     poster = next(iter(entries["Poster_URL"].dropna()), None)
     rewatches.append((title, len(entries), poster, history))
@@ -283,10 +283,18 @@ if rewatches:
                 else:
                     st.html('<div class="rewatch-poster-placeholder">No poster available</div>')
                 safe_title = escape(title)
-                st.html(f'<div class="rewatch-title" title="{safe_title}">{safe_title}</div>')
-                st.caption(f"Watched {count} times")
+                rating_line = ""
                 if history:
-                    st.caption(f"Rating history · {history}")
+                    ratings = " → ".join(rating for rating, _ in history)
+                    details = escape("Rating history: " + " → ".join(f"{rating} ({day})" for rating, day in history))
+                    rating_line = f'<div class="rewatch-ratings" title="{details}" aria-label="{details}">{ratings}</div>'
+                st.html(f"""
+                    <div class="rewatch-details">
+                        <div class="rewatch-title" title="{safe_title}">{safe_title}</div>
+                        <div class="rewatch-count">Watched {count} times</div>
+                        {rating_line}
+                    </div>
+                """)
 else:
     st.caption("Films you’ve logged at least twice will appear here.")
 

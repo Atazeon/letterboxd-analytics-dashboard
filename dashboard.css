@@ -96,6 +96,16 @@
     display: flex;
     min-width: 0;
 }
+.rewatch-details {
+    display: grid;
+    gap: .2rem;
+    text-align: center;
+    font-size: .875rem;
+    line-height: 1.35;
+}
+.rewatch-count, .rewatch-ratings {
+    opacity: .75;
+}
 .rewatch-title {
     display: -webkit-box;
     -webkit-box-orient: vertical;
@@ -103,9 +113,6 @@
     block-size: 2lh;
     overflow: hidden;
     overflow-wrap: anywhere;
-    text-align: center;
-    font-size: .875rem;
-    line-height: 1.4;
 }
 .rewatch-poster-placeholder {
     display: grid;
