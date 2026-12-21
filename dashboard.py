@@ -286,8 +286,7 @@ if rewatches:
                 st.html(f'<div class="rewatch-title" title="{safe_title}">{safe_title}</div>')
                 st.caption(f"Watched {count} times")
                 if history:
-                    with st.expander("Rating history"):
-                        st.write(history)
+                    st.caption(f"Rating history · {history}")
 else:
     st.caption("Films you’ve logged at least twice will appear here.")
 
