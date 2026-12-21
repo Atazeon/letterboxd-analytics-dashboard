@@ -12,6 +12,7 @@ from movie_metadata import MetadataError, fetch_movie_metadata
 from export_profile import read_profile
 from pairing_ui import render_pairing
 from recommendation_ui import render_recommendations
+from saved_profiles import export_username
 from saved_profile_ui import offer_delete_profile, offer_save_profile, profile_store, render_profile_summary
 
 from diary_data import add_known_metadata, normalize_diary, read_export
@@ -145,12 +146,14 @@ try:
         df = example
         profile = read_profile(content, archive.name, df)
         context = "example-" + hashlib.sha256(content).hexdigest()
+        feedback_key = "example"
         st.caption("Example diary from Atazeon")
     elif source == "saved":
         if store is None:
             st.error("Saved profiles are unavailable right now.")
             st.stop()
         username = selection[1]
+        feedback_key = "profile-" + username.lower()
         saved = store.load(username)
         if saved is None:
             st.info("No saved profile for that username.")
@@ -174,6 +177,10 @@ try:
         df = read_export(content, filename, allow_empty=True)
         profile = read_profile(content, filename, df)
         context = hashlib.sha256(content).hexdigest()
+        try:
+            feedback_key = "profile-" + export_username(content)
+        except ValueError:
+            feedback_key = "upload-" + context
         offer_save_profile(store, content, profile, df, context)
 except ValueError as error:
     st.error(str(error))
@@ -190,7 +197,7 @@ if df is not None and not df.empty:
 else:
     if df is not None:
         st.info("This export has no diary entries yet.")
-    render_recommendations(profile, context, get_api_key())
+    render_recommendations(profile, context, get_api_key(), feedback_key)
     st.stop()
 
 st.divider()
@@ -252,8 +259,31 @@ else:
 with st.expander("All diary entries"):
     st.dataframe(df[["Name", "Year", "Rating", "Watched Date"]], hide_index=True, width="stretch")
 
+with st.expander("Rewatch tracker"):
+    rewatches = []
+    for (name, year), entries in df.groupby(["Name", "Year"], dropna=False, sort=False):
+        if len(entries) < 2:
+            continue
+        dated_ratings = entries.dropna(subset=["Watched Date", "Rating"]).iloc[::-1]
+        history = ""
+        if dated_ratings["Rating"].nunique() > 1:
+            history = " → ".join(
+                f"{rating:g}★ ({watched_date:%b %d, %Y})"
+                for rating, watched_date in dated_ratings[["Rating", "Watched Date"]].itertuples(index=False, name=None)
+            )
+        title = f"{name} ({year})" if pd.notna(year) else name
+        rewatches.append((title, len(entries), history))
+    if rewatches:
+        rewatches.sort(key=lambda row: (-row[1], row[0].casefold()))
+        st.dataframe(
+            pd.DataFrame(rewatches, columns=["Film", "Times watched", "Rating history"]),
+            hide_index=True,
+        )
+    else:
+        st.caption("Films you’ve logged at least twice will appear here.")
+
 st.divider()
-render_recommendations(profile, context, get_api_key())
+render_recommendations(profile, context, get_api_key(), feedback_key)
 
 st.caption("This product uses the TMDB API but is not endorsed or certified by TMDB.")
 st.link_button("Movie information from TMDB", "https://www.themoviedb.org/")

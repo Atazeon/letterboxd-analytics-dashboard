@@ -1,8 +1,9 @@
+import pandas as pd
 import psycopg
 import streamlit as st
 
 from movie_metadata import MetadataError
-from pairing import recommend_pair
+from pairing import recommend_pair, shared_unwatched
 from recommendation_ui import public_movie_data, render_movie_batches
 from recommendations import AGE_RATINGS, recommendation_batch
 from saved_profile_ui import profile_store, render_profile_summary
@@ -67,6 +68,17 @@ def render_pairing(api_key, loaded_username=None):
             for column, name, record in zip(st.columns(2), names, records):
                 with column:
                     render_profile_summary(name, *record)
+        profiles = [record[0] for record in records]
+        shared_films = shared_unwatched(profiles)
+        with st.expander(f"Shared watchlist · {len(shared_films)} unwatched"):
+            if shared_films:
+                st.caption("These films are on both watchlists and neither person has logged them as watched. Eligible shared films get priority in Movie Night picks.")
+                st.dataframe(
+                    pd.DataFrame([(film["title"], film["year"]) for film in shared_films], columns=["Film", "Year"]),
+                    hide_index=True,
+                )
+            else:
+                st.caption("You don’t have any unwatched films on both watchlists yet.")
         context = "-".join(names)
         with st.form(f"pair_options_{context}"):
             rating = st.selectbox("Maximum age rating for movie night", ["Any rating", *AGE_RATINGS])
@@ -81,7 +93,7 @@ def render_pairing(api_key, loaded_username=None):
             progress = st.empty()
             try:
                 result = recommend_pair(
-                    names, [record[0] for record in records],
+                    names, profiles,
                     lambda path, **params: public_movie_data(path, tuple(sorted(params.items())), api_key),
                     max_age_rating=None if rating == "Any rating" else rating,
                     allow_rewatch=rewatch, progress=progress.info,

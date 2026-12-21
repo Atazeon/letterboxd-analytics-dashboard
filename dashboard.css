@@ -81,9 +81,27 @@
     border-color: currentColor;
     text-decoration: underline;
 }
+[class*="st-key-feedback_row_"] [data-testid="stColumn"] {
+    display: flex;
+    flex-direction: column;
+}
+[class*="st-key-feedback_row_"] [data-testid="stColumn"] > [data-testid="stVerticalBlock"],
+[class*="st-key-feedback_row_"] [data-testid="stElementContainer"]:has(> [data-testid="stHtml"]),
+[class*="st-key-feedback_row_"] [data-testid="stHtml"],
+[class*="st-key-feedback_row_"] .movie-card {
+    flex: 1;
+}
+[class*="st-key-feedback_row_"] [data-testid="stElementContainer"]:has(> [data-testid="stHtml"]),
+[class*="st-key-feedback_row_"] [data-testid="stHtml"] {
+    display: flex;
+    min-width: 0;
+}
 @media (max-width: 680px) {
     [data-testid="stMainBlockContainer"] { padding-top: 2rem; }
     .movie-card-grid { grid-template-columns: minmax(0, 1fr); }
+    [class*="st-key-feedback_row_"] > [data-testid="stVerticalBlock"] > [data-testid="stHorizontalBlock"] {
+        flex-direction: column;
+    }
     [data-testid="stForm"] [data-testid="stHorizontalBlock"],
     .st-key-pair_summaries [data-testid="stHorizontalBlock"],
     .st-key-diary_charts [data-testid="stHorizontalBlock"] {

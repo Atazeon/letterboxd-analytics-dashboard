@@ -8,7 +8,7 @@ Explore your viewing history, find your next film, or pick something to watch wi
 
 1. Download your ZIP from Letterboxd under [Settings → Data → Export your data](https://letterboxd.com/settings/data/).
 2. Upload the ZIP and select **Open diary**. To try Atazeon’s example, select **Try Atazeon’s example**.
-3. Explore your ratings, monthly viewing trends, genres, and five-star favorites. Select **Find recommendations** for new picks based on your ratings and watchlist.
+3. Explore your ratings, monthly viewing trends, genres, five-star favorites, and rewatch history. Select **Find recommendations** for new picks based on your ratings and watchlist. Use **Not interested** or **Seen it** to hide picks in this browser.
 
 You can set a maximum age rating, include or exclude watchlist films, and allow rewatches. Recommendations come in groups of four when possible, or two when the filters leave fewer varied picks. **More recommendations** adds another group without repeating titles.
 
@@ -24,7 +24,7 @@ To return later, enter your username in **Saved Letterboxd username** and select
 2. Open **Movie night · Pair two profiles**, enter both Letterboxd usernames, and select **Load both profiles**. If your saved diary is already open, **Use my loaded profile** fills your side of the pair.
 3. Check the last updated dates and film counts, then select **Find movie-night picks**.
 
-Picks are ranked by how well they fit both people, and each card gives a reason for each person. Films on both watchlists are flagged. By default, picks skip anything either person has seen. The rewatch option allows films one person has already seen. A sequel can appear once both people have watched the first film in its series.
+Picks are ranked by how well they fit both people, and each card gives a reason for each person. The **Shared watchlist** shows films both people saved and neither has watched. Eligible shared films get priority in the picks. By default, picks skip anything either person has seen. The rewatch option allows films one person has already seen. A sequel can appear once both people have watched the first film in its series.
 
 ## Data and movie details
 

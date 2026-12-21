@@ -1,14 +1,25 @@
+from movie_metadata import title_key
 from recommendations import rank_movies, recommend, watched_index, watched_movie
+
+
+def shared_unwatched(profiles):
+    watchlists = [
+        {(title_key(film["title"]), film["year"]): film for film in profile["watchlist"]}
+        for profile in profiles
+    ]
+    seen = watched_index([film for profile in profiles for film in profile["watched"]])
+    return [film for key, film in watchlists[0].items() if key in watchlists[1] and key not in seen]
 
 
 def recommend_pair(names, profiles, get, max_age_rating=None, allow_rewatch=False, progress=None):
     report = progress or (lambda message: None)
+    shared_keys = watched_index(shared_unwatched(profiles))
     pools = []
     for index, (name, profile) in enumerate(zip(names, profiles)):
         other = profiles[1 - index]
         pool = recommend(
             profile, get, candidate_pool=True, partner=other,
-            allow_rewatches=allow_rewatch, max_age_rating=max_age_rating,
+            allow_rewatches=allow_rewatch, max_age_rating=max_age_rating, priority_watchlist=shared_keys,
             progress=lambda message: report(f"{name} · {message}"),
         )
         if "candidates" not in pool:
@@ -48,10 +59,11 @@ def recommend_pair(names, profiles, get, max_age_rating=None, allow_rewatch=Fals
             continue
         both_watchlisted = all(watched_movie(left, watchlist) or movie_id in pool["watchlist_ids"]
                                for watchlist, pool in zip(watchlists, pools))
+        shared_unseen = both_watchlisted and not any(watched_movie(left, history) for history in seen)
         if both_watchlisted:
             reasons.insert(0, "On both watchlists.")
-        shared.append({**left, "reasons": reasons, "pair_order": (
-            min(left["score"], right["score"]), both_watchlisted,
+        shared.append({**left, "reasons": reasons, "shared_unseen": shared_unseen, "pair_order": (
+            shared_unseen, min(left["score"], right["score"]), both_watchlisted,
             left["score"] + right["score"], movie_id,
         )})
     shared.sort(key=lambda movie: movie["pair_order"], reverse=True)

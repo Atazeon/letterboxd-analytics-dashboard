@@ -4,6 +4,7 @@ from html import escape
 import streamlit as st
 
 from movie_metadata import MetadataError, tmdb_get
+from recommendation_feedback import read_feedback, record_feedback
 from recommendations import AGE_RATINGS, franchise_note, recommend, recommendation_batch, watched_index
 
 
@@ -12,9 +13,10 @@ def public_movie_data(path, params, _api_key):
     return tmdb_get(path, _api_key, **dict(params))
 
 
-def render_recommendations(profile, context, api_key):
+def render_recommendations(profile, context, api_key, feedback_key):
     st.subheader("Find your next movie", anchor=False)
     st.caption(f"Rated films: {len(profile['rated'])} · Watched films: {len(profile['watched'])} · Watchlist: {len(profile['watchlist'])}")
+    dismissed = read_feedback(feedback_key)
     with st.form(f"recommendation_options_{context}"):
         age_rating = st.selectbox(
             "Maximum age rating", ["Any rating", *AGE_RATINGS],
@@ -40,7 +42,7 @@ def render_recommendations(profile, context, api_key):
                 profile,
                 lambda path, **params: public_movie_data(path, tuple(sorted(params.items())), api_key),
                 max_age_rating=None if age_rating == "Any rating" else age_rating, watchlist_only=watchlist_only, allow_rewatches=allow_rewatches,
-                progress=lambda text: progress.info(text), exclude_watchlist=exclude_watchlist, candidate_pool=True,
+                progress=lambda text: progress.info(text), exclude_watchlist=exclude_watchlist, candidate_pool=True, dismissed_ids=dismissed,
             )
         except MetadataError as error:
             st.warning(str(error))
@@ -49,16 +51,31 @@ def render_recommendations(profile, context, api_key):
         finally:
             progress.empty()
         st.session_state["recommendations"] = {"fingerprint": fingerprint, "result": result,
-                                               "batches": [recommendation_batch(result["movies"], [])]}
+                                               "batches": [recommendation_batch(result["movies"], [])], "dismissed": dismissed}
     saved = st.session_state.get("recommendations", {})
     if saved.get("fingerprint") != fingerprint:
         st.caption("Choose your settings, then find recommendations. Your ratings stay in this session; TMDB receives only movie lookup requests.")
         return
     result = saved["result"]
-    render_movie_batches(result, saved["batches"], profile["watched"], api_key, context)
+    filtered = {**result, "movies": [movie for movie in result["movies"] if movie["id"] not in dismissed]}
+    if saved["dismissed"] != dismissed:
+        shown = []
+        batches = []
+        for _ in saved["batches"]:
+            batch = recommendation_batch(filtered["movies"], shown)
+            if not batch:
+                break
+            batches.append(batch)
+            shown.extend(batch)
+        saved["batches"] = batches
+        saved["dismissed"] = dismissed
+    if result["movies"] and not filtered["movies"]:
+        st.caption("You’ve hidden all of these picks. Find recommendations again for more.")
+    render_movie_batches(filtered, saved["batches"], profile["watched"], api_key, context, feedback_key)
 
 
-def render_movie_batches(result, batches, watched_films, api_key, context):
+
+def render_movie_batches(result, batches, watched_films, api_key, context, feedback_key=None):
     for note in result["notes"]:
         st.caption(note)
     if not result["movies"]:
@@ -72,8 +89,21 @@ def render_movie_batches(result, batches, watched_films, api_key, context):
 
     watched = watched_index(watched_films) if watched_films is not None else None
     for batch in batches:
-        cards = [movie_card(movie, watched, api_key) for movie in batch]
-        st.html('<div class="movie-card-grid">' + "".join(cards) + "</div>")
+        if feedback_key is None:
+            cards = [movie_card(movie, watched, api_key) for movie in batch]
+            st.html('<div class="movie-card-grid">' + "".join(cards) + "</div>")
+        else:
+            for offset in range(0, len(batch), 2):
+                with st.container(key=f"feedback_row_{batch[offset]['id']}"):
+                    for column, movie in zip(st.columns(2), batch[offset:offset + 2]):
+                        with column:
+                            st.html(movie_card(movie, watched, api_key))
+                            actions = st.columns(2)
+                            for action, label in zip(actions, ("Not interested", "Seen it")):
+                                action.button(
+                                    label, key=f"feedback_{context}_{movie['id']}_{label}", width="stretch",
+                                    on_click=record_feedback, args=(feedback_key, movie["id"], label),
+                                )
 
     if next_batch:
         if st.button("More recommendations", key=f"more_{context}", width="stretch"):

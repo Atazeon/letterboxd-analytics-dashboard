@@ -191,7 +191,7 @@ def rank_movies(candidates, rated_movies, mean_rating, source_links, watchlist_i
     return selected
 
 
-def recommend(profile, get, max_runtime=None, watchlist_only=False, allow_rewatches=False, progress=None, exclude_watchlist=False, max_age_rating=None, candidate_pool=False, partner=None):
+def recommend(profile, get, max_runtime=None, watchlist_only=False, allow_rewatches=False, progress=None, exclude_watchlist=False, max_age_rating=None, candidate_pool=False, partner=None, priority_watchlist=None, dismissed_ids=()):
     report = progress or (lambda text: None)
     ratings = profile["rated"]
     own_seen = watched_index(profile["watched"])
@@ -231,16 +231,20 @@ def recommend(profile, get, max_runtime=None, watchlist_only=False, allow_rewatc
                 if movie["title"] not in sources[entry["id"]]:
                     sources[entry["id"]].append(movie["title"])
     watchlist_ids = set()
+    priority_ids = set()
+    priority_watchlist = priority_watchlist or set()
     watchlist = [film for film in profile["watchlist"] if allow_rewatches or (title_key(film["title"]), film["year"]) not in seen]
     watchlist_keys = watched_index(watchlist) if exclude_watchlist else set()
     if exclude_watchlist:
         watchlist = []
-    watchlist = sorted(watchlist, key=lambda film: film["date"], reverse=True)
+    watchlist = sorted(watchlist, key=lambda film: ((title_key(film["title"]), film["year"]) in priority_watchlist, film["date"]), reverse=True)
     for index, film in enumerate(watchlist[:50]):
         report(f"Checking your watchlist: {index + 1} of {min(len(watchlist), 50)} films")
         match = resolve_movie(film, get)
         if match:
             watchlist_ids.add(match["id"])
+            if (title_key(film["title"]), film["year"]) in priority_watchlist:
+                priority_ids.add(match["id"])
             candidate_ids[match["id"]] = match
     if len(watchlist) > 50:
         notes.append("Searched the 50 most recently added eligible films on your watchlist.")
@@ -273,7 +277,8 @@ def recommend(profile, get, max_runtime=None, watchlist_only=False, allow_rewatc
 
     eligible = [
         movie for movie_id, movie in candidate_ids.items()
-        if (allow_rewatches or (movie_id not in matched_positive_ids and not watched_movie(movie, seen)))
+        if movie_id not in dismissed_ids
+        and (allow_rewatches or (movie_id not in matched_positive_ids and not watched_movie(movie, seen)))
         and (not watchlist_only or movie_id in watchlist_ids)
         and not watched_movie(movie, watchlist_keys)
         and not (partner is not None and watched_movie(movie, own_seen) and watched_movie(movie, partner_seen))
@@ -285,7 +290,7 @@ def recommend(profile, get, max_runtime=None, watchlist_only=False, allow_rewatc
                 + 0.35 * min(len(sources.get(movie["id"], [])), 3)
                 + 0.5 * (community_quality(movie) - 6.5) + 0.15 * (movie["id"] in watchlist_ids))
     eligible.sort(key=initial_score, reverse=True)
-    shortlist = {}
+    shortlist = {movie["id"]: movie for movie in eligible if movie["id"] in priority_ids}
     for group in discovery_groups:
         for candidate in [movie for movie in eligible if movie["id"] in group][:4]:
             shortlist[candidate["id"]] = candidate
@@ -342,6 +347,8 @@ def recommend(profile, get, max_runtime=None, watchlist_only=False, allow_rewatc
                         details = {**first, "series_starter": True}
             except MetadataError:
                 continue
+        if details["id"] in dismissed_ids:
+            continue
         existing = candidates.get(details["id"], {})
         if not existing.get("series_starter"):
             candidates[details["id"]] = details
@@ -402,7 +409,11 @@ def recommendation_batch(candidates, shown, limit=4):
                 return True
         return False
 
-    search(0, [], set())
+    if eligible and eligible[0][0].get("shared_unseen"):
+        first, keys = eligible[0]
+        search(1, [first], keys)
+    if len(best) < 2:
+        search(0, [], set())
     return best[:len(best) // 2 * 2]
 
 
