@@ -2,12 +2,16 @@ from movie_metadata import title_key
 from recommendations import rank_movies, recommend, watched_index, watched_movie
 
 
+def compatible(left, right):
+    return not (left.get("tmdb_id") and right.get("tmdb_id")) or left["tmdb_id"] == right["tmdb_id"]
+
+
 def compare_ratings(profiles):
     left, right = [
         {(title_key(film["title"]), film["year"]): film for film in profile["rated"]}
         for profile in profiles
     ]
-    common = sorted(left.keys() & right.keys())
+    common = sorted(key for key in left.keys() & right.keys() if compatible(left[key], right[key]))
     if not common:
         return None, [], []
     rows = [
@@ -33,7 +37,9 @@ def shared_unwatched(profiles):
         for profile in profiles
     ]
     seen = watched_index([film for profile in profiles for film in profile["watched"]])
-    return [film for key, film in watchlists[0].items() if key in watchlists[1] and key not in seen]
+    return [film for key, film in watchlists[0].items() if key in watchlists[1]
+            and compatible(film, watchlists[1][key]) and key not in seen
+            and film.get("tmdb_id") not in seen and watchlists[1][key].get("tmdb_id") not in seen]
 
 
 def recommend_pair(names, profiles, get, max_age_rating=None, allow_rewatch=False, progress=None, streaming_region=None, mood=None):

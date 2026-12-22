@@ -10,7 +10,8 @@ from dotenv import load_dotenv
 from diary_data import METADATA_COLUMNS, add_known_metadata, film_library, normalize_diary, read_export
 from diary_insights import render_evolution, render_calendar, render_gaps, render_posters, render_profile_insights
 from export_profile import read_profile
-from movie_metadata import MetadataError, fetch_movie_metadata, parallel_lookup
+from movie_metadata import MetadataError, apply_matches, fetch_movie_metadata, film_key, flush_movies, parallel_lookup
+from match_review import review_matches
 from movie_search import render_movie_search
 from pairing_ui import render_pairing
 from recommendation_ui import render_recommendations
@@ -48,7 +49,7 @@ def get_api_key():
     return str(key).strip()
 
 
-def enrich_upload(frame, fingerprint):
+def enrich_upload(frame, fingerprint, matches):
     state = st.session_state.get("diary_metadata")
     if state is None or state["fingerprint"] != fingerprint:
         state = {"fingerprint": fingerprint, "movies": {}, "error": "", "started": False}
@@ -65,14 +66,24 @@ def enrich_upload(frame, fingerprint):
         state["started"] = True
         state["error"] = ""
         progress = st.progress(0, text="Finding movie details…")
+        def lookup(key):
+            movie_id = matches.get(film_key(*key))
+            try:
+                if movie_id:
+                    return fetch_movie_metadata(*key, api_key, movie_id)
+                return fetch_movie_metadata(*key, api_key)
+            except MetadataError as error:
+                return error
+
         try:
-            results = parallel_lookup(lambda key: fetch_movie_metadata(*key, api_key), pending)
+            results = parallel_lookup(lookup, pending)
             for index, (key, details) in enumerate(zip(pending, results), 1):
-                metadata[key] = details
+                if isinstance(details, MetadataError):
+                    state["error"] = str(details)
+                else:
+                    metadata[key] = details or {"Review": "No match"}
                 if index % 10 == 0 or index == len(pending):
                     progress.progress(index / len(pending), text=f"Finding movie details: {index} of {len(pending)}")
-        except MetadataError as error:
-            state["error"] = str(error)
         finally:
             progress.empty()
     if state["error"]:
@@ -81,12 +92,13 @@ def enrich_upload(frame, fingerprint):
     elif pending and not api_key:
         st.warning("Movie details aren't configured on this app yet. Diary entries, ratings, and viewing trends are still available.")
     result = frame.copy()
+    result["Review"] = ""
     for index, row in result.iterrows():
         if pd.isna(row["Year"]):
             continue
         details = metadata.get((row["Name"], int(row["Year"])), {})
         for column, value in details.items():
-            if pd.isna(row[column]) and value is not None:
+            if column == "Review" or (pd.isna(row[column]) and value is not None):
                 result.at[index, column] = value
     return result
 
@@ -125,6 +137,7 @@ if try_example or submitted:
         st.session_state.pop("movie_pair", None)
         st.session_state.pop("dashboard_tabs", None)
         st.session_state.pop("parsed_export", None)
+        st.session_state.pop("match_edits", None)
         st.session_state.pop("challenge", None)
     st.session_state["diary_source"] = selection
     st.session_state.pop("recommendations", None)
@@ -136,6 +149,7 @@ selection = st.session_state.get("diary_source")
 if selection is None:
     with st.expander("Movie Night · Pair two profiles"):
         render_pairing(get_api_key())
+        flush_movies()
         st.caption("This product uses the TMDB API but is not endorsed or certified by TMDB.")
     st.stop()
 
@@ -213,6 +227,14 @@ for key in list(st.session_state):
         st.session_state[key] = st.session_state[key]
 
 api_key = get_api_key()
+matches = profile.get("matches", {}).copy()
+if source == "upload":
+    matches.update(st.session_state.get("match_edits", {}))
+    profile["matches"] = {key: value for key, value in matches.items() if value}
+    matches = profile["matches"]
+    apply_matches(profile, matches)
+if matches:
+    context += hashlib.sha256(str(sorted(matches.items())).encode()).hexdigest()[:12]
 overview, taste, discover, night = st.tabs(
     ["Overview", "Your taste", "Discover", "Movie Night"], key="dashboard_tabs", on_change="rerun"
 )
@@ -221,30 +243,46 @@ if overview.open or taste.open:
     known = pd.concat([example[["Name", "Year", *METADATA_COLUMNS]], supplement], ignore_index=True)
     films = add_known_metadata(film_library(df, profile), known)
     if source != "example":
-        films = enrich_upload(films, context)
+        if matches and not films.empty:
+            corrected = [film_key(row.Name, row.Year) in matches for row in films.itertuples()]
+            films.loc[corrected, METADATA_COLUMNS] = pd.NA
+            if not df.empty:
+                mask = [film_key(row.Name, row.Year) in matches for row in df.itertuples()]
+                df = df.copy()
+                df.loc[mask, METADATA_COLUMNS] = pd.NA
+        films = enrich_upload(films, context, matches)
     df = add_known_metadata(df, films)
 
 if overview.open:
     with overview:
+        if source != "example" and api_key:
+            review_matches(films, profile, api_key, context, store,
+                           (username, updated) if source == "saved" else None)
         years = sorted(df["Watched Date"].dropna().dt.year.unique(), reverse=True)
         if years:
             year = st.selectbox("Overview period", ["All time", *map(str, years)], key=f"overview_year_{context}", width=190)
             if year != "All time":
                 df = df[df["Watched Date"].dt.year.eq(int(year))]
                 films = df.copy()
-                films["Views"] = films.groupby(["Name", "Year"], dropna=False)["Name"].transform("size")
-                films["Rating"] = films.groupby(["Name", "Year"], dropna=False)["Rating"].transform("first")
-                films = films.drop_duplicates(["Name", "Year"]).copy()
+                films["_film"] = [film_key(row.Name, row.Year) for row in df.itertuples()]
+                grouped = films.groupby("_film")
+                films["Views"] = grouped["Name"].transform("size")
+                films["Rating"] = grouped["Rating"].transform("first")
+                films = films.drop_duplicates("_film").copy()
                 st.caption("Only diary entries from this year are included. Each film uses its last logged rating of the year.")
         ratings = films["Rating"].dropna()
         minutes = (films["Runtime"] * films["Views"]).sum(min_count=1)
         with st.container(key="overview_metrics"):
-            col1, col2, col3, col4 = st.columns(4, gap="small")
+            col1, col2, col3, col4, col5, col6 = st.columns(6, gap="small")
             col1.metric("Diary entries", len(df), border=True)
             col2.metric("Average rating", f"{ratings.mean():.2f} / 5" if not ratings.empty else "Not rated", border=True)
             col3.metric("Films rated 5 stars", int(ratings.eq(5).sum()), border=True)
             col4.metric("Hours watched", f"{minutes / 60:.1f}" if pd.notna(minutes) else "Unavailable", border=True,
                         help="One viewing per watched film plus additional diary viewings, where runtime is available.")
+
+            col5.metric("Unique films", len(films), border=True)
+            col6.metric("Total viewings", int(films["Views"].sum()), border=True,
+                        help="Rewatches count every time. All time also counts watched or rated films without a diary entry once. Year filters use dated diary entries only.")
 
         with st.container(key="diary_charts"):
             st.subheader("Watching habits", anchor=False)
@@ -311,6 +349,7 @@ if night.open:
     with night:
         render_pairing(api_key, username if source == "saved" else None)
 
+flush_movies()
 st.divider()
 st.caption("This product uses the TMDB API but is not endorsed or certified by TMDB.")
 st.link_button("Movie information from TMDB", "https://www.themoviedb.org/")

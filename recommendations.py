@@ -6,20 +6,28 @@ from movie_metadata import MetadataError, MovieNotFound, find_movie, movie_names
 
 
 def resolve_movie(film, get):
-    return find_movie(film["title"], film["year"], get)
+    return find_movie(film["title"], film["year"], get, film.get("tmdb_id"))
 
 
 def watched_index(watched):
-    return {(title_key(film["title"]), film["year"] + offset) for film in watched for offset in (-1, 0, 1)}
+    keys = set()
+    for film in watched:
+        if film.get("tmdb_id"):
+            keys.add(film["tmdb_id"])
+        else:
+            keys.update((title_key(film["title"]), film["year"] + offset) for offset in (-1, 0, 1))
+    return keys
 
 
 def watched_movie(movie, watched):
-    release = movie.get("release_date", "")
+    keys = watched if isinstance(watched, set) else watched_index(watched)
+    if movie.get("id") in keys:
+        return True
+    release = movie.get("release_date") or ""
     if not release[:4].isdigit():
         return False
     names = movie_names(movie)
     year = int(release[:4])
-    keys = watched if isinstance(watched, set) else watched_index(watched)
     return any((name, year) in keys for name in names)
 
 
@@ -243,7 +251,7 @@ def recommend(profile, get, max_runtime=None, watchlist_only=False, allow_rewatc
         return {"movies": [], "notes": ["Your export needs at least one film rated 3 stars or higher for recommendations."]}
 
     def rated_details(film):
-        return rated_movie(film["title"], film["year"], get)
+        return rated_movie(film["title"], film["year"], get, film.get("tmdb_id"))
 
     rated_movies = []
     matched_ids = set()

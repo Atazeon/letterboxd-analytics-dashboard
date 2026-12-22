@@ -42,7 +42,7 @@ def community_rating(movie):
 
 def match_history(ratings, get):
     def lookup(film):
-        return rated_movie(film["title"], film["year"], get)
+        return rated_movie(film["title"], film["year"], get, film.get("tmdb_id"))
 
     history = {}
     for film, movie in zip(ratings, parallel_lookup(lookup, ratings)):

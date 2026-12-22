@@ -13,7 +13,7 @@ class TasteTests(unittest.TestCase):
         rated = [film(str(i), year=1990 + i, rating=4) for i in range(4)] + [film("Low", rating=3.5)]
         votes = [0, 1, 999, 1000]
 
-        def details(title, year, get):
+        def details(title, year, get, movie_id=None):
             info = movie(int(title), title, year)
             return {**info, "vote_count": votes[int(title)], "popularity": 2}
 

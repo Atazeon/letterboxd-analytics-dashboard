@@ -3,6 +3,7 @@ import time
 import unicodedata
 import zlib
 from concurrent.futures import ThreadPoolExecutor
+from email.utils import parsedate_to_datetime
 from math import log10
 from threading import BoundedSemaphore, Condition, local
 
@@ -13,6 +14,31 @@ from cachetools import TTLCache, cached
 RATED_FIELDS = "credits,recommendations,similar,keywords"
 _requests = BoundedSemaphore(4)
 _worker = local()
+_persistent = None
+_retry_at = 0.0
+_retry_lock = Condition()
+
+
+def use_movie_cache(cache):
+    global _persistent
+    _persistent = cache
+
+
+def flush_movies():
+    if _persistent:
+        _persistent.flush()
+
+
+def retry_delay(value, fallback):
+    try:
+        return max(0, int(value))
+    except (ValueError, TypeError):
+        try:
+            return max(0, parsedate_to_datetime(value).timestamp() - time.time())
+        except (ValueError, TypeError, OverflowError):
+            return fallback
+
+
 _SEARCH_FIELDS = {"id", "title", "original_title", "release_date", "genre_ids", "popularity", "vote_count", "vote_average"}
 
 
@@ -40,15 +66,35 @@ def tmdb_get(path, api_key, **params):
 
 @cached(TTLCache(maxsize=64 * 1024 * 1024, ttl=86400, getsizeof=len), condition=Condition())
 def _cached_response(path, api_key, **params):
+    global _retry_at
+    movie_id = path.removeprefix("movie/")
+    persist = _persistent and path.startswith("movie/") and movie_id.isdigit() and params == {"append_to_response": RATED_FIELDS}
+    if persist:
+        payload = _persistent.take(int(movie_id))
+        if payload:
+            return payload
     if not hasattr(_worker, "session"):
         _worker.session = requests.Session()
     for attempt in range(3):
         try:
             with _requests:
+                with _retry_lock:
+                    wait = _retry_at - time.monotonic()
+                if wait > 5:
+                    raise MetadataError("TMDB is busy. Try the missing films again later.")
+                if wait > 0:
+                    time.sleep(wait)
                 response = _worker.session.get(
                     f"https://api.themoviedb.org/3/{path}",
                     params={"api_key": api_key, **params}, timeout=(5, 15),
                 )
+                if response.status_code in (429, 503):
+                    delay = retry_delay(response.headers.get("Retry-After"), 2 ** attempt)
+                    with _retry_lock:
+                        _retry_at = max(_retry_at, time.monotonic() + delay)
+                    if attempt == 2 or delay > 5:
+                        raise MetadataError("TMDB is busy. Try the missing films again later.")
+                    continue
             if response.status_code in (401, 403):
                 raise MetadataError("Movie details are temporarily unavailable because the app's TMDB key needs attention.")
             if response.status_code == 404:
@@ -65,7 +111,10 @@ def _cached_response(path, api_key, **params):
             for page in pages:
                 if page and "results" in page:
                     page["results"] = [{k: v for k, v in film.items() if k in _SEARCH_FIELDS} for film in page["results"]]
-            return zlib.compress(json.dumps(data).encode(), level=1)
+            payload = zlib.compress(json.dumps(data).encode(), level=1)
+            if persist:
+                _persistent.queue(int(movie_id), payload)
+            return payload
         except (requests.RequestException, ValueError):
             if attempt == 2:
                 raise MetadataError("TMDB isn't responding right now. Your diary is still available; retry movie details in a moment.") from None
@@ -113,28 +162,62 @@ def matching_movies(title, year, results, get):
     return [movie for _, movie in sorted(ranked, key=lambda pair: pair[0], reverse=True)]
 
 
-def find_movie(title, year, get):
+def film_key(title, year):
+    return f"{title_key(title)}:{year}"
+
+
+def apply_matches(profile, matches):
+    for group in ("watched", "rated", "watchlist"):
+        for film in profile.get(group, []):
+            key = film_key(film["title"], film["year"])
+            if key in matches:
+                film["tmdb_id"] = matches[key]
+            else:
+                film.pop("tmdb_id", None)
+
+
+def find_movie(title, year, get, movie_id=None):
+    if movie_id:
+        movie = get(f"movie/{movie_id}", append_to_response=RATED_FIELDS)
+        return {**movie, "genre_ids": [g["id"] for g in movie.get("genres", [])]}
     results = get("search/movie", query=title).get("results", [])
     matches = matching_movies(title, year, results, get)
-    return matches[0] if matches else None
+    if not matches:
+        return None
+    best = matches[0]
+    reason = ""
+    if len(matches) > 1:
+        reason = "Multiple candidates"
+    elif int(best["release_date"][:4]) != year:
+        reason = "Release year differs"
+    elif title_key(title) not in movie_names(best):
+        reason = "Alternate title"
+    return {**best, "review_reason": reason}
 
 
-def rated_movie(title, year, get):
-    best = find_movie(title, year, get)
+def rated_movie(title, year, get, movie_id=None):
+    best = {"id": movie_id} if movie_id else find_movie(title, year, get)
     if best is None:
         return {}
     try:
-        return get(f"movie/{best['id']}", append_to_response=RATED_FIELDS)
+        details = get(f"movie/{best['id']}", append_to_response=RATED_FIELDS)
+        if not details:
+            return {}
+        reason = best.get("review_reason", "")
+        if not movie_id and 0 < (details.get("runtime") or 0) < 40:
+            reason = reason or "Short film"
+        return {**details, "review_reason": reason}
     except MovieNotFound:
         return {}
 
 
-def fetch_movie_metadata(title, year, api_key):
-    details = rated_movie(title, year, lambda path, **params: tmdb_get(path, api_key, **params))
+def fetch_movie_metadata(title, year, api_key, movie_id=None):
+    details = rated_movie(title, year, lambda path, **params: tmdb_get(path, api_key, **params), movie_id)
     if not details:
         return {}
     poster = details.get("poster_path")
     return {
+        "Review": details["review_reason"],
         "Runtime": details.get("runtime") or None,
         "Genres": ", ".join(g["name"] for g in details.get("genres", [])) or None,
         "Poster_URL": f"https://image.tmdb.org/t/p/w500{poster}" if poster else None,

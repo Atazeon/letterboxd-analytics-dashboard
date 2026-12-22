@@ -6,7 +6,8 @@ import psycopg
 import streamlit as st
 
 from email_verification import code_form, device_token, remember_browser, send_code
-from movie_metadata import title_key
+from metadata_cache import MovieCache
+from movie_metadata import title_key, use_movie_cache
 from saved_profiles import ProfileStore, export_timestamp, older_export_warning, profile_row, username_key
 
 
@@ -14,6 +15,10 @@ from saved_profiles import ProfileStore, export_timestamp, older_export_warning,
 def open_verified_store(_url, instance):
     store = ProfileStore(_url)
     store.initialize()
+    try:
+        use_movie_cache(MovieCache(store.connect))
+    except psycopg.Error:
+        pass
     return store
 
 
@@ -70,6 +75,9 @@ def offer_save_profile(store, content, profile, diary, context, filename):
             username = username_key(row.get("Username") or "")
             previous = store.load(username)
             version = previous[1] if previous else None
+            matches = previous[0].get("matches", {}).copy() if previous else {}
+            matches.update(st.session_state.get("match_edits", {}))
+            profile["matches"] = {key: value for key, value in matches.items() if value}
             token = device_token(username)
             undo = st.session_state.get("undo_profile_save")
             if previous and undo == (username, version, context):

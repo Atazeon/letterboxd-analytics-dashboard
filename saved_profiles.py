@@ -8,6 +8,7 @@ from zipfile import BadZipFile, ZipFile
 import psycopg
 from psycopg.types.json import Jsonb
 
+from movie_metadata import apply_matches
 from diary_data import MAX_BYTES, export_files
 
 
@@ -161,10 +162,24 @@ class ProfileStore:
 
     def load(self, username):
         with self.connect() as db:
-            return db.execute(
+            row = db.execute(
                 "SELECT films, updated_at FROM letterboxd_profiles WHERE username = %s",
                 (username_key(username),),
             ).fetchone()
+
+        if row and row[0].get("matches"):
+            apply_matches(row[0], row[0]["matches"])
+        return row
+
+    def save_matches(self, username, version, email, matches):
+        with self.connect() as db:
+            changed = db.execute("""
+                UPDATE letterboxd_profiles
+                SET films = jsonb_set(films, '{matches}', %s), updated_at = now()
+                WHERE username = %s AND updated_at = %s AND owner_email = %s
+            """, (Jsonb(matches), username_key(username), version, email))
+            if changed.rowcount != 1:
+                raise ValueError("This profile changed. Reload it before saving matches.")
 
     def save(self, username, profile, share_watchlist, diary=None, exported_at=None, expected_update=None, *, verified_email, remember_token=None):
         if not verified_email:
@@ -176,8 +191,10 @@ class ProfileStore:
                  "date": ""}
                 for film in sorted(entries, key=lambda item: item.get("date", ""), reverse=True)
             ] if group != "watchlist" or share_watchlist else []
-            for group, entries in profile.items()
+            for group, entries in profile.items() if group in ("rated", "watched", "watchlist")
         }
+        if profile.get("matches"):
+            films["matches"] = profile["matches"]
         if diary is not None:
             films["diary"] = diary
         if exported_at:

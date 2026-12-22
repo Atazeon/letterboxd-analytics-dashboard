@@ -65,3 +65,30 @@ class ProfileUpdateTests(unittest.TestCase):
         self.store.reserve_email(self.email)
         with self.assertRaises(ValueError):
             self.store.reserve_email(self.email)
+
+    def test_verified_matches_are_scoped_and_versioned(self):
+        profile = {"watched": [{"title": "Arrival", "year": 2016}]}
+        version = self.store.save(self.name, profile, True, verified_email=self.email)
+        matches = {"arrival:2016": 329865}
+        with self.assertRaises(ValueError):
+            self.store.save_matches(self.name, version, "other@example.org", matches)
+        self.store.save_matches(self.name, version, self.email, matches)
+        loaded, updated = self.store.load(self.name)
+        self.assertEqual(loaded["watched"][0]["tmdb_id"], 329865)
+        with self.assertRaises(ValueError):
+            self.store.save_matches(self.name, version, self.email, {})
+        self.store.save_matches(self.name, updated, self.email, {})
+        self.assertNotIn("tmdb_id", self.store.load(self.name)[0]["watched"][0])
+
+    def test_cache_survives_restart_and_expires(self):
+        from metadata_cache import MovieCache
+        cache = MovieCache(self.store.connect)
+        cache.queue(1, b"film")
+        cache.queue(2, b"x" * 16385)
+        cache.flush()
+        restarted = MovieCache(self.store.connect)
+        self.assertEqual(restarted.take(1), b"film")
+        self.assertIsNone(restarted.take(2))
+        with self.store.connect() as db:
+            db.execute("UPDATE tmdb_movies SET fetched = now() - interval '8 days' WHERE id = 1")
+        self.assertIsNone(MovieCache(self.store.connect).take(1))

@@ -7,7 +7,7 @@ import psycopg
 import streamlit as st
 
 from compatibility_card import compatibility_card
-from movie_metadata import MetadataError, find_movie, parallel_lookup
+from movie_metadata import MetadataError, RATED_FIELDS, find_movie, parallel_lookup
 from pairing import compare_ratings, recommend_pair, shared_unwatched
 from recommendation_ui import mood_filter, prepare_movie_batches, progress_reporter, public_movie_data, render_movie_batches, streaming_filters
 from recommendations import AGE_RATINGS
@@ -59,7 +59,7 @@ def genre_averages(rated, lookup):
     ratings = defaultdict(list)
     matched = 0
     for film in rated:
-        genres = lookup(film["title"], film["year"])
+        genres = lookup(film["title"], film["year"], film["tmdb_id"]) if film.get("tmdb_id") else lookup(film["title"], film["year"])
         if genres:
             matched += 1
             for genre in set(genres):
@@ -79,15 +79,22 @@ def render_genres(profiles, names, api_key, known):
         example = pd.read_csv(Path(__file__).with_name("final_enriched_diary.csv"), usecols=["Name", "Year", "Genres"])
         known.update({(row.Name, row.Year): row.Genres.split(", ") for row in example.dropna().itertuples()})
 
-    films = {(f["title"], f["year"]) for profile in profiles for f in profile["rated"]}
+    films = {(f["title"], f["year"], f["tmdb_id"]) if f.get("tmdb_id") else (f["title"], f["year"])
+             for profile in profiles for f in profile["rated"]}
     pending = sorted(films - known.keys())
     if pending and api_key:
         progress = st.progress(0, text="Finding genres…")
         try:
             labels = {g["id"]: g["name"] for g in get("genre/movie/list").get("genres", [])}
-            matches = parallel_lookup(lambda key: find_movie(*key, get), pending)
-            for index, (key, movie) in enumerate(zip(pending, matches), 1):
-                known[key] = [labels[i] for i in movie.get("genre_ids", []) if i in labels] if movie else []
+            def lookup_genres(key):
+                if len(key) == 3:
+                    return [g["name"] for g in get(f"movie/{key[2]}", append_to_response=RATED_FIELDS).get("genres", [])]
+                movie = find_movie(*key, get)
+                return [labels[i] for i in movie.get("genre_ids", []) if i in labels] if movie else []
+
+            matches = parallel_lookup(lookup_genres, pending)
+            for index, (key, genres) in enumerate(zip(pending, matches), 1):
+                known[key] = genres
                 if index % 10 == 0:
                     progress.progress(index / len(pending), text=f"Finding genres · {index} of {len(pending)}")
         except MetadataError as error:
@@ -96,8 +103,8 @@ def render_genres(profiles, names, api_key, known):
         finally:
             progress.empty()
 
-    def lookup(title, year):
-        return known.get((title, year))
+    def lookup(*key):
+        return known.get(key)
 
     (left, a), (right, b) = [genre_averages(p["rated"], lookup) for p in profiles]
     st.caption(

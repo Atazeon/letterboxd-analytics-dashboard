@@ -388,3 +388,10 @@
     [role="tablist"] [role="tab"] { flex: 1 1 auto; padding: .55rem 0; }
     .st-key-overview_metrics [data-testid="stMetricValue"] { font-size: 1.45rem; }
 }
+@media (min-width: 781px) and (max-width: 1200px) {
+    .st-key-overview_metrics [data-testid="stHorizontalBlock"] {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .st-key-overview_metrics [data-testid="stColumn"] { width: 100% !important; }
+}

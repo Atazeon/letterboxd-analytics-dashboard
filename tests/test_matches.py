@@ -1,0 +1,69 @@
+from unittest import TestCase
+from unittest.mock import Mock, patch
+
+from streamlit.testing.v1 import AppTest
+
+import movie_metadata as tmdb
+from movie_search import match_history
+from recommendations import watched_index, watched_movie
+from pairing import compare_ratings
+from test_recommendations import film, movie
+from test_upload import Upload, HEADER
+
+
+class MatchTests(TestCase):
+    def test_uncertain_matches_and_override(self):
+        short = movie(1, "Obsession", 2025, runtime=14)
+        feature = movie(2, "Obsession", 2026)
+        get = Mock(return_value={"results": [short, feature]})
+        self.assertEqual(tmdb.find_movie("Obsession", 2025, get)["review_reason"], "Multiple candidates")
+        get.return_value = {"results": [feature]}
+        self.assertEqual(tmdb.find_movie("Obsession", 2025, get)["review_reason"], "Release year differs")
+        profile = {"rated": [film("Obsession", 2025)], "watched": [film("Obsession", 2025)]}
+        tmdb.apply_matches(profile, {"obsession:2025": 2})
+        get.return_value = feature
+        self.assertEqual(list(match_history(profile["rated"], get)), [2])
+        seen = watched_index(profile["watched"])
+        self.assertTrue(watched_movie(feature, seen))
+        self.assertFalse(watched_movie(short, seen))
+        other = {"rated": [film("Obsession", 2025, tmdb_id=1)]}
+        self.assertIsNone(compare_ratings([profile, other])[0])
+
+    def test_long_retry_after_blocks_new_requests_but_keeps_cached_data(self):
+        busy = Mock(status_code=429, headers={"Retry-After": "60"})
+        with patch.object(tmdb, "_retry_at", 0), patch("requests.Session.get", side_effect=[
+            Mock(status_code=200, json=lambda: {"id": 1}), busy
+        ]) as request:
+            tmdb.tmdb_get("movie/1", "retry-test")
+            for i in [2, 3]:
+                with self.assertRaises(tmdb.MetadataError):
+                    tmdb.tmdb_get(f"movie/{i}", "retry-test")
+            self.assertEqual(tmdb.tmdb_get("movie/1", "retry-test"), {"id": 1})
+            self.assertEqual(request.call_count, 2)
+
+    def test_review_and_rewatch_counts(self):
+        upload = Upload((HEADER + "A film,2000,4,2025-01-01\nA film,2000,5,2025-01-02\nOther,2001,4,2024-01-01\n").encode())
+        self.enterContext(patch("streamlit.file_uploader", return_value=upload))
+        self.enterContext(patch("saved_profile_ui.profile_store", return_value=None))
+        self.enterContext(patch.dict("os.environ", {"TMDB_API_KEY": "test"}))
+        def details(name, year, key, movie_id=None):
+            if name == "Other":
+                raise tmdb.MetadataError("Unavailable")
+            return {"Runtime": 60 if not movie_id else 120, "Review": "" if movie_id else "Multiple candidates"}
+        self.enterContext(patch("movie_metadata.fetch_movie_metadata", side_effect=details))
+        choice = movie(55, "A film")
+        self.enterContext(patch("match_review.tmdb_get", side_effect=lambda path, *args, **kw:
+                                {"results": [choice]} if path == "search/movie" else choice))
+        app = AppTest.from_file("dashboard.py", default_timeout=10).run()
+        def click(label):
+            next(b for b in app.button if b.label == label).click().run()
+            self.assertFalse(app.exception)
+        click("Open diary")
+        self.assertEqual([m.value for m in app.metric][-3:], ["2.0", "2", "3"])
+        self.assertTrue(app.warning)
+        next(b for b in app.selectbox if b.label == "Film in your export").select(("A film", 2000)).run()
+        click("Search TMDB")
+        click("Use this match")
+        self.assertEqual(app.metric[3].value, "4.0")
+        next(b for b in app.selectbox if b.label == "Overview period").select("2025").run()
+        self.assertEqual([m.value for m in app.metric][-3:], ["4.0", "1", "2"])

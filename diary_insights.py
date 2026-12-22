@@ -136,7 +136,7 @@ def hidden_gems(favorites, trending=(), today=None):
 
 def favorite_details(rated, api_key):
     def lookup(film):
-        return rated_movie(film["title"], film["year"], lambda path, **params: tmdb_get(path, api_key, **params))
+        return rated_movie(film["title"], film["year"], lambda path, **params: tmdb_get(path, api_key, **params), film.get("tmdb_id"))
 
     favorites = [film for film in rated if film["rating"] >= 4]
     results = []
