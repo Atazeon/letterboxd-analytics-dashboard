@@ -25,7 +25,7 @@ class NavigationTests(TestCase):
         self.assertEqual([t.label for t in app.tabs], ["Overview", "Your taste", "Discover", "Movie Night"])
         self.assertTrue(any('aria-label="Rating history"' in block.value and "→" in block.value
                             for block in app.tabs[0].get("html")))
-        self.assertEqual([item.label for item in app.tabs[0].expander], ["Film Wrapped"])
+        self.assertEqual([item.label for item in app.tabs[0].expander], ["Film Wrapped", "Viewing milestones"])
         details.assert_not_called()
         app.session_state["dashboard_tabs"] = "Discover"
         app.run()

@@ -11,6 +11,7 @@ from diary_data import METADATA_COLUMNS, add_known_metadata, film_library, norma
 from diary_insights import render_cinema_personality, render_evolution, render_calendar, render_gaps, render_posters, render_profile_insights, render_rating_personality
 from export_profile import read_profile
 from film_wrapped import render_film_wrapped
+from viewing_milestones import render_viewing_milestones
 from movie_metadata import MetadataError, apply_matches, fetch_movie_metadata, film_key, flush_movies, parallel_lookup
 from match_review import review_matches
 from movie_search import render_movie_search
@@ -321,6 +322,7 @@ if overview.open:
                 render_calendar(df)
 
         render_film_wrapped(wrapped_diary, context)
+        render_viewing_milestones(wrapped_diary)
         render_posters(films, df)
         if not df.empty:
             st.subheader("All diary entries", anchor=False)
