@@ -1,4 +1,3 @@
-<style>
 [data-testid="stMainBlockContainer"] {
     max-width: 72rem;
     padding-top: 3rem;
@@ -131,6 +130,18 @@
 .rewatch-ratings details { display: inline-block; }
 .rewatch-ratings summary { white-space: nowrap; list-style: none; padding: .35rem .15rem; cursor: pointer; }
 .rewatch-ratings summary::-webkit-details-marker { display: none; }
+.rewatch-ratings small {
+    white-space: nowrap;
+    position: absolute;
+    bottom: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: .3rem .5rem;
+    border-radius: .4rem;
+    background: #243444;
+    color: #fff;
+    z-index: 2;
+}
 .rewatch-title {
     display: -webkit-box;
     -webkit-box-orient: vertical;
@@ -343,17 +354,4 @@
     [role="tablist"] [role="tab"] p { font-size: clamp(.72rem, 3.5vw, .9rem); }
     [role="tablist"] [role="tab"] { flex: 1 1 auto; padding: .55rem 0; }
     .st-key-overview_metrics [data-testid="stMetricValue"] { font-size: 1.45rem; }
-}
-</style>
-.rewatch-ratings small {
-    white-space: nowrap;
-    position: absolute;
-    bottom: 100%;
-    left: 50%;
-    transform: translateX(-50%);
-    padding: .3rem .5rem;
-    border-radius: .4rem;
-    background: #243444;
-    color: #fff;
-    z-index: 2;
 }
