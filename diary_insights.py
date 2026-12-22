@@ -194,6 +194,58 @@ def render_gems(favorites, api_key):
         <tbody>{rows}</tbody></table></div>""")
 
 
+def cinema_personality(films):
+    rated = films.dropna(subset=["Rating"])
+    if len(rated) < 10:
+        return []
+
+    highlights = rated[rated["Rating"].ge(4)]
+    observations = []
+    if not highlights.empty:
+        examples = highlights.sort_values("Rating", ascending=False, kind="stable").head(3)
+        titles = ", ".join(f"{row.Name} ({row.Rating:g} ★)" for row in examples.itertuples())
+        observations.append(("Films you rated highly",
+                             f"You gave {len(highlights)} of {len(rated)} films at least 4 stars. Examples include {titles}."))
+
+    genres = rated.assign(Genre=rated["Genres"].str.split(", ")).explode("Genre").dropna(subset=["Genre"])
+    if genres["Genre"].nunique() >= 2:
+        stats = genres.groupby("Genre")["Rating"].agg(["mean", "size"])
+        stats = stats[stats["size"].ge(5)].sort_values("mean", ascending=False, kind="stable")
+        for genre, row in stats.iterrows():
+            other = rated.loc[~rated.index.isin(genres.index[genres["Genre"].eq(genre)]) & rated["Genres"].notna()]
+            if len(other) < 5 or row["mean"] - other["Rating"].mean() < 0.5:
+                continue
+            examples = genres[genres["Genre"].eq(genre)].sort_values("Rating", ascending=False, kind="stable").head(2)
+            titles = ", ".join(f"{film.Name} ({film.Rating:g} ★)" for film in examples.itertuples())
+            observations.append((f"You rate {genre.lower()} higher",
+                                 f"You averaged {row['mean']:.2f} stars across {int(row['size'])} {genre.lower()} films "
+                                 f"and {other['Rating'].mean():.2f} across {len(other)} films outside that genre. Examples include {titles}."))
+            break
+
+    rewatches = rated[rated["Views"].gt(1)]
+    if len(rewatches) >= 3:
+        examples = rewatches.sort_values(["Views", "Rating"], ascending=False, kind="stable").head(3)
+        titles = ", ".join(f"{row.Name} ({int(row.Views)} viewings, {row.Rating:g} ★)" for row in examples.itertuples())
+        observations.append(("Films you return to",
+                             f"You rewatched {len(rewatches)} of your rated films. Your most watched examples include {titles}."))
+    return observations
+
+
+def render_cinema_personality(films):
+    st.subheader("Cinema Personality", anchor=False)
+    if films["Rating"].count() < 10:
+        st.caption("Rate at least 10 different films to see patterns in your ratings.")
+        return
+    observations = cinema_personality(films)
+    if not observations:
+        st.caption("There’s no clear pattern in your highest ratings, genres, or rewatches yet.")
+        return
+    with st.container(border=True):
+        for heading, description in observations:
+            st.write(f"**{heading}**")
+            st.write(description)
+
+
 def render_profile_insights(profile, diary, context, api_key):
     st.subheader("Taste profile", anchor=False)
     if not api_key:

@@ -8,7 +8,7 @@ import streamlit as st
 from dotenv import load_dotenv
 
 from diary_data import METADATA_COLUMNS, add_known_metadata, film_library, normalize_diary, read_export
-from diary_insights import render_evolution, render_calendar, render_gaps, render_posters, render_profile_insights
+from diary_insights import render_cinema_personality, render_evolution, render_calendar, render_gaps, render_posters, render_profile_insights
 from export_profile import read_profile
 from movie_metadata import MetadataError, apply_matches, fetch_movie_metadata, film_key, flush_movies, parallel_lookup
 from match_review import review_matches
@@ -336,6 +336,7 @@ if overview.open:
 if taste.open:
     with taste:
         render_evolution(df)
+        render_cinema_personality(films)
         render_profile_insights(profile, df, context, api_key)
         st.subheader("Biggest rating differences with TMDB", anchor=False)
         render_gaps(films)

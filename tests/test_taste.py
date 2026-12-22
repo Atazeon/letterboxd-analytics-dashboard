@@ -67,3 +67,19 @@ class TasteTests(unittest.TestCase):
         for result in (recommend(profile, get, mood="Feel-good"),
                        recommend_pair(("a", "b"), [profile, profile], get, mood="Feel-good")):
             self.assertEqual([m["id"] for m in result["movies"]], [4])
+
+    def test_cinema_personality_requires_enough_ratings_and_cites_examples(self):
+        import pandas as pd
+        from diary_insights import cinema_personality
+
+        films = pd.DataFrame({
+            "Name": [f"Film {i}" for i in range(10)],
+            "Rating": [5] * 5 + [3] * 5,
+            "Genres": ["Horror, Thriller"] * 5 + ["Comedy"] * 5,
+            "Views": [2] * 3 + [1] * 7,
+        })
+        self.assertEqual(cinema_personality(films.iloc[:9]), [])
+        observations = dict(cinema_personality(films))
+        self.assertIn("Film 0 (5 ★)", observations["You rate horror higher"])
+        self.assertIn("5.00 stars across 5 horror films", observations["You rate horror higher"])
+        self.assertIn("Film 0 (2 viewings, 5 ★)", observations["Films you return to"])
