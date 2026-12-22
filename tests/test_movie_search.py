@@ -37,20 +37,20 @@ class MovieSearchTests(TestCase):
 
     def test_own_rating_is_visible_but_cannot_change_prediction(self):
         target = movie(1, "Target")
-        history = {2: ("Similar", 2, traits(movie(2, "Similar")))}
+        history = {2: ("Similar", 2, traits(movie(2, "Similar")), None)}
         score, _ = predict_rating(target, history)
         self.assertEqual(score, 2)
-        history[1] = ("Target", 5, traits(target))
+        history[1] = ("Target", 5, traits(target), None)
         repeated, reasons = predict_rating(target, history)
         self.assertEqual(score, repeated)
         self.assertIn("5 ★", reasons[0])
 
     def test_director_outweighs_genre_and_unrelated_films_do_not_count(self):
         target = movie(1, "Target", director=10)
-        history = {2: ("Unrelated", 5, traits(movie(2, "Unrelated", genre=4, director=2)))}
+        history = {2: ("Unrelated", 5, traits(movie(2, "Unrelated", genre=4, director=2)), None)}
         self.assertIsNone(predict_rating(target, history)[0])
-        history[3] = ("Same director", 5, traits(movie(3, "Same director", director=10, genre=3)))
-        history[4] = ("Same genre", 1, traits(movie(4, "Same genre", director=20)))
+        history[3] = ("Same director", 5, traits(movie(3, "Same director", director=10, genre=3)), None)
+        history[4] = ("Same genre", 1, traits(movie(4, "Same genre", director=20)), None)
         score, reasons = predict_rating(target, history)
         self.assertEqual(score, 4)
         self.assertIn("Same director", reasons[0])
@@ -58,17 +58,29 @@ class MovieSearchTests(TestCase):
 
     def test_prediction_uses_full_rating_scale_and_excludes_self(self):
         target = movie(1, "Target")
-        history = {1: ("Target", 5, traits(target))}
+        history = {1: ("Target", 5, traits(target), None)}
         self.assertIsNone(predict_rating(target, history)[0])
         for rating in (0.5, 2, 3.5, 4, 4.5, 5):
-            history[2] = ("Similar", rating, traits(target))
+            history[2] = ("Similar", rating, traits(target), None)
             self.assertEqual(predict_rating(target, history)[0], rating)
 
     def test_weak_genre_match_is_pulled_toward_personal_average(self):
         target = movie(1, "Target")
-        history = {2: ("Similar", 5, traits(movie(2, "Similar", director=2))),
-                   3: ("Other", 1, traits(movie(3, "Other", genre=2, director=3)))}
+        history = {2: ("Similar", 5, traits(movie(2, "Similar", director=2)), None),
+                   3: ("Other", 1, traits(movie(3, "Other", genre=2, director=3)), None)}
         self.assertEqual(predict_rating(target, history)[0], 3.5)
+
+    def test_adjusted_community_prediction_and_fallbacks(self):
+        target = dict(movie(1, "Target"), vote_count=50, vote_average=6)
+        similar = traits(target)
+        history = {i: ("Similar", 4, similar, 4.5) for i in range(2, 7)}
+        self.assertEqual(predict_rating(target, history)[0], 3)
+        history[1] = ("Target", 5, similar, 3)
+        self.assertEqual(predict_rating(target, history)[0], 3)
+        for fields in ({"vote_count": 49}, {"vote_average": 0}, {"vote_average": None}):
+            self.assertEqual(predict_rating(dict(target, **fields), history)[0], 4)
+        history[2] = ("Similar", 4, similar, None)
+        self.assertEqual(predict_rating(target, history)[0], 4)
 
     def test_search_with_remakes_and_no_results(self):
         films = [movie(1, "Dune", 2021), movie(2, "Dune", 1984)]
@@ -78,7 +90,7 @@ class MovieSearchTests(TestCase):
                 return {"results": films if params["query"] == "Dune" else []}
             return films[int(path.split("/")[1]) - 1]
 
-        history = {3: ("Another film", 5, traits(movie(3, "Another film")))}
+        history = {3: ("Another film", 5, traits(movie(3, "Another film")), None)}
         with patch("movie_search.tmdb_get", side_effect=get), patch("movie_search.match_history", return_value=history) as load, \
                 patch("recommendation_ui.public_movie_data", return_value={}), patch.dict("os.environ", {"TMDB_API_KEY": "test"}):
             app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "dashboard.py")).run()

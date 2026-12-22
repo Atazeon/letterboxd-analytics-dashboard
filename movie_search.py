@@ -31,6 +31,13 @@ def traits(movie):
             if group in ("directors", "cast", "genres")}
 
 
+def community_rating(movie):
+    score = movie.get("vote_average")
+    if (movie.get("vote_count") or 0) >= 50 and score and 0 < score <= 10:
+        return score / 2
+    return None
+
+
 def match_history(ratings, get):
     def lookup(film):
         return rated_movie(film["title"], film["year"], get)
@@ -38,7 +45,7 @@ def match_history(ratings, get):
     history = {}
     for film, movie in zip(ratings, parallel_lookup(lookup, ratings)):
         if movie:
-            history.setdefault(movie["id"], (film["title"], film["rating"], traits(movie)))
+            history.setdefault(movie["id"], (film["title"], film["rating"], traits(movie), community_rating(movie)))
     return history
 
 
@@ -47,13 +54,16 @@ def predict_rating(movie, history):
     total = weighted_ratings = 0
     count = 0
     ratings = []
+    differences = []
     closest = None
     reasons = []
-    for identifier, (title, rating, other) in history.items():
+    for identifier, (title, rating, other, community) in history.items():
         if identifier == movie["id"]:
             reasons.append(f"You rated this film {rating:g} ★. That rating is excluded from the prediction.")
             continue
         ratings.append(rating)
+        if community is not None:
+            differences.append(rating - community)
         shared = {group: values.keys() & other[group].keys() for group, values in target.items()}
         if not any(shared.values()):
             continue
@@ -74,6 +84,11 @@ def predict_rating(movie, history):
         return None, reasons + ["No other rated films share a director, lead cast member or genre with this film yet."]
     average = sum(ratings) / len(ratings)
     estimate = (weighted_ratings + 2 * average) / (total + 2)
+    community = community_rating(movie)
+    if community is not None and len(differences) >= 5:
+        adjusted = community + sum(differences) / len(differences)
+        estimate = 0.2 * estimate + 0.8 * min(5, max(0.5, adjusted))
+        reasons.append("Uses TMDB’s average adjusted for how you usually rate films.")
     prediction = int(estimate * 2 + 0.5) / 2
     noun = "film" if count == 1 else "films"
     reasons.append(closest[1])
@@ -114,11 +129,11 @@ def render_movie_search(profile, context, api_key):
         if len(options) > 1:
             movie_id = st.selectbox("Search results", list(options), format_func=options.get, key=f"result_{context}_{query}")
         movie = get(f"movie/{movie_id}", append_to_response="credits,alternative_titles,keywords,release_dates")
-        cached = st.session_state.get("movie_match_history")
+        cached = st.session_state.get("prediction_history")
         if not cached or cached[0] != context:
             with st.spinner("Comparing your ratings…"):
                 cached = (context, match_history(profile["rated"], get))
-                st.session_state["movie_match_history"] = cached
+                st.session_state["prediction_history"] = cached
         prediction, reasons = predict_rating(movie, cached[1])
         if movie_id not in cached[1]:
             if watched_movie(movie, watched_index(profile["watched"])):
@@ -130,6 +145,6 @@ def render_movie_search(profile, context, api_key):
         card = movie_card(movie, None, api_key, region, prediction=prediction)
         st.html(f'<div class="search-result">{card}</div>')
         if prediction is not None:
-            st.caption("Shared directors and cast carry more weight than genres. With fewer close matches, the estimate stays closer to your average.")
+            st.caption("Similar films are weighted by director, cast and genre. When available, the adjusted TMDB score accounts for 80% of the prediction.")
     except MetadataError as error:
         st.warning(str(error))
