@@ -7,7 +7,7 @@ from zipfile import BadZipFile, ZipFile
 import psycopg
 from psycopg.types.json import Jsonb
 
-from diary_data import MAX_BYTES
+from diary_data import MAX_BYTES, export_files
 
 
 def username_key(username):
@@ -21,12 +21,16 @@ def export_account(content):
         raise ValueError("Choose an export smaller than 20 MB.")
     try:
         with ZipFile(io.BytesIO(content)) as archive:
-            members = [item for item in archive.infolist() if item.filename == "profile.csv"]
-            if len(members) != 1 or members[0].file_size > 65536:
-                raise ValueError("Upload the complete Letterboxd export ZIP, including profile.csv.")
+            members = export_files(archive).get("profile.csv", [])
+            if not members:
+                raise ValueError("Your diary loaded, but saving requires profile.csv in the same folder as diary.csv. Try the original ZIP from Letterboxd.")
+            if len(members) > 1:
+                raise ValueError("Multiple profile.csv files were found beside diary.csv. Upload one Letterboxd export.")
+            if members[0].file_size > 65536:
+                raise ValueError("The profile.csv file exceeds the 64 KB limit.")
             with archive.open(members[0]) as stream:
                 rows = list(csv.DictReader(io.StringIO(stream.read(65537).decode("utf-8-sig"))))
-    except (BadZipFile, UnicodeError, RuntimeError, OSError, NotImplementedError) as error:
+    except (BadZipFile, UnicodeError, RuntimeError, OSError, NotImplementedError, csv.Error) as error:
         raise ValueError("The export profile could not be read.") from error
     if len(rows) != 1:
         raise ValueError("The export must have one account in profile.csv.")

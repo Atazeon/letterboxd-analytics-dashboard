@@ -3,17 +3,48 @@ import unittest
 from unittest.mock import MagicMock, patch
 from zipfile import ZipFile
 
-from saved_profiles import ProfileStore, export_username
+from saved_profiles import ProfileStore, export_account, export_username
 
 
 class SavedProfileTests(unittest.TestCase):
     def test_username_comes_from_profile_file(self):
         buffer = io.BytesIO()
         with ZipFile(buffer, "w") as archive:
+            archive.writestr("diary.csv", "Name,Year,Rating,Watched Date\n")
             archive.writestr("profile.csv", "Username,Email\nExample_User,private@example.com\n")
         self.assertEqual(export_username(buffer.getvalue()), "example_user")
         with self.assertRaises(ValueError):
             export_username(b"not a zip")
+
+    def test_nested_export_uses_only_the_diary_folder(self):
+        from diary_data import read_export
+        from export_profile import read_profile
+
+        for folder in ("export/", "folder/export/", "export\\"):
+            buffer = io.BytesIO()
+            with ZipFile(buffer, "w") as archive:
+                archive.writestr(folder + "Diary.CSV", "Name,Year,Rating,Watched Date\nArrival,2016,5,2026-01-01\n")
+                archive.writestr(folder + "Profile.CSV", "Username,Location\nExample,Canada\n")
+                archive.writestr(folder + "watchlist.csv", "Name,Year\nDune,1984\n")
+                archive.writestr("profile.csv", "Username\nWrong\n")
+                archive.writestr("__MACOSX/export/diary.csv", "ignored")
+            content = buffer.getvalue()
+            self.assertEqual(export_account(content), ("example", "Canada"))
+            diary = read_export(content, "export.zip")
+            profile = read_profile(content, "export.zip", diary)
+            self.assertEqual(profile["watchlist"][0]["title"], "Dune")
+
+    def test_profile_errors_are_specific(self):
+        for files, error in [({}, "same folder"), ({"profile.csv": "a", "PROFILE.CSV": "b"}, "Multiple"),
+                             ({"profile.csv": "x" * 65537}, "64 KB")]:
+            buffer = io.BytesIO()
+            with ZipFile(buffer, "w") as archive:
+                archive.writestr("export/diary.csv", "Name,Year,Rating,Watched Date\n")
+                archive.writestr("deleted/profile.csv", "Username\nWrong\n")
+                for name, body in files.items():
+                    archive.writestr("export/" + name, body)
+            with self.assertRaisesRegex(ValueError, error):
+                export_username(buffer.getvalue())
 
     def test_save_omits_private_watchlist_and_dates(self):
         store = ProfileStore("unused")
@@ -48,11 +79,13 @@ class SavedProfileTests(unittest.TestCase):
         from datetime import datetime, timezone
         from pathlib import Path
         from streamlit.testing.v1 import AppTest
-        from test_upload import Upload, HEADER
+        from test_upload import HEADER
 
-        upload = Upload((HEADER + "Arrival,2016,5,2026-01-01\n").encode())
-        with ZipFile(upload, "a") as archive:
-            archive.writestr("profile.csv", "Username\nExample\n")
+        upload = io.BytesIO()
+        upload.name = "letterboxd.zip"
+        with ZipFile(upload, "w") as archive:
+            archive.writestr("export/diary.csv", HEADER + "Arrival,2016,5,2026-01-01\n")
+            archive.writestr("export/profile.csv", "Username\nExample\n")
         store = MagicMock()
         old = datetime(2025, 1, 1, tzinfo=timezone.utc)
         new = datetime(2026, 1, 1, tzinfo=timezone.utc)

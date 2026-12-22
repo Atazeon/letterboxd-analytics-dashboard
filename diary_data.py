@@ -11,13 +11,19 @@ MAX_BYTES = 20 * 1024 * 1024
 METADATA_COLUMNS = ["Runtime", "Genres", "Poster_URL", "TMDB_Rating", "Language"]
 
 
-def active_export_members(archive):
+def export_files(archive):
     ignored = {"deleted", "orphaned", "__macosx"}
-    return [
-        item for item in archive.infolist()
-        if not item.is_dir()
-        and not any(part.lower() in ignored for part in PurePosixPath(item.filename).parts[:-1])
-    ]
+    files = {}
+    for item in archive.infolist():
+        path = PurePosixPath(item.filename.replace("\\", "/"))
+        if item.is_dir() or any(part.lower() in ignored for part in path.parts[:-1]):
+            continue
+        files.setdefault(path.name.lower(), []).append((path.parent, item))
+    diaries = files.get("diary.csv", [])
+    if len(diaries) != 1:
+        raise ValueError("The ZIP must contain one diary.csv. Upload the original Letterboxd ZIP.")
+    folder = diaries[0][0]
+    return {name: [item for parent, item in entries if parent == folder] for name, entries in files.items()}
 
 
 def read_export(content, filename, allow_empty=False):
@@ -26,13 +32,7 @@ def read_export(content, filename, allow_empty=False):
     if filename.lower().endswith(".zip"):
         try:
             with ZipFile(BytesIO(content)) as archive:
-                candidates = [
-                    item for item in active_export_members(archive)
-                    if PurePosixPath(item.filename).name.lower() == "diary.csv"
-                ]
-                if len(candidates) != 1:
-                    raise ValueError("The ZIP must contain one diary.csv. Upload the original Letterboxd ZIP.")
-                member = candidates[0]
+                member = export_files(archive)["diary.csv"][0]
                 if member.file_size > MAX_BYTES:
                     raise ValueError("The diary inside this ZIP is larger than 20 MB.")
                 with archive.open(member) as stream:

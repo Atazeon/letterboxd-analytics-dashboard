@@ -1,10 +1,9 @@
 from io import BytesIO
-from pathlib import PurePosixPath
 from zipfile import BadZipFile, ZipFile
 
 import pandas as pd
 
-from diary_data import MAX_BYTES, active_export_members
+from diary_data import MAX_BYTES, export_files
 from movie_metadata import title_key
 
 
@@ -55,14 +54,10 @@ def read_profile(content, filename, diary):
     tables = {}
     try:
         with ZipFile(BytesIO(content)) as archive:
-            active = active_export_members(archive)
-            diaries = [item for item in active if PurePosixPath(item.filename).name.lower() == "diary.csv"]
-            if len(diaries) != 1:
-                raise ValueError("The ZIP must contain one active diary.csv.")
-            folder = PurePosixPath(diaries[0].filename).parent
+            files = export_files(archive)
             total = 0
             for name in ("ratings.csv", "watched.csv", "watchlist.csv"):
-                members = [item for item in active if PurePosixPath(item.filename).parent == folder and PurePosixPath(item.filename).name.lower() == name]
+                members = files.get(name, [])
                 if len(members) > 1:
                     raise ValueError(f"The export contains more than one {name}.")
                 if not members:
