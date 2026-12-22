@@ -42,27 +42,27 @@ def match_history(ratings, get):
     return history
 
 
-def taste_match(movie, history):
+def predict_rating(movie, history):
     target = traits(movie)
-    total = positive = 0
-    count = liked = 0
+    total = weighted_ratings = 0
+    count = 0
+    ratings = []
     closest = None
     reasons = []
     for identifier, (title, rating, other) in history.items():
         if identifier == movie["id"]:
-            reasons.append(f"Your rating is {rating:g} ★. This film is excluded from the match.")
+            reasons.append(f"You rated this film {rating:g} ★. That rating is excluded from the prediction.")
             continue
+        ratings.append(rating)
         shared = {group: values.keys() & other[group].keys() for group, values in target.items()}
         if not any(shared.values()):
             continue
         genres = target["genres"].keys() | other["genres"].keys()
-        weight = len(shared["genres"]) / max(1, len(genres))
+        weight = (len(shared["genres"]) / max(1, len(genres))) ** 2
         weight += 3 * bool(shared["directors"]) + 1.5 * len(shared["cast"])
         count += 1
         total += weight
-        if rating >= 4:
-            positive += weight
-            liked += 1
+        weighted_ratings += weight * rating
         if closest is None or weight > closest[0]:
             group = next(key for key in ("directors", "cast", "genres") if shared[key])
             names = ", ".join(sorted(target[group][key] for key in shared[group]))
@@ -70,14 +70,15 @@ def taste_match(movie, history):
             closest = weight, f"{link} {names} · You rated {title} {rating:g} ★."
     if not count:
         if not history:
-            return None, ["No ratings matched TMDB yet. A match needs ratings for other films."]
+            return None, ["No ratings matched TMDB yet. A prediction needs ratings for other films."]
         return None, reasons + ["No other rated films share a director, lead cast member or genre with this film yet."]
-    score = round(100 * (positive + 1) / (total + 2))
+    average = sum(ratings) / len(ratings)
+    estimate = (weighted_ratings + 2 * average) / (total + 2)
+    prediction = int(estimate * 2 + 0.5) / 2
     noun = "film" if count == 1 else "films"
-    reasons.append(f"You gave 4 stars or more to {liked} of {count} similar {noun}.")
     reasons.append(closest[1])
     reasons.append(f"{confidence(count)} confidence based on {count} related {noun}.")
-    return score, reasons
+    return prediction, reasons
 
 
 @st.fragment
@@ -90,7 +91,7 @@ def render_movie_search(profile, context, api_key):
         field, button = st.columns([4, 1], vertical_alignment="bottom")
         query = field.text_input("Movie title", key=f"search_title_{context}", placeholder="Try Dune or Dune (1984)", label_visibility="collapsed").strip()
         submitted = button.form_submit_button("Search", width="stretch")
-        st.caption("See how closely a film matches your taste, even if you’ve already watched it.")
+        st.caption("See what you might rate a film based on your past ratings.")
     if submitted:
         st.session_state["movie_query"] = (context, query)
     saved = st.session_state.get("movie_query")
@@ -118,7 +119,7 @@ def render_movie_search(profile, context, api_key):
             with st.spinner("Comparing your ratings…"):
                 cached = (context, match_history(profile["rated"], get))
                 st.session_state["movie_match_history"] = cached
-        score, reasons = taste_match(movie, cached[1])
+        prediction, reasons = predict_rating(movie, cached[1])
         if movie_id not in cached[1]:
             if watched_movie(movie, watched_index(profile["watched"])):
                 reasons.insert(0, "Already watched.")
@@ -126,9 +127,9 @@ def render_movie_search(profile, context, api_key):
                 reasons.insert(0, "On your watchlist.")
         movie = {**movie, "age_rating": movie_age_rating(movie)[1], "reasons": reasons}
         region = st.session_state.get("preferred_streaming", {}).get("region")
-        card = movie_card(movie, None, api_key, region, match_score=score)
+        card = movie_card(movie, None, api_key, region, prediction=prediction)
         st.html(f'<div class="search-result">{card}</div>')
-        if score is not None:
-            st.caption("The match weighs shared directors and cast more than genres. Limited overlap pulls the score toward 50%.")
+        if prediction is not None:
+            st.caption("Shared directors and cast carry more weight than genres. With fewer close matches, the estimate stays closer to your average.")
     except MetadataError as error:
         st.warning(str(error))

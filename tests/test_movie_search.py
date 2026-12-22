@@ -5,7 +5,7 @@ from unittest.mock import Mock, patch
 from streamlit.testing.v1 import AppTest
 
 from movie_metadata import find_movie, rated_movie
-from movie_search import search_movies, taste_match, traits
+from movie_search import search_movies, predict_rating, traits
 from test_recommendations import movie
 
 
@@ -35,26 +35,40 @@ class MovieSearchTests(TestCase):
         short.update(vote_count=3500, popularity=40)
         self.assertEqual(find_movie("Obsession", 2025, get)["id"], 1)
 
-    def test_own_rating_is_visible_but_cannot_increase_match(self):
+    def test_own_rating_is_visible_but_cannot_change_prediction(self):
         target = movie(1, "Target")
         history = {2: ("Similar", 2, traits(movie(2, "Similar")))}
-        score, _ = taste_match(target, history)
-        self.assertLess(score, 50)
+        score, _ = predict_rating(target, history)
+        self.assertEqual(score, 2)
         history[1] = ("Target", 5, traits(target))
-        repeated, reasons = taste_match(target, history)
+        repeated, reasons = predict_rating(target, history)
         self.assertEqual(score, repeated)
         self.assertIn("5 ★", reasons[0])
 
     def test_director_outweighs_genre_and_unrelated_films_do_not_count(self):
         target = movie(1, "Target", director=10)
         history = {2: ("Unrelated", 5, traits(movie(2, "Unrelated", genre=4, director=2)))}
-        self.assertIsNone(taste_match(target, history)[0])
+        self.assertIsNone(predict_rating(target, history)[0])
         history[3] = ("Same director", 5, traits(movie(3, "Same director", director=10, genre=3)))
         history[4] = ("Same genre", 1, traits(movie(4, "Same genre", director=20)))
-        score, reasons = taste_match(target, history)
-        self.assertGreater(score, 50)
-        self.assertIn("1 of 2", reasons[0])
-        self.assertIn("Same director", reasons[1])
+        score, reasons = predict_rating(target, history)
+        self.assertEqual(score, 4)
+        self.assertIn("Same director", reasons[0])
+        self.assertIn("2 related films", reasons[1])
+
+    def test_prediction_uses_full_rating_scale_and_excludes_self(self):
+        target = movie(1, "Target")
+        history = {1: ("Target", 5, traits(target))}
+        self.assertIsNone(predict_rating(target, history)[0])
+        for rating in (0.5, 2, 3.5, 4, 4.5, 5):
+            history[2] = ("Similar", rating, traits(target))
+            self.assertEqual(predict_rating(target, history)[0], rating)
+
+    def test_weak_genre_match_is_pulled_toward_personal_average(self):
+        target = movie(1, "Target")
+        history = {2: ("Similar", 5, traits(movie(2, "Similar", director=2))),
+                   3: ("Other", 1, traits(movie(3, "Other", genre=2, director=3)))}
+        self.assertEqual(predict_rating(target, history)[0], 3.5)
 
     def test_search_with_remakes_and_no_results(self):
         films = [movie(1, "Dune", 2021), movie(2, "Dune", 1984)]
@@ -77,11 +91,11 @@ class MovieSearchTests(TestCase):
                 self.assertFalse(app.exception)
 
             search("Dune")
-            self.assertTrue(any("Taste match" in h.value and "Dune (2021)" in h.value for h in app.get("html")))
+            self.assertTrue(any("Predicted rating" in h.value and "5 / 5 ★" in h.value and "Dune (2021)" in h.value for h in app.get("html")))
             next(box for box in app.selectbox if box.label == "Search results").select(2).run()
             self.assertFalse(app.exception)
             self.assertTrue(any("Dune (1984)" in h.value for h in app.get("html")))
             load.assert_called_once()
             search("Missing")
             self.assertTrue(any("No films found" in m.value for m in app.info))
-            self.assertFalse(any("Taste match" in h.value for h in app.get("html")))
+            self.assertFalse(any("Predicted rating" in h.value for h in app.get("html")))

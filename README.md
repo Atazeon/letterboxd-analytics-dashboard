@@ -17,7 +17,7 @@ Explore your viewing history, find your next film, or pick something to watch wi
 - **Discover** lets you search for a movie or select **Find recommendations**. Use **Not interested** or **Seen it** to hide picks in this browser.
 - **Movie Night** compares two saved profiles and recommends films for both of you.
 
-Under **Discover**, search for a title like `Dune` and choose the version you want, or enter `Dune (1984)` directly. **Taste match** estimates how often you gave similar films at least 4 stars. It gives shared directors and cast more weight than shared genres. A small sample pulls the percentage toward 50%. Your own rating for the selected film is excluded. If there’s no overlap, the app skips the score.
+Under **Discover**, search for a title like `Dune` and choose the version you want, or enter `Dune (1984)` directly. **Predicted rating** estimates what you might give the film, rounded to the nearest half star. It uses your ratings for films that share a director, cast member or genre. Directors and cast carry more weight than genres. Your average rating helps keep estimates stable when there are few close matches. If you’ve already rated the film, you’ll see your actual rating alongside the prediction. The app excludes that film from both calculations and skips the estimate if no other films overlap.
 
 **Random unwatched watchlist pick** uses your mood, age and streaming filters. Choose a country for availability. The picker skips hidden films, upcoming releases and sequels whose first film you haven't seen.
 
