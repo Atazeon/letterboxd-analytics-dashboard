@@ -82,6 +82,23 @@ class MovieSearchTests(TestCase):
         history[2] = ("Similar", 4, similar, None)
         self.assertEqual(predict_rating(target, history)[0], 4)
 
+    def test_theme_adjustment_uses_personal_gaps_and_excludes_target(self):
+        target = dict(movie(1, "Target"), vote_average=6)
+        ordinary = traits(target)
+        target["keywords"] = {"keywords": [{"id": 7, "name": "time loop"}]}
+        themed = traits(target)
+        history = {i: ("Other", 3, ordinary, 3) for i in range(2, 6)}
+        history[6] = ("Related", 3, themed, 1)
+        self.assertEqual(predict_rating(target, history)[0], 4.5)
+        history[1] = ("Target", 1, themed, 5)
+        self.assertEqual(predict_rating(target, history)[0], 4.5)
+        history[6] = ("Related", 3, themed, 5)
+        self.assertEqual(predict_rating(target, history)[0], 1.5)
+        history[6] = ("Related", 3, themed, None)
+        self.assertEqual(predict_rating(target, history)[0], 3)
+        history[6] = ("Other", 3, ordinary, 5)
+        self.assertEqual(predict_rating(target, history)[0], 2.5)
+
     def test_search_with_remakes_and_no_results(self):
         films = [movie(1, "Dune", 2021), movie(2, "Dune", 1984)]
 

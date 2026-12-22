@@ -10,7 +10,7 @@ import requests
 from cachetools import TTLCache, cached
 
 
-RATED_FIELDS = "credits,recommendations,similar"
+RATED_FIELDS = "credits,recommendations,similar,keywords"
 _requests = BoundedSemaphore(4)
 _worker = local()
 _SEARCH_FIELDS = {"id", "title", "original_title", "release_date", "genre_ids", "popularity", "vote_count", "vote_average"}

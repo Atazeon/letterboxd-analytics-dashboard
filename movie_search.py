@@ -27,8 +27,10 @@ def movie_label(movie):
 
 
 def traits(movie):
-    return {group: dict(values) for group, values in features(movie).items()
-            if group in ("directors", "cast", "genres")}
+    groups = {group: dict(values) for group, values in features(movie).items()
+              if group in ("directors", "cast", "genres")}
+    groups["keywords"] = {k["id"] for k in movie.get("keywords", {}).get("keywords", [])}
+    return groups
 
 
 def community_rating(movie):
@@ -55,6 +57,7 @@ def predict_rating(movie, history):
     count = 0
     ratings = []
     differences = []
+    theme_weight = theme_difference = 0
     closest = None
     reasons = []
     for identifier, (title, rating, other, community) in history.items():
@@ -62,13 +65,21 @@ def predict_rating(movie, history):
             reasons.append(f"You rated this film {rating:g} ★. That rating is excluded from the prediction.")
             continue
         ratings.append(rating)
+        shared = {group: target[group].keys() & other[group].keys() for group in ("directors", "cast", "genres")}
+        genres = target["genres"].keys() | other["genres"].keys()
+        genre_overlap = len(shared["genres"]) / max(1, len(genres))
         if community is not None:
-            differences.append(rating - community)
-        shared = {group: values.keys() & other[group].keys() for group, values in target.items()}
+            difference = rating - community
+            differences.append(difference)
+            common = target["keywords"] & other["keywords"]
+            if common:
+                overlap = len(common) / len(target["keywords"] | other["keywords"])
+                weight = 4 * overlap * (1 + genre_overlap)
+                theme_difference += weight * difference
+                theme_weight += weight
         if not any(shared.values()):
             continue
-        genres = target["genres"].keys() | other["genres"].keys()
-        weight = (len(shared["genres"]) / max(1, len(genres))) ** 2
+        weight = genre_overlap ** 2
         weight += 3 * bool(shared["directors"]) + 1.5 * len(shared["cast"])
         count += 1
         total += weight
@@ -85,11 +96,14 @@ def predict_rating(movie, history):
     average = sum(ratings) / len(ratings)
     estimate = (weighted_ratings + 2 * average) / (total + 2)
     community = community_rating(movie)
+    usual_gap = sum(differences) / len(differences) if differences else 0
     if community is not None and len(differences) >= 5:
-        adjusted = community + sum(differences) / len(differences)
+        adjusted = community + usual_gap
         estimate = 0.2 * estimate + 0.8 * min(5, max(0.5, adjusted))
         reasons.append("Uses TMDB’s average adjusted for how you usually rate films.")
-    prediction = int(estimate * 2 + 0.5) / 2
+    if theme_weight:
+        estimate += (theme_difference - theme_weight * usual_gap) / (theme_weight + 5)
+    prediction = int(min(5, max(0.5, estimate)) * 2 + 0.5) / 2
     noun = "film" if count == 1 else "films"
     reasons.append(closest[1])
     reasons.append(f"{confidence(count)} confidence based on {count} related {noun}.")
@@ -145,6 +159,6 @@ def render_movie_search(profile, context, api_key):
         card = movie_card(movie, None, api_key, region, prediction=prediction)
         st.html(f'<div class="search-result">{card}</div>')
         if prediction is not None:
-            st.caption("Similar films are weighted by director, cast and genre. When available, the adjusted TMDB score accounts for 80% of the prediction.")
+            st.caption("Your ratings for films with similar themes help refine the estimate based on directors, cast and genres.")
     except MetadataError as error:
         st.warning(str(error))

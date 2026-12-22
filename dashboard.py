@@ -23,10 +23,10 @@ load_dotenv(Path(__file__).with_name(".env"))
 st.set_page_config(page_title="Letterboxd Analytics", layout="wide")
 st.html(Path(__file__).with_name("dashboard.css").read_text())
 st.title("Letterboxd Analytics")
-if st.session_state.get("matcher_version") != 2:
+if st.session_state.get("matcher_version") != 3:
     for key in ("favorite_details", "diary_metadata", "prediction_history", "movie_pair", "recommendations", "random_pick"):
         st.session_state.pop(key, None)
-    st.session_state["matcher_version"] = 2
+    st.session_state["matcher_version"] = 3
 
 opened = "diary_source" in st.session_state
 if not opened:
