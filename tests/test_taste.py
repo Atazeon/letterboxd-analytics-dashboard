@@ -83,3 +83,13 @@ class TasteTests(unittest.TestCase):
         self.assertIn("Film 0 (5 ★)", observations["You rate horror higher"])
         self.assertIn("5.00 stars across 5 horror films", observations["You rate horror higher"])
         self.assertIn("Film 0 (2 viewings, 5 ★)", observations["Films you return to"])
+
+    def test_rating_personality_uses_only_films_with_both_ratings(self):
+        import pandas as pd
+        from diary_insights import rating_personality
+
+        for rating, gap, label in [(4, 0.25, "Generous"), (3.5, -0.25, "Harsh"), (3.75, 0, "Close to average")]:
+            films = pd.DataFrame({"Rating": [rating] * 10 + [5, None, 1],
+                                  "TMDB_Rating": [7.5] * 10 + [0, 10, "missing"]})
+            self.assertEqual(rating_personality(films), (10, 12, gap, label))
+            self.assertEqual(rating_personality(films.iloc[1:]), (9, 11, None, None))

@@ -20,6 +20,36 @@ def rating_gaps(frame):
     ).head(10)
 
 
+def rating_personality(frame):
+    rated = frame.dropna(subset=["Rating"])
+    community = pd.to_numeric(rated["TMDB_Rating"], errors="coerce")
+    matched = community.between(0, 10, inclusive="right")
+    count = int(matched.sum())
+    if count < 10:
+        return count, len(rated), None, None
+
+    gap = round((rated.loc[matched, "Rating"] - community[matched] / 2).mean(), 2)
+    if gap >= 0.25:
+        label = "Generous"
+    elif gap <= -0.25:
+        label = "Harsh"
+    else:
+        label = "Close to average"
+    return count, len(rated), gap, label
+
+
+def render_rating_personality(films):
+    st.subheader("Rating Personality", anchor=False)
+    matched, total, gap, label = rating_personality(films)
+    if label is None:
+        st.caption(f"At least 10 films need both ratings. {matched} of your {total} rated films have a TMDB average.")
+        return
+    with st.container(border=True):
+        st.write(f"**{label}**")
+        st.write(f"Your average difference from TMDB is **{gap:+.2f} stars** on a five-star scale.")
+        st.caption(f"Compared {matched} of your {total} rated films. A gap smaller than 0.25 stars in either direction counts as close to average.")
+
+
 def render_gaps(frame):
     films = rating_gaps(frame)
     if films.empty:
