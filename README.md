@@ -33,9 +33,9 @@ You can set a maximum age rating, include or exclude watchlist films, and allow 
 
 After opening your ZIP, expand **Save this profile** and select **Save profile**. The app reads your Letterboxd username from the export. Anyone who knows that username can load the saved diary, including watched dates, and use the profile’s ratings, watched history, and watchlist for recommendations.
 
-To return later, enter your username in **Saved Letterboxd username** and select **Open diary**. To update a saved profile, upload a fresh ZIP with the same username and enter your management key. The update preview counts additions and removals separately for watched films, ratings, and watchlist entries. It also shows how many ratings changed. Older ZIPs require confirmation. The app compares the UTC dates in the export filenames, falling back to the most recent diary entries when either timestamp is missing. Keep the management key shown on the first save. Use it under **Manage profile** to restore the previous version or delete the profile. A save with different film data replaces the single backup. Restoring uses up that backup.
+To return later, enter your username in **Saved Letterboxd username** and select **Open diary**. To update it, upload a new ZIP with the same username, review the changes and select **Save profile**. Older exports require confirmation.
 
-Save the one-time recovery code separately from your key. Under **Manage profile → Replace keys**, either credential generates a new pair and invalidates both old codes. If you saved a profile before recovery codes existed, use your original management key to set up recovery. Without either credential, there is no self-service reset. The first save reserves the username but cannot verify ownership of the Letterboxd account.
+The username in a ZIP is editable. Anyone who supplies a matching ZIP can overwrite the profile. You can undo your latest save from **Save this profile** in the same session until another save replaces it. Opening a username alone gives no restore or delete controls.
 
 Choose a country in the recommendation or Movie Night filters, then open **Where to watch** on each card for JustWatch listings. Select **My streaming services** to limit picks to those services. Select **Show free and free with ads movies** to include free viewing options. If there aren’t enough matches, select **Include rentals**. The app remembers your country and services in the same browser. JustWatch supplies regional plan information. If it’s unavailable, the service list uses built-in exclusions.
 
@@ -87,7 +87,7 @@ For Streamlit Community Cloud, use `dashboard.py` as the entry point and configu
 
 To refresh the bundled example, replace `diary.csv` and `example-export.zip` with matching data, then run `python api_test.py` to regenerate `final_enriched_diary.csv` and `example-watched.csv`.
 
-GitHub Actions runs the tests on pushes and pull requests with a temporary PostgreSQL database. Set TEST_DATABASE_URL to a disposable local database to include the recovery test locally.
+GitHub Actions runs the tests on pushes and pull requests with a temporary PostgreSQL database. Set TEST_DATABASE_URL to a disposable local database to include the saved profile tests locally.
 
 ```bash
 python -m unittest discover -s tests -v

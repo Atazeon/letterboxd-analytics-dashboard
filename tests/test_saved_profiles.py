@@ -3,7 +3,7 @@ import unittest
 from unittest.mock import MagicMock, patch
 from zipfile import ZipFile
 
-from saved_profiles import ProfileStore, export_username, key_digest
+from saved_profiles import ProfileStore, export_username
 
 
 class SavedProfileTests(unittest.TestCase):
@@ -15,19 +15,16 @@ class SavedProfileTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             export_username(b"not a zip")
 
-    def test_save_stores_digest_and_omits_private_watchlist_and_dates(self):
+    def test_save_omits_private_watchlist_and_dates(self):
         store = ProfileStore("unused")
         connection = MagicMock()
         db = connection.__enter__.return_value
         db.execute.return_value.fetchone.return_value = (True,)
         film = {"title": "Arrival", "year": 2016, "rating": 5, "date": "2026-01-01"}
         with patch.object(store, "connect", return_value=connection):
-            key = store.save("example", {"rated": [film], "watched": [film], "watchlist": [film]}, False)
-        username, digest, films, _, _, comparison = db.execute.call_args.args[1]
+            store.save("example", {"rated": [film], "watched": [film], "watchlist": [film]}, False)
+        username, films = db.execute.call_args.args[1]
         self.assertEqual(username, "example")
-        self.assertEqual(digest, key_digest(key))
-        self.assertNotEqual(digest, key)
-        self.assertEqual(comparison, digest)
         self.assertEqual(films.obj["watchlist"], [])
         self.assertEqual(films.obj["watched"][0]["date"], "")
         self.assertEqual(films.obj["rated"][0]["rating"], 5)
@@ -43,24 +40,44 @@ class SavedProfileTests(unittest.TestCase):
         ]
         with patch.object(store, "connect", return_value=connection):
             store.save("example", {"rated": rated}, False)
-        films = db.execute.call_args.args[1][2].obj["rated"]
+        films = db.execute.call_args.args[1][1].obj["rated"]
         self.assertEqual([film["title"] for film in films], ["Newer", "Older"])
         self.assertTrue(all(film["date"] == "" for film in films))
 
-    def test_replacing_profile_does_not_issue_a_new_deletion_key(self):
-        store = ProfileStore("unused")
-        connection = MagicMock()
-        db = connection.__enter__.return_value
-        db.execute.return_value.fetchone.return_value = (False,)
-        with patch.object(store, "connect", return_value=connection):
-            self.assertIsNone(store.save("EXAMPLE", {}, False))
-            statement, params = db.execute.call_args.args
-            self.assertEqual(params[0], "example")
-            self.assertIn("ON CONFLICT (username) DO UPDATE", statement)
-            self.assertNotIn("management_digest =", statement.split("WHERE")[0])
-            db.execute.return_value.fetchone.return_value = None
-            self.assertFalse(store.delete("example", "wrong-key"))
+    def test_upload_updates_without_credentials_and_allows_undo(self):
+        from datetime import datetime, timezone
+        from pathlib import Path
+        from streamlit.testing.v1 import AppTest
+        from test_upload import Upload, HEADER
 
+        upload = Upload((HEADER + "Arrival,2016,5,2026-01-01\n").encode())
+        with ZipFile(upload, "a") as archive:
+            archive.writestr("profile.csv", "Username\nExample\n")
+        store = MagicMock()
+        old = datetime(2025, 1, 1, tzinfo=timezone.utc)
+        new = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        profile = {"watched": [], "rated": [], "watchlist": []}
+        store.load.return_value = profile, old
+
+        def save(*args, **kwargs):
+            store.load.return_value = args[1], new
+            return new
+
+        store.save.side_effect = save
+        self.enterContext(patch("streamlit.file_uploader", return_value=upload))
+        self.enterContext(patch("saved_profile_ui.profile_store", return_value=store))
+        self.enterContext(patch.dict("os.environ", {"TMDB_API_KEY": ""}))
+        app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "dashboard.py")).run()
+        next(b for b in app.button if b.label == "Open diary").click().run()
+        self.assertFalse(app.exception)
+        self.assertFalse(any(t.type == "password" or "key" in t.label.lower() for t in app.text_input))
+        next(b for b in app.button if b.label == "Save profile").click().run()
+        self.assertFalse(app.exception)
+        self.assertEqual(store.save.call_args.kwargs["expected_update"], old)
+        self.assertTrue(any(s.value == "Saved example." for s in app.success))
+        next(b for b in app.button if b.label == "Undo last update").click().run()
+        store.undo_save.assert_called_once_with("example", new, False)
+        self.assertFalse(app.exception)
 
     def test_saved_diary_and_recommendations_share_the_page(self):
         from datetime import datetime, timezone

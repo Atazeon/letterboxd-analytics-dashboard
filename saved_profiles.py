@@ -1,8 +1,6 @@
 import csv
-import hashlib
 import io
 import re
-import secrets
 from datetime import datetime
 from zipfile import BadZipFile, ZipFile
 
@@ -63,10 +61,6 @@ def older_export_warning(timestamp, diary, saved):
     return None
 
 
-def key_digest(key):
-    return hashlib.sha256(key.strip().encode()).hexdigest()
-
-
 class ProfileStore:
     def __init__(self, url):
         self.url = url
@@ -79,7 +73,6 @@ class ProfileStore:
             db.execute("""
                 CREATE TABLE IF NOT EXISTS letterboxd_profiles (
                     username TEXT PRIMARY KEY,
-                    management_digest TEXT NOT NULL,
                     films JSONB NOT NULL,
                     updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
                 )
@@ -87,7 +80,18 @@ class ProfileStore:
 
             db.execute("ALTER TABLE letterboxd_profiles ADD COLUMN IF NOT EXISTS previous_films JSONB")
 
-            db.execute("ALTER TABLE letterboxd_profiles ADD COLUMN IF NOT EXISTS recovery_digest TEXT")
+            db.execute("""
+                DO $$
+                BEGIN
+                    IF EXISTS (
+                        SELECT 1 FROM pg_attribute
+                        WHERE attrelid = 'letterboxd_profiles'::regclass
+                        AND attname = 'management_digest' AND attnotnull
+                    ) THEN
+                        ALTER TABLE letterboxd_profiles ALTER COLUMN management_digest DROP NOT NULL;
+                    END IF;
+                END $$;
+            """)
 
     def load(self, username):
         with self.connect() as db:
@@ -96,7 +100,7 @@ class ProfileStore:
                 (username_key(username),),
             ).fetchone()
 
-    def save(self, username, profile, share_watchlist, diary=None, exported_at=None, management_key="", recovery_code=None):
+    def save(self, username, profile, share_watchlist, diary=None, exported_at=None, expected_update=None):
         films = {
             group: [
                 {"title": film["title"], "year": film["year"],
@@ -110,51 +114,34 @@ class ProfileStore:
             films["diary"] = diary
         if exported_at:
             films["exported_at"] = exported_at
-        key = secrets.token_urlsafe(32)
-        digest = key_digest(key)
+        name = username_key(username)
         with self.connect() as db:
-            created = db.execute("""
-                INSERT INTO letterboxd_profiles (username, management_digest, films, recovery_digest)
-                VALUES (%s, %s, %s, %s)
-                ON CONFLICT (username) DO UPDATE
-                SET previous_films = CASE
-                        WHEN (letterboxd_profiles.films - 'exported_at') IS DISTINCT FROM (EXCLUDED.films - 'exported_at')
-                        THEN letterboxd_profiles.films
-                        ELSE letterboxd_profiles.previous_films
-                    END,
-                    films = EXCLUDED.films, updated_at = now()
-                WHERE letterboxd_profiles.management_digest = %s
-                RETURNING management_digest = %s
-            """, (username_key(username), digest, Jsonb(films),
-                  key_digest(recovery_code) if recovery_code else None, key_digest(management_key), digest)).fetchone()
-        if not created:
-            raise ValueError("Enter the current management key to update this profile.")
-        return key if created[0] else None
+            if expected_update is None:
+                result = db.execute("""
+                    INSERT INTO letterboxd_profiles (username, films)
+                    VALUES (%s, %s) ON CONFLICT DO NOTHING
+                    RETURNING updated_at
+                """, (name, Jsonb(films))).fetchone()
+            else:
+                result = db.execute("""
+                    UPDATE letterboxd_profiles
+                    SET previous_films = films, films = %s, updated_at = now()
+                    WHERE username = %s AND updated_at = %s
+                    RETURNING updated_at
+                """, (Jsonb(films), name, expected_update)).fetchone()
+        if not result:
+            raise ValueError("The saved profile changed. Review the latest preview and try again.")
+        return result[0]
 
-    def regenerate_key(self, username, updated, credential):
-        key = secrets.token_urlsafe(32)
-        recovery = secrets.token_urlsafe(32)
+    def undo_save(self, username, updated, created):
         with self.connect() as db:
-            changed = db.execute("""
-                UPDATE letterboxd_profiles SET management_digest = %s, recovery_digest = %s
-                WHERE username = %s AND updated_at = %s AND %s IN (management_digest, recovery_digest)
-                RETURNING username
-            """, (key_digest(key), key_digest(recovery), username_key(username), updated, key_digest(credential))).fetchone()
-        return (key, recovery) if changed else None
-
-    def restore(self, username, key, updated):
-        with self.connect() as db:
+            if created:
+                return db.execute("""
+                    DELETE FROM letterboxd_profiles
+                    WHERE username = %s AND updated_at = %s AND previous_films IS NULL
+                """, (username_key(username), updated)).rowcount == 1
             return db.execute("""
                 UPDATE letterboxd_profiles
                 SET films = previous_films, previous_films = NULL, updated_at = now()
-                WHERE username = %s AND management_digest = %s
-                  AND updated_at = %s AND previous_films IS NOT NULL
-                RETURNING username
-            """, (username_key(username), key_digest(key), updated)).fetchone() is not None
-
-    def delete(self, username, key):
-        with self.connect() as db:
-            return db.execute("""
-                DELETE FROM letterboxd_profiles WHERE username = %s AND management_digest = %s
-                RETURNING username
-            """, (username_key(username), key_digest(key))).fetchone() is not None
+                WHERE username = %s AND updated_at = %s AND previous_films IS NOT NULL
+            """, (username_key(username), updated)).rowcount == 1
