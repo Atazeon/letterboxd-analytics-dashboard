@@ -23,7 +23,7 @@ Under **Discover**, search for a title like `Dune` and choose the version you wa
 
 Confidence describes how many distinct rated films share a director, cast member or genre with the pick. Limited means fewer than 5, moderate means 5–19 and high means 20 or more. Movie Night uses the smaller of the two counts. This measures the amount of history available, not the probability you’ll like a film.
 
-Personal recommendations and Movie Night use every rating that matches a TMDB film. The app checks every eligible watchlist entry before narrowing down the candidates. Diary details load automatically. The first lookup for a large profile can take a while. The app reuses TMDB responses across features for up to 24 hours, subject to available cache space and app restarts.
+Personal recommendations and Movie Night use every rating that matches a TMDB film. The app checks every eligible watchlist entry before narrowing down the candidates. Diary details load automatically. The first lookup for a large profile can take a while. The app reuses TMDB responses in memory for up to 24 hours. With PostgreSQL configured, up to 2,048 public film detail responses are also stored for up to seven days across restarts.
 
 Choose a **Mood** in personal recommendations or Movie Night to narrow the picks to feel-good, suspenseful, emotional, or mind-bending films. Mood is estimated from TMDB genres and keywords. Leave it on **Any mood** to see the full range.
 
@@ -63,6 +63,10 @@ Film matching checks the title, original title and alternate names within one ye
 Use **Viewing calendar** in **Overview** to see daily watch counts by year. **Biggest rating differences with TMDB** compares your current rating per film with the TMDB average on a five-star scale.
 
 Average rating, rating distribution, five-star favorites and TMDB comparisons use one current rating per film from ratings.csv. If the ratings file is missing, the latest rated diary entry for each film is used.
+
+**Unique films** counts each film once. **Total viewings** includes rewatches. All-time totals count watched and rated films without diary dates once. Year filters use dated diary entries.
+
+Open **Review film matches** in Overview to check flagged titles or search for the correct TMDB entry. Corrections on uploads are kept when you save the export. Corrections on saved profiles require a remembered browser or email verification.
 
 Hours watched and genre counts include each watched or rated film once, plus additional diary viewings. They use available TMDB runtimes and genres. Only diary entries contribute to the monthly chart, calendar, most watched films and rating history.
 

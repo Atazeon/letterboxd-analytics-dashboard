@@ -78,11 +78,13 @@ def _cached_response(path, api_key, **params):
     for attempt in range(3):
         try:
             with _requests:
-                with _retry_lock:
-                    wait = _retry_at - time.monotonic()
-                if wait > 5:
-                    raise MetadataError("TMDB is busy. Try the missing films again later.")
-                if wait > 0:
+                while True:
+                    with _retry_lock:
+                        wait = _retry_at - time.monotonic()
+                    if wait <= 0:
+                        break
+                    if wait > 5:
+                        raise MetadataError("TMDB is busy. Try the missing films again later.")
                     time.sleep(wait)
                 response = _worker.session.get(
                     f"https://api.themoviedb.org/3/{path}",

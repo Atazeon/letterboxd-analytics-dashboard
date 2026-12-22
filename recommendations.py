@@ -31,6 +31,12 @@ def watched_movie(movie, watched):
     return any((name, year) in keys for name in names)
 
 
+def export_film_seen(film, seen):
+    if film.get("tmdb_id"):
+        return film["tmdb_id"] in seen
+    return (title_key(film["title"]), film["year"]) in seen
+
+
 def features(movie):
     credits = movie.get("credits", {})
     return {
@@ -280,7 +286,7 @@ def recommend(profile, get, max_runtime=None, watchlist_only=False, allow_rewatc
     watchlist_ids = set()
     priority_ids = set()
     priority_watchlist = priority_watchlist or set()
-    watchlist = [film for film in profile["watchlist"] if allow_rewatches or (title_key(film["title"]), film["year"]) not in seen]
+    watchlist = [film for film in profile["watchlist"] if allow_rewatches or not export_film_seen(film, seen)]
     watchlist_keys = watched_index(watchlist) if exclude_watchlist else set()
     if exclude_watchlist:
         watchlist = []
@@ -501,7 +507,7 @@ def confidence(count):
 
 def random_watchlist_pick(profile, get, eligible, dismissed, previous=None):
     seen = watched_index(profile["watched"] + profile["rated"])
-    choices = [film for film in profile["watchlist"] if (title_key(film["title"]), film["year"]) not in seen]
+    choices = [film for film in profile["watchlist"] if not export_film_seen(film, seen)]
     random.shuffle(choices)
     fallback = None
     for film in choices:

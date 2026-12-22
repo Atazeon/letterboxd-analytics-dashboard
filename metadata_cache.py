@@ -1,7 +1,7 @@
+from datetime import datetime, timezone
 from threading import Lock
 
 import psycopg
-from datetime import datetime, timezone
 
 
 class MovieCache:
@@ -27,7 +27,7 @@ class MovieCache:
 
     def take(self, movie_id):
         with self.lock:
-            item = self.warm.pop(movie_id, None)
+            item = self.warm.get(movie_id)
             if item and item[1] > datetime.now(timezone.utc):
                 return item[0]
 
