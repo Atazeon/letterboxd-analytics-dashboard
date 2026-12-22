@@ -215,24 +215,54 @@ def render_profile_insights(profile, diary, context, api_key):
     st.subheader("Hidden gems", anchor=False)
     render_gems(saved[1], api_key)
 
-def yearly_taste(diary):
+
+def taste_periods(diary, frequency):
     rows = []
-    for year, entries in diary.groupby(diary["Watched Date"].dt.year):
+    for period, entries in diary.groupby(diary["Watched Date"].dt.to_period(frequency)):
         genres = entries.dropna(subset=["Rating", "Genres"]).copy()
         genres["Genre"] = genres["Genres"].str.split(", ")
         stats = genres.explode("Genre").groupby("Genre")["Rating"].agg(["mean", "size"])
         top = stats[stats["size"] >= 2].sort_values(["mean", "size"], ascending=False).head(3)
-        favorites = " · ".join(f"{name} ({row['mean']:.1f} ★)" for name, row in top.iterrows())
-        rows.append((str(int(year)), len(entries), entries["Rating"].mean(), favorites or "—"))
-    return pd.DataFrame(rows, columns=["Year", "Viewings", "Average rating", "Top genres"])
+        label = period.strftime("%Y" if frequency == "Y" else "%b %Y")
+        if frequency == "Q":
+            label = f"{period.start_time:%b}–{period.end_time:%b %Y}"
+        ratings = entries["Rating"].dropna()
+        rows.append((label, len(entries), len(ratings), ratings.mean(), top["mean"].to_dict()))
+    return rows
+
+
+def taste_timeline(rows):
+    cards = []
+    for label, views, rated, average, genres in reversed(rows):
+        volume = f"{views} viewing" + ("s" if views != 1 else "")
+        if rated != views:
+            volume += f" · {rated} rated"
+        score = f"{average:.2f} ★" if rated else "Unrated"
+        width = average * 20 if rated else 0
+        favorites = "".join(
+            f'<span>{escape(name)} <b>{value:.1f} ★</b></span>' for name, value in genres.items()
+        )
+        cards.append(f"""
+            <div class="taste-period">
+                <div><strong>{label}</strong><small>{volume}</small></div>
+                <div class="taste-average"><b>{score}</b>
+                    <div class="taste-track"><div style="width:{width:.2f}%"></div></div>
+                </div>
+                <div class="taste-genres">{favorites or '<small>No qualifying genres</small>'}</div>
+            </div>""")
+    return f'<div class="taste-timeline">{"".join(cards)}</div>'
 
 
 def render_evolution(diary):
-    if diary["Watched Date"].dt.year.nunique() < 2:
+    dates = diary["Watched Date"].dropna()
+    if dates.dt.to_period("M").nunique() < 2:
         return
-    trends = yearly_taste(diary)
+    options = {"Month": "M", "Quarter": "Q", "Year": "Y"}
+    periods = [name for name, freq in options.items() if dates.dt.to_period(freq).nunique() >= 2]
+    default = "Year" if dates.dt.year.nunique() >= 4 else "Quarter" if "Quarter" in periods else "Month"
     st.subheader("Taste over time", anchor=False)
-    st.caption("Diary ratings by viewing year. Top genres need at least two rated viewings that year.")
-    st.line_chart(trends, x="Year", y="Average rating", height=180)
-    st.dataframe(trends, hide_index=True, width="stretch",
-                 column_config={"Average rating": st.column_config.NumberColumn(format="%.2f")})
+    if len(periods) > 1:
+        default = st.segmented_control("Group viewings by", periods, default=default, required=True,
+                                       label_visibility="collapsed")
+    st.caption("Average rating out of 5 and highest-rated genres. Each genre needs two rated viewings in that period.")
+    st.html(taste_timeline(taste_periods(diary, options[default])))

@@ -13,7 +13,7 @@ Explore your viewing history, find your next film, or pick something to watch wi
 ## Explore the dashboard
 
 - **Overview** shows your stats, charts, calendar, five-star favorites and diary. Tap a rating under a most-watched film to see its viewing date. Select a year for diary-only statistics, or **All time** to include the full library.
-- **Your taste** compares average ratings and favorite genres across diary years and shows your taste profile, hidden gems and biggest rating differences with TMDB.
+- **Your taste** compares average ratings and favorite genres by month, quarter or year and shows your taste profile, hidden gems and biggest rating differences with TMDB.
 - **Discover** lets you search for a movie or select **Find recommendations**. Use **Not interested** or **Seen it** to hide picks in this browser.
 - **Movie Night** compares two saved profiles and recommends films for both of you.
 
