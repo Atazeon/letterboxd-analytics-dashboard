@@ -53,8 +53,8 @@ class SavedProfileTests(unittest.TestCase):
         db.execute.return_value.fetchone.return_value = (True,)
         film = {"title": "Arrival", "year": 2016, "rating": 5, "date": "2026-01-01"}
         with patch.object(store, "connect", return_value=connection):
-            store.save("example", {"rated": [film], "watched": [film], "watchlist": [film]}, False)
-        username, films = db.execute.call_args.args[1]
+            store.save("example", {"rated": [film], "watched": [film], "watchlist": [film]}, False, verified_email="me@example.org")
+        username, films, email = db.execute.call_args.args[1]
         self.assertEqual(username, "example")
         self.assertEqual(films.obj["watchlist"], [])
         self.assertEqual(films.obj["watched"][0]["date"], "")
@@ -70,12 +70,12 @@ class SavedProfileTests(unittest.TestCase):
             {"title": "Newer", "year": 2001, "rating": 5, "date": "2026-01-01"},
         ]
         with patch.object(store, "connect", return_value=connection):
-            store.save("example", {"rated": rated}, False)
+            store.save("example", {"rated": rated}, False, verified_email="me@example.org")
         films = db.execute.call_args.args[1][1].obj["rated"]
         self.assertEqual([film["title"] for film in films], ["Newer", "Older"])
         self.assertTrue(all(film["date"] == "" for film in films))
 
-    def test_upload_updates_without_credentials_and_allows_undo(self):
+    def test_update_uses_verified_address_and_allows_undo(self):
         from datetime import datetime, timezone
         from pathlib import Path
         from streamlit.testing.v1 import AppTest
@@ -85,12 +85,17 @@ class SavedProfileTests(unittest.TestCase):
         upload.name = "letterboxd.zip"
         with ZipFile(upload, "w") as archive:
             archive.writestr("export/diary.csv", HEADER + "Arrival,2016,5,2026-01-01\n")
-            archive.writestr("export/profile.csv", "Username\nExample\n")
+            archive.writestr("export/profile.csv", "Username,Email Address\nExample,other@example.org\n")
         store = MagicMock()
         old = datetime(2025, 1, 1, tzinfo=timezone.utc)
         new = datetime(2026, 1, 1, tzinfo=timezone.utc)
         profile = {"watched": [], "rated": [], "watchlist": []}
         store.load.return_value = profile, old
+        store.owner.return_value = "original@example.org"
+        store.trusted.return_value = False
+        auth = self.enterContext(patch("email_verification.request_auth", side_effect=[
+            {"success": True}, {"token": "test", "user": {"email": "original@example.org", "emailVerified": True}},
+        ]))
 
         def save(*args, **kwargs):
             store.load.return_value = args[1], new
@@ -106,10 +111,16 @@ class SavedProfileTests(unittest.TestCase):
         self.assertFalse(any(t.type == "password" or "key" in t.label.lower() for t in app.text_input))
         next(b for b in app.button if b.label == "Save profile").click().run()
         self.assertFalse(app.exception)
+        store.save.assert_not_called()
+        self.assertEqual(auth.call_args.kwargs["email"], "original@example.org")
+        next(t for t in app.text_input if t.label == "Verification code").set_value("123456")
+        next(b for b in app.button if b.label == "Verify and save").click().run()
+        self.assertFalse(app.exception)
+        self.assertEqual(store.save.call_args.kwargs["verified_email"], "original@example.org")
         self.assertEqual(store.save.call_args.kwargs["expected_update"], old)
         self.assertTrue(any(s.value == "Saved example." for s in app.success))
         next(b for b in app.button if b.label == "Undo last update").click().run()
-        store.undo_save.assert_called_once_with("example", new, False)
+        store.undo_save.assert_called_once_with("example", new)
         self.assertFalse(app.exception)
 
     def test_saved_diary_and_recommendations_share_the_page(self):

@@ -1,0 +1,133 @@
+import time
+import unittest
+from unittest.mock import Mock, patch
+
+from email_verification import Challenge, request_auth
+
+
+class VerificationTests(unittest.TestCase):
+    def setUp(self):
+        self.action = ("save", "profile", "upload", None)
+        self.code = Challenge(self.action, "user@example.org", time.monotonic())
+
+    @patch("email_verification.request_auth")
+    def test_single_use_bound_to_action(self, auth):
+        auth.return_value = {"token": "test", "user": {"emailVerified": True, "email": self.code.email}}
+        with self.assertRaises(ValueError):
+            self.code.verify(("delete",), "000001")
+        auth.assert_not_called()
+        self.assertEqual(self.code.verify(self.action, "000001"), self.code.email)
+        with self.assertRaises(ValueError):
+            self.code.verify(self.action, "000001")
+        auth.assert_called_once()
+
+    @patch("email_verification.request_auth")
+    def test_expiry_and_attempts(self, auth):
+        auth.side_effect = ValueError("invalid")
+        for _ in range(4):
+            with self.assertRaises(ValueError):
+                self.code.verify(self.action, "123456")
+        self.assertEqual(auth.call_count, 3)
+        self.code.attempts = 0
+        self.code.started -= 601
+        with self.assertRaises(ValueError):
+            self.code.verify(self.action, "123456")
+        self.assertEqual(auth.call_count, 3)
+
+    @patch("email_verification.request_auth")
+    def test_wrong_or_unverified_address(self, auth):
+        for email, verified in [("wrong@example.org", True), (self.code.email, False)]:
+            auth.return_value = {"token": "test", "user": {"email": email, "emailVerified": verified}}
+            with self.assertRaises(ValueError):
+                self.code.verify(self.action, "123456")
+
+    @patch("email_verification.request_auth")
+    def test_missing_email(self, auth):
+        with self.assertRaises(ValueError):
+            Challenge.send(Mock(), self.action, "")
+        auth.assert_not_called()
+
+    @patch("email_verification.requests.post")
+    def test_rate_limited(self, post):
+        post.return_value.status_code = 429
+        with self.assertRaisesRegex(ValueError, "Too many"):
+            request_auth("sign-in/email-otp", email=self.code.email, otp="123456")
+
+
+class ProfileFlowTests(unittest.TestCase):
+    def setUp(self):
+        from datetime import datetime, timezone
+        from pathlib import Path
+        from streamlit.testing.v1 import AppTest
+
+        self.store = Mock()
+        self.store.trusted.return_value = False
+        self.profile = {"rated": [], "watched": [], "watchlist": [], "diary": []}
+        self.version = datetime.now(timezone.utc)
+        self.store.load.return_value = self.profile, self.version
+        self.store.owner.return_value = "original@example.org"
+        self.enterContext(patch("saved_profile_ui.profile_store", return_value=self.store))
+        self.enterContext(patch.dict("os.environ", {"TMDB_API_KEY": ""}))
+        self.auth = self.enterContext(patch("email_verification.request_auth", side_effect=self.provider))
+        self.app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "dashboard.py"), default_timeout=10)
+
+    @staticmethod
+    def provider(path, email, **body):
+        if path == "sign-in/email-otp":
+            return {"token": "test", "user": {"emailVerified": True, "email": email}}
+        return {"success": True}
+
+    def click(self, label):
+        next(b for b in self.app.button if b.label == label).click().run()
+        self.assertFalse(self.app.exception)
+
+    def fill(self, label, text):
+        next(t for t in self.app.text_input if t.label == label).set_value(text)
+
+    def load(self):
+        self.app.run()
+        self.fill("Saved Letterboxd username", "example")
+        self.click("Open diary")
+
+    def test_first_save(self):
+        from test_upload import Upload, HEADER, ZipFile
+
+        upload = Upload(HEADER.encode())
+        with ZipFile(upload, "a") as archive:
+            archive.writestr("profile.csv", "Username,Email Address\nExample,first@example.org\n")
+        self.enterContext(patch("streamlit.file_uploader", return_value=upload))
+        self.store.load.return_value = None
+        self.store.save.return_value = self.version
+        self.app.run()
+        self.click("Open diary")
+        self.click("Save profile")
+        self.store.save.assert_not_called()
+        self.assertEqual(self.auth.call_args.kwargs["email"], "first@example.org")
+        self.fill("Verification code", "000001")
+        next(c for c in self.app.checkbox if c.label.startswith("Remember")).check()
+        self.click("Verify and save")
+        self.assertEqual(self.store.save.call_args.kwargs["verified_email"], "first@example.org")
+        self.assertTrue(self.store.save.call_args.kwargs["remember_token"])
+
+    def test_delete_needs_confirmation_and_fresh_code(self):
+        self.store.trusted.return_value = True
+        self.load()
+        self.click("Delete profile")
+        self.auth.assert_not_called()
+        next(c for c in self.app.checkbox if c.label.startswith("Permanently")).check()
+        self.click("Delete profile")
+        self.store.manage.assert_not_called()
+        self.fill("Verification code", "123456")
+        self.click("Verify and delete profile")
+        self.store.manage.assert_called_once_with("example", self.version, "original@example.org", None)
+
+    def test_change_requires_both_emails(self):
+        self.load()
+        self.fill("New email address", "new@example.org")
+        self.click("Change email")
+        for recipient in ("original@example.org", "new@example.org"):
+            self.store.manage.assert_not_called()
+            self.assertEqual(self.auth.call_args.kwargs["email"], recipient)
+            self.fill("Verification code", "123456")
+            self.click("Verify email")
+        self.store.manage.assert_called_once_with("example", self.version, "original@example.org", "new@example.org")

@@ -16,13 +16,15 @@ from pairing_ui import render_pairing
 from recommendation_ui import render_recommendations
 from saved_profiles import export_account
 from streaming_preferences import sync_streaming_preferences
-from saved_profile_ui import offer_save_profile, profile_store, render_profile_summary
+from saved_profile_ui import manage_profile, offer_save_profile, profile_store, render_profile_summary
 
 load_dotenv(Path(__file__).with_name(".env"))
 
 st.set_page_config(page_title="Letterboxd Analytics", layout="wide")
 st.html(Path(__file__).with_name("dashboard.css"))
 st.title("Letterboxd Analytics")
+if notice := st.session_state.pop("profile_notice", None):
+    st.success(notice)
 if st.session_state.get("matcher_version") != 3:
     for key in ("favorite_details", "diary_metadata", "prediction_history", "movie_pair", "recommendations", "random_pick"):
         st.session_state.pop(key, None)
@@ -123,6 +125,7 @@ if try_example or submitted:
         st.session_state.pop("movie_pair", None)
         st.session_state.pop("dashboard_tabs", None)
         st.session_state.pop("parsed_export", None)
+        st.session_state.pop("challenge", None)
     st.session_state["diary_source"] = selection
     st.session_state.pop("recommendations", None)
     if not opened:
@@ -175,6 +178,7 @@ try:
         else:
             st.info("This older profile has recommendations. Upload a fresh ZIP and save it to add diary charts.")
         render_profile_summary(username, profile, updated)
+        manage_profile(store, username, updated)
     else:
         content, filename = selection[1:]
         if not filename.lower().endswith(".zip"):

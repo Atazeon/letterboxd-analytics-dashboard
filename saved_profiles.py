@@ -1,4 +1,5 @@
 import csv
+from hashlib import sha256
 import io
 import re
 from datetime import datetime
@@ -16,7 +17,7 @@ def username_key(username):
     return username.strip().lower()
 
 
-def export_account(content):
+def profile_row(content):
     if len(content) > MAX_BYTES:
         raise ValueError("Choose an export smaller than 20 MB.")
     try:
@@ -34,7 +35,11 @@ def export_account(content):
         raise ValueError("The export profile could not be read.") from error
     if len(rows) != 1:
         raise ValueError("The export must have one account in profile.csv.")
-    row = rows[0]
+    return rows[0]
+
+
+def export_account(content):
+    row = profile_row(content)
     return username_key(row.get("Username") or ""), (row.get("Location") or "").strip()
 
 
@@ -97,6 +102,63 @@ class ProfileStore:
                 END $$;
             """)
 
+            db.execute("ALTER TABLE letterboxd_profiles ADD COLUMN IF NOT EXISTS owner_email TEXT")
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS profile_devices (
+                    username TEXT REFERENCES letterboxd_profiles(username) ON DELETE CASCADE,
+                    digest TEXT NOT NULL, expires TIMESTAMPTZ NOT NULL,
+                    PRIMARY KEY (username, digest)
+                )
+            """)
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS profile_mail_limits (
+                    recipient TEXT PRIMARY KEY, sent_at TIMESTAMPTZ NOT NULL
+                )
+            """)
+
+    def owner(self, username):
+        with self.connect() as db:
+            row = db.execute("SELECT owner_email FROM letterboxd_profiles WHERE username = %s",
+                             (username_key(username),)).fetchone()
+        return row[0] if row else None
+
+    def reserve_email(self, email):
+        with self.connect() as db:
+            db.execute("DELETE FROM profile_mail_limits WHERE sent_at < now() - interval '1 hour'")
+            sent = db.execute("""
+                INSERT INTO profile_mail_limits VALUES (%s, now())
+                ON CONFLICT (recipient) DO UPDATE SET sent_at = now()
+                WHERE profile_mail_limits.sent_at < now() - interval '60 seconds'
+            """, (sha256(email.encode()).hexdigest(),))
+            if not sent.rowcount:
+                raise ValueError("Please wait a minute before requesting another code.")
+
+    def trusted(self, username, token):
+        if not token:
+            return False
+        with self.connect() as db:
+            return db.execute("""
+                SELECT 1 FROM profile_devices
+                WHERE username = %s AND digest = %s AND expires > now()
+            """, (username_key(username), sha256(token.encode()).hexdigest())).fetchone() is not None
+
+    def manage(self, username, updated, verified_email, new_email=None):
+        name = username_key(username)
+        with self.connect() as db:
+            if new_email:
+                result = db.execute("""
+                    UPDATE letterboxd_profiles SET owner_email = %s, updated_at = now()
+                    WHERE username = %s AND updated_at = %s AND owner_email = %s
+                """, (new_email, name, updated, verified_email))
+            else:
+                result = db.execute("""
+                    DELETE FROM letterboxd_profiles
+                    WHERE username = %s AND updated_at = %s AND owner_email = %s
+                """, (name, updated, verified_email))
+            if not result.rowcount:
+                raise ValueError("Profile changed. Reload it and verify again.")
+            db.execute("DELETE FROM profile_devices WHERE username = %s", (name,))
+
     def load(self, username):
         with self.connect() as db:
             return db.execute(
@@ -104,7 +166,9 @@ class ProfileStore:
                 (username_key(username),),
             ).fetchone()
 
-    def save(self, username, profile, share_watchlist, diary=None, exported_at=None, expected_update=None):
+    def save(self, username, profile, share_watchlist, diary=None, exported_at=None, expected_update=None, *, verified_email, remember_token=None):
+        if not verified_email:
+            raise ValueError("Verify your email before saving.")
         films = {
             group: [
                 {"title": film["title"], "year": film["year"],
@@ -122,28 +186,29 @@ class ProfileStore:
         with self.connect() as db:
             if expected_update is None:
                 result = db.execute("""
-                    INSERT INTO letterboxd_profiles (username, films)
-                    VALUES (%s, %s) ON CONFLICT DO NOTHING
+                    INSERT INTO letterboxd_profiles (username, films, owner_email)
+                    VALUES (%s, %s, %s) ON CONFLICT DO NOTHING
                     RETURNING updated_at
-                """, (name, Jsonb(films))).fetchone()
+                """, (name, Jsonb(films), verified_email)).fetchone()
             else:
                 result = db.execute("""
                     UPDATE letterboxd_profiles
-                    SET previous_films = films, films = %s, updated_at = now()
-                    WHERE username = %s AND updated_at = %s
+                    SET previous_films = films, films = %s, updated_at = now(), owner_email = %s
+                    WHERE username = %s AND updated_at = %s AND (owner_email IS NULL OR owner_email = %s)
                     RETURNING updated_at
-                """, (Jsonb(films), name, expected_update)).fetchone()
+                """, (Jsonb(films), verified_email, name, expected_update, verified_email)).fetchone()
+            if result and remember_token:
+                db.execute("DELETE FROM profile_devices WHERE expires <= now()")
+                db.execute("""
+                    INSERT INTO profile_devices VALUES (%s, %s, now() + interval '30 days')
+                    ON CONFLICT (username, digest) DO UPDATE SET expires = EXCLUDED.expires
+                """, (name, sha256(remember_token.encode()).hexdigest()))
         if not result:
             raise ValueError("The saved profile changed. Review the latest preview and try again.")
         return result[0]
 
-    def undo_save(self, username, updated, created):
+    def undo_save(self, username, updated):
         with self.connect() as db:
-            if created:
-                return db.execute("""
-                    DELETE FROM letterboxd_profiles
-                    WHERE username = %s AND updated_at = %s AND previous_films IS NULL
-                """, (username_key(username), updated)).rowcount == 1
             return db.execute("""
                 UPDATE letterboxd_profiles
                 SET films = previous_films, previous_films = NULL, updated_at = now()

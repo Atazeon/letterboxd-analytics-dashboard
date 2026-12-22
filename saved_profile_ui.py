@@ -5,12 +5,13 @@ import os
 import psycopg
 import streamlit as st
 
+from email_verification import code_form, device_token, remember_browser, send_code
 from movie_metadata import title_key
-from saved_profiles import ProfileStore, export_timestamp, export_username, older_export_warning
+from saved_profiles import ProfileStore, export_timestamp, older_export_warning, profile_row, username_key
 
 
 @st.cache_resource
-def open_profile_store(_url, instance):
+def open_verified_store(_url, instance):
     store = ProfileStore(_url)
     store.initialize()
     return store
@@ -25,7 +26,7 @@ def profile_store():
             pass
     if not url:
         return None
-    return open_profile_store(url, hashlib.sha256(url.encode()).hexdigest())
+    return open_verified_store(url, hashlib.sha256(url.encode()).hexdigest())
 
 
 def render_profile_summary(username, profile, updated):
@@ -65,15 +66,17 @@ def offer_save_profile(store, content, profile, diary, context, filename):
         return
     with st.expander("Save this profile"):
         try:
-            username = export_username(content)
+            row = profile_row(content)
+            username = username_key(row.get("Username") or "")
             previous = store.load(username)
+            version = previous[1] if previous else None
+            token = device_token(username)
             undo = st.session_state.get("undo_profile_save")
-            if previous and undo and undo[:2] == (username, previous[1]) and undo[3] == context:
+            if previous and undo == (username, version, context):
                 st.success(f"Saved {username}.")
                 render_profile_summary(username, *previous)
-                label = "Remove newly saved profile" if undo[2] else "Undo last update"
-                if st.button(label, key=f"undo_{context}"):
-                    if not store.undo_save(*undo[:3]):
+                if st.session_state.get("can_undo") and st.button("Undo last update", key=f"undo_{context}"):
+                    if not store.undo_save(username, version):
                         st.warning("The profile has changed since your save.")
                         return
                     st.session_state.pop("undo_profile_save")
@@ -85,37 +88,106 @@ def offer_save_profile(store, content, profile, diary, context, filename):
                 st.success("Save undone.")
             timestamp = export_timestamp(filename)
             warning = older_export_warning(timestamp, diary, previous[0]) if previous else None
-            changes = profile_changes(profile, previous[0]) if previous is not None else []
-            version = previous[1] if previous else None
-            with st.form(f"save_profile_{context}_{version}", clear_on_submit=True):
-                st.write(f"Save as **{username}**")
-                st.caption("Anyone with this username can load the saved diary and watchlist. A ZIP with the same username can replace them. The app can’t verify who owns the account.")
-                if previous is not None:
-                    st.markdown("**Update preview**")
-                    if changes:
-                        st.text("\n".join(changes))
+            owner = store.owner(username) if previous else None
+            email = owner or (row.get("Email Address") or row.get("Email") or "").strip().lower()
+            action = ("save", username, context, version)
+            challenge = st.session_state.get("challenge")
+            remember = False
+            st.write(f"Save as **{username}**")
+            st.caption("Anyone with this username can load the saved diary and watchlist. Your email stays private.")
+            if previous:
+                changes = profile_changes(profile, previous[0])
+                st.markdown("**Update preview**")
+                if changes:
+                    st.text("\n".join(changes))
+                else:
+                    st.caption("Watched films, ratings and watchlist are unchanged.")
+            if challenge and challenge.action == action:
+                submitted, remember = code_form(store, challenge, "Verify and save", allow_remember=True)
+                if not submitted:
+                    return
+                email = challenge.email
+            else:
+                with st.form(f"save_profile_{context}_{version}", clear_on_submit=True):
+                    if warning:
+                        st.warning(warning)
+                        overwrite = st.checkbox("Replace the saved profile with this older export")
+                    if owner:
+                        st.caption("Updates require a code sent to the verified address unless this browser is remembered.")
                     else:
-                        st.caption("Watched films, ratings and watchlist are unchanged.")
-                if warning:
-                    st.warning(warning)
-                    overwrite = st.checkbox("Replace the saved profile with this older export", key=f"overwrite_{context}_{previous[1]}")
-                submitted = st.form_submit_button("Save profile")
-            if submitted and warning and not overwrite:
-                st.info("Confirm the replacement or upload a newer ZIP.")
-                return
-            if submitted:
-                entries = diary[["Name", "Year", "Rating", "Watched Date"]].copy()
-                entries["Watched Date"] = entries["Watched Date"].dt.strftime("%Y-%m-%d")
-                updated = store.save(
-                    username, profile, share_watchlist=True, exported_at=timestamp,
-                    diary=json.loads(entries.to_json(orient="records")),
-                    expected_update=version,
-                )
-                if username in st.session_state.get("movie_pair", {}).get("names", ()):
-                    st.session_state.pop("movie_pair")
-                st.session_state["undo_profile_save"] = (username, updated, previous is None, context)
-                st.rerun()
+                        st.caption("Verify the email in your ZIP to link it to this profile. Future codes go to that address.")
+                    submitted = st.form_submit_button("Save profile")
+                if not submitted:
+                    return
+                if warning and not overwrite:
+                    st.info("Confirm the replacement or upload a newer ZIP.")
+                    return
+                if not owner or not store.trusted(username, token):
+                    return send_code(store, action, email)
+            entries = diary[["Name", "Year", "Rating", "Watched Date"]].copy()
+            entries["Watched Date"] = entries["Watched Date"].dt.strftime("%Y-%m-%d")
+            updated = store.save(
+                username, profile, share_watchlist=True, exported_at=timestamp,
+                diary=json.loads(entries.to_json(orient="records")), expected_update=version,
+                verified_email=email, remember_token=remember_browser(username) if remember else None,
+            )
+            if username in st.session_state.get("movie_pair", {}).get("names", ()):
+                st.session_state.pop("movie_pair")
+            st.session_state["undo_profile_save"] = (username, updated, context)
+            st.session_state["can_undo"] = previous is not None
+            st.rerun()
         except ValueError as error:
             st.error(str(error))
         except psycopg.Error:
             st.error("Could not save the profile. Try again shortly.")
+
+
+def manage_profile(store, username, version):
+    username = username_key(username)
+    with st.expander("Manage profile"):
+        try:
+            owner = store.owner(username)
+            if not owner:
+                st.caption("Upload your Letterboxd ZIP and verify your email under Save this profile first.")
+                return
+            challenge = st.session_state.get("challenge")
+            if not challenge or challenge.action[:3] != ("manage", username, version):
+                with st.form(f"manage_{username}_{version}", clear_on_submit=True):
+                    st.caption("Changes require a fresh code sent to the verified address, even on a remembered browser.")
+                    new = st.text_input("New email address").strip().lower()
+                    change = st.form_submit_button("Change email")
+                    confirm = st.checkbox("Permanently delete this profile and its backup")
+                    delete = st.form_submit_button("Delete profile")
+                if change:
+                    if not new:
+                        raise ValueError("Enter a new email address.")
+                    send_code(store, ("manage", username, version, new, "current"), owner)
+                if delete:
+                    if not confirm:
+                        raise ValueError("Confirm deletion first.")
+                    send_code(store, ("manage", username, version, None, "current"), owner)
+                return
+            new, stage = challenge.action[3:]
+            if new:
+                st.caption("Verify your new address." if stage == "new" else "Verify your current address first.")
+            label = "Verify and delete profile" if not new else "Verify email"
+            verified, _ = code_form(store, challenge, label)
+            if not verified:
+                return
+            if new and stage == "current":
+                if new == owner:
+                    raise ValueError("That address is already verified.")
+                send_code(store, ("manage", username, version, new, "new"), new)
+            store.manage(username, version, owner, new)
+            st.session_state.pop("movie_pair", None)
+            st.session_state.pop("undo_profile_save", None)
+            if not new:
+                st.session_state.pop("diary_source", None)
+                st.session_state.pop("recommendations", None)
+                st.session_state.pop("prediction_history", None)
+            st.session_state["profile_notice"] = "Email updated." if new else "Saved profile deleted."
+            st.rerun()
+        except ValueError as error:
+            st.error(str(error))
+        except psycopg.Error:
+            st.error("Could not update the profile. Try again shortly.")

@@ -31,11 +31,11 @@ You can set a maximum age rating, include or exclude watchlist films, and allow 
 
 ## Saved profiles
 
-After opening your ZIP, expand **Save this profile** and select **Save profile**. The app reads your Letterboxd username from the export. Anyone who knows that username can load the saved diary, including watched dates, and use the profile’s ratings, watched history, and watchlist for recommendations.
+Open your ZIP and select **Save this profile → Save profile**. Enter the six-digit code sent to the email address in the export. The app verifies access to that inbox. It cannot independently verify ownership of the Letterboxd username because ZIP contents are editable. Older profiles link to an inbox on their first verified update.
 
-To return later, enter your username in **Saved Letterboxd username** and select **Open diary**. To update it, upload a new ZIP with the same username, review the changes and select **Save profile**. Older exports require confirmation.
+Anyone who knows the username can open the saved diary, ratings, watched films and watchlist or use Movie Night. The email stays private. To update the profile, upload a new ZIP with the same username and review the changes. Codes go to the original verified address even when the new ZIP lists a different email. Older exports require confirmation. You can undo the latest update in the same session.
 
-The username in a ZIP is editable. Anyone who supplies a matching ZIP can overwrite the profile. You can undo your latest save from **Save this profile** in the same session until another save replaces it. Opening a username alone gives no restore or delete controls.
+On a personal device, **Remember this browser** allows updates for 30 days. Load a saved username and open **Manage profile** to delete the saved profile or change its email. Both require fresh verification. Changing email verifies both inboxes and revokes remembered browsers. Deleting a profile removes its saved data, backup and remembered browsers. The separate Neon Auth account and browser preferences are not deleted.
 
 Choose a country in the recommendation or Movie Night filters, then open **Where to watch** on each card for JustWatch listings. Select **My streaming services** to limit picks to those services. Select **Show free and free with ads movies** to include free viewing options. If there aren’t enough matches, select **Include rentals**. The app remembers your country and services in the same browser. JustWatch supplies regional plan information. If it’s unavailable, the service list uses built-in exclusions.
 
@@ -65,6 +65,10 @@ Use **Viewing calendar** in **Overview** to see daily watch counts by year. **Bi
 Average rating, rating distribution, five-star favorites and TMDB comparisons use one current rating per film from ratings.csv. If the ratings file is missing, the latest rated diary entry for each film is used.
 
 Hours watched and genre counts include each watched or rated film once, plus additional diary viewings. They use available TMDB runtimes and genres. Only diary entries contribute to the monthly chart, calendar, most watched films and rating history.
+
+## Email verification
+
+The hosted dashboard uses Neon Auth email OTP with the shared sender for small-scale testing. For another deployment set `NEON_AUTH_URL` to your own Neon Auth base URL and configure the app origin. Use a dedicated SMTP provider before a public launch. The app limits requests to one per address per minute and allows three attempts per challenge for up to ten minutes. Neon can enforce shorter limits.
 
 ## Run locally
 
