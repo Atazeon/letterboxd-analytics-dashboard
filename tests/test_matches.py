@@ -54,7 +54,7 @@ class MatchTests(TestCase):
         choice = movie(55, "A film")
         self.enterContext(patch("match_review.tmdb_get", side_effect=lambda path, *args, **kw:
                                 {"results": [choice]} if path == "search/movie" else choice))
-        app = AppTest.from_file("dashboard.py", default_timeout=10).run()
+        app = AppTest.from_file("../dashboard.py", default_timeout=10).run()
         def click(label):
             next(b for b in app.button if b.label == label).click().run()
             self.assertFalse(app.exception)
