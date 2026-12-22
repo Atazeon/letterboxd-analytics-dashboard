@@ -16,6 +16,7 @@ class NavigationTests(TestCase):
         self.enterContext(patch.dict("os.environ", {"TMDB_API_KEY": "test"}))
         self.enterContext(patch("recommendation_ui.public_movie_data", return_value={}))
         engine = self.enterContext(patch("recommendation_ui.recommend", return_value=results))
+        self.enterContext(patch("diary_insights.tmdb_get", return_value={"results": []}))
         details = self.enterContext(patch("diary_insights.favorite_details", return_value=favorites))
         app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "dashboard.py")).run()
         next(b for b in app.button if b.label == "Try Atazeon’s example").click().run()

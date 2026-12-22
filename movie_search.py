@@ -2,22 +2,28 @@ import re
 
 import streamlit as st
 
-from movie_metadata import MetadataError, parallel_lookup, rated_movie, tmdb_get
+from movie_metadata import MetadataError, matching_movies, parallel_lookup, rated_movie, tmdb_get
 from recommendation_ui import movie_card
 from recommendations import confidence, features, movie_age_rating, watched_index, watched_movie
 
 
 def search_movies(query, get):
     match = re.fullmatch(r"(.+?)\s*\((\d{4})\)", query)
-    params = {"query": query}
+    title = match[1] if match else query
+    results = [m for m in get("search/movie", query=title).get("results", []) if m.get("title") and m.get("id")]
     if match:
-        params = {"query": match[1], "primary_release_year": match[2]}
-    return [m for m in get("search/movie", **params).get("results", []) if m.get("title") and m.get("id")]
+        matches = matching_movies(title, int(match[2]), results, get)
+        if matches:
+            return matches
+        return [m for m in get("search/movie", query=title, primary_release_year=match[2]).get("results", [])
+                if m.get("title") and m.get("id")]
+    return results
 
 
 def movie_label(movie):
     year = (movie.get("release_date") or "")[:4]
-    return f"{movie['title']} ({year})" if year else movie["title"]
+    label = f"{movie['title']} ({year})" if year else movie["title"]
+    return f"{label} · {movie['runtime']} min" if movie.get("runtime") else label
 
 
 def traits(movie):

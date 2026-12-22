@@ -3,6 +3,7 @@ import time
 import unicodedata
 import zlib
 from concurrent.futures import ThreadPoolExecutor
+from math import log10
 from threading import BoundedSemaphore, Condition, local
 
 import requests
@@ -12,7 +13,7 @@ from cachetools import TTLCache, cached
 RATED_FIELDS = "credits,recommendations,similar"
 _requests = BoundedSemaphore(4)
 _worker = local()
-_SEARCH_FIELDS = {"id", "title", "original_title", "release_date", "genre_ids", "vote_count", "vote_average"}
+_SEARCH_FIELDS = {"id", "title", "original_title", "release_date", "genre_ids", "popularity", "vote_count", "vote_average"}
 
 
 def parallel_lookup(function, items):
@@ -78,22 +79,44 @@ def movie_names(movie):
     return {title_key(title) for title in titles if title}
 
 
+def matching_movies(title, year, results, get):
+    nearby = [m for m in results if (m.get("release_date") or "")[:4].isdigit()
+              and abs(int(m["release_date"][:4]) - year) <= 1]
+    nearby.sort(key=lambda m: abs(int(m["release_date"][:4]) - year))
+    name = title_key(title)
+    matches = [m for m in nearby if name in movie_names(m)]
+    if not matches:
+        for movie in nearby[:3]:
+            try:
+                aliases = get(f"movie/{movie['id']}/alternative_titles")
+            except MovieNotFound:
+                continue
+            if any(title_key(alias.get("title", "")) == name for alias in aliases.get("titles", [])):
+                matches.append(movie)
+    if len(matches) < 2:
+        return matches
+
+    ranked = []
+    for movie in matches:
+        if not movie.get("runtime"):
+            try:
+                details = get(f"movie/{movie['id']}", append_to_response=RATED_FIELDS)
+            except MovieNotFound:
+                continue
+            movie = {**movie, "runtime": details.get("runtime")}
+        exact = int(movie["release_date"][:4]) == year
+        votes = log10(1 + (movie.get("vote_count") or 0))
+        popularity = log10(1 + (movie.get("popularity") or 0))
+        feature = (movie.get("runtime") or 0) >= 40
+        score = 2 * exact + votes + 0.5 * popularity + 0.5 * feature
+        ranked.append((score, movie))
+    return [movie for _, movie in sorted(ranked, key=lambda pair: pair[0], reverse=True)]
+
+
 def find_movie(title, year, get):
     results = get("search/movie", query=title).get("results", [])
-    nearby = [movie for movie in results if movie.get("release_date", "")[:4].isdigit() and abs(int(movie["release_date"][:4]) - year) <= 1]
-    nearby.sort(key=lambda movie: abs(int(movie["release_date"][:4]) - year))
-    normalized_title = title_key(title)
-    for movie in nearby:
-        if normalized_title in movie_names(movie):
-            return movie
-    for movie in nearby[:3]:
-        try:
-            aliases = get(f"movie/{movie['id']}/alternative_titles")
-        except MovieNotFound:
-            continue
-        if any(title_key(alias.get("title", "")) == normalized_title for alias in aliases.get("titles", [])):
-            return movie
-    return None
+    matches = matching_movies(title, year, results, get)
+    return matches[0] if matches else None
 
 
 def rated_movie(title, year, get):

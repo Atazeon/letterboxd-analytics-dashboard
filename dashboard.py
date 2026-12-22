@@ -23,6 +23,11 @@ load_dotenv(Path(__file__).with_name(".env"))
 st.set_page_config(page_title="Letterboxd Analytics", layout="wide")
 st.html(Path(__file__).with_name("dashboard.css").read_text())
 st.title("Letterboxd Analytics")
+if st.session_state.get("matcher_version") != 2:
+    for key in ("favorite_details", "diary_metadata", "movie_match_history", "movie_pair", "recommendations", "random_pick"):
+        st.session_state.pop(key, None)
+    st.session_state["matcher_version"] = 2
+
 opened = "diary_source" in st.session_state
 if not opened:
     st.caption("Explore your film diary and find your next watch.")

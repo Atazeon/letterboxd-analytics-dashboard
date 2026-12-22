@@ -4,6 +4,7 @@ from unittest.mock import Mock, patch
 
 from streamlit.testing.v1 import AppTest
 
+from movie_metadata import find_movie, rated_movie
 from movie_search import search_movies, taste_match, traits
 from test_recommendations import movie
 
@@ -15,6 +16,24 @@ class MovieSearchTests(TestCase):
         get.assert_called_with("search/movie", query="Dune", primary_release_year="1984")
         search_movies("Blade Runner 2049", get)
         get.assert_called_with("search/movie", query="Blade Runner 2049")
+
+    def test_feature_beats_exact_year_short_across_search_and_history(self):
+        short = dict(movie(1, "Obsession", 2025, runtime=18), vote_count=1, popularity=1.1)
+        feature = dict(movie(2, "Obsession", 2026, runtime=109), vote_count=7077, popularity=54)
+        old = dict(movie(3, "Obsession", 1976), vote_count=90000)
+        catalog = {m["id"]: m for m in [short, feature, old]}
+
+        def get(path, **params):
+            if path == "search/movie":
+                return {"results": [{k: v for k, v in m.items() if k != "runtime"} for m in catalog.values()]}
+            return catalog[int(path.split("/")[1])]
+
+        self.assertEqual(find_movie("Obsession", 2025, get)["id"], 2)
+        self.assertEqual(rated_movie("Obsession", 2025, get)["runtime"], 109)
+        self.assertEqual([m["id"] for m in search_movies("Obsession (2025)", get)], [2, 1])
+        self.assertEqual(find_movie("Obsession", 1976, get)["id"], 3)
+        short.update(vote_count=3500, popularity=40)
+        self.assertEqual(find_movie("Obsession", 2025, get)["id"], 1)
 
     def test_own_rating_is_visible_but_cannot_increase_match(self):
         target = movie(1, "Target")

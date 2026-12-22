@@ -1,5 +1,6 @@
 from calendar import Calendar, month_name
 from collections import Counter, defaultdict
+from datetime import date
 from html import escape
 
 import pandas as pd
@@ -119,9 +120,16 @@ def taste_summary(favorites):
     return groups
 
 
-def hidden_gems(favorites):
+def hidden_gems(favorites, trending=(), today=None):
+    today = today or date.today()
+    cutoff = (pd.Timestamp(today) - pd.DateOffset(months=6)).date().isoformat()
+
     return sorted(
-        (film for film in favorites if 0 < film["votes"] < 5000),
+        (film for film in favorites
+         if film["rating"] >= 4 and 0 < film["votes"] < 1000
+         and film.get("release_date") and film["release_date"] <= cutoff
+         and film.get("popularity") is not None and film["popularity"] < 10
+         and film.get("id") and film["id"] not in trending),
         key=lambda film: (-film["rating"], film["votes"], film["title"]),
     )
 
@@ -137,6 +145,9 @@ def favorite_details(rated, api_key):
             **film,
             "genres": {g["name"] for g in data.get("genres", [])},
             "directors": {p["name"] for p in data.get("credits", {}).get("crew", []) if p["job"] == "Director"},
+            "id": data.get("id"),
+            "release_date": data.get("release_date"),
+            "popularity": data.get("popularity"),
             "votes": data.get("vote_count") or 0,
         })
     return results
@@ -162,11 +173,17 @@ def render_taste(favorites, diary):
                 st.caption(f"Most active days · {', '.join(top.index)} ({top.iloc[0]} each)")
 
 
-def render_gems(favorites):
-    st.caption("Films you rated 4 stars or higher with fewer than 5,000 votes on TMDB.")
-    gems = hidden_gems(favorites)
+def render_gems(favorites, api_key):
+    st.caption("Rated 4 stars or higher, out for at least six months and under 1,000 TMDB votes. Popular and trending films are excluded.")
+    try:
+        trending = {m["id"] for period in ("day", "week")
+                    for m in tmdb_get(f"trending/movie/{period}", api_key)["results"]}
+    except MetadataError:
+        st.caption("Trending films are unavailable. Check back later for hidden gems.")
+        return
+    gems = hidden_gems(favorites, trending)
     if not gems:
-        st.caption("No films with a known vote count meet both criteria yet.")
+        st.caption("No hidden gems match these criteria yet.")
         return
     rows = "".join(
         f"<tr><td>{escape(f['title'])} ({f['year']})</td><td>{f['rating']:g} ★</td><td>{f['votes']:,}</td></tr>"
@@ -196,7 +213,7 @@ def render_profile_insights(profile, diary, context, api_key):
         return
     render_taste(saved[1], diary)
     st.subheader("Hidden gems", anchor=False)
-    render_gems(saved[1])
+    render_gems(saved[1], api_key)
 
 def yearly_taste(diary):
     rows = []

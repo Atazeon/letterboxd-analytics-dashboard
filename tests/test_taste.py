@@ -1,4 +1,5 @@
 import unittest
+from datetime import date
 from unittest.mock import patch
 
 from diary_insights import favorite_details, hidden_gems, taste_summary
@@ -10,11 +11,11 @@ from test_recommendations import film, movie
 class TasteTests(unittest.TestCase):
     def test_favorites_and_vote_boundaries(self):
         rated = [film(str(i), year=1990 + i, rating=4) for i in range(4)] + [film("Low", rating=3.5)]
-        votes = [0, 1, 4999, 5000]
+        votes = [0, 1, 999, 1000]
 
         def details(title, year, get):
             info = movie(int(title), title, year)
-            return {**info, "vote_count": votes[int(title)]}
+            return {**info, "vote_count": votes[int(title)], "popularity": 2}
 
         with patch("diary_insights.rated_movie", side_effect=details):
             favorites = favorite_details(rated, "test")
@@ -23,6 +24,12 @@ class TasteTests(unittest.TestCase):
         self.assertEqual(groups["Genres"], {"Drama": 4})
         self.assertEqual(sum(groups["Directors"].values()), 4)
         self.assertEqual([f["title"] for f in hidden_gems(favorites)], ["1", "2"])
+
+    def test_recency_popularity_and_trending(self):
+        base = dict(id=1, rating=4, votes=123, popularity=9, release_date="2024-02-29", title="Quiet")
+        entries = [base, dict(base, id=2), dict(base, popularity=10), dict(base, release_date="2024-03-01"),
+                   dict(base, release_date=None), dict(base, popularity=None), dict(base, rating=3.5)]
+        self.assertEqual(hidden_gems(entries, {2}, date(2024, 8, 31)), [base])
 
     def test_mood_uses_genres_exclusions_and_keywords(self):
         self.assertTrue(matches_mood(movie(1, "A", genre=35), "Feel-good"))
