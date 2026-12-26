@@ -30,7 +30,7 @@ class LibraryTests(TestCase):
         self.assertEqual(diary["Rating"].tolist(), [4, 5])
 
     def test_empty_diary_uses_full_profile_without_inventing_dates(self):
-        details = {"Runtime": 100, "Genres": "Drama", "TMDB_Rating": 7.5}
+        details = {"DirectorIDs": "11,22", "Runtime": 100, "Genres": "Drama", "TMDB_Rating": 7.5}
         with patch("streamlit.file_uploader", return_value=library_export()), \
                 patch("movie_metadata.fetch_movie_metadata", return_value=details) as fetch, \
                 patch("recommendation_ui.public_movie_data", return_value={}), \
@@ -40,6 +40,7 @@ class LibraryTests(TestCase):
             self.assertFalse(app.exception)
             self.assertEqual(fetch.call_count, 3)
             self.assertEqual([metric.value for metric in app.metric], ["0", "4.00 / 5", "1", "5.0", "3", "3"])
+            self.assertTrue(any("Directors discovered" in block.value and "2 of 25" in block.value for block in app.get("html")))
             self.assertTrue(any("5.0 of 50" in block.value for block in app.get("html")))
             labels = {e.value for e in app.subheader}
             self.assertIn("**Top 10 genres**", [e.value for e in app.markdown])

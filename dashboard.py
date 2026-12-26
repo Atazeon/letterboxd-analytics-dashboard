@@ -61,7 +61,7 @@ def enrich_upload(frame, fingerprint, matches):
     pending = list(dict.fromkeys(
         (row["Name"], int(row["Year"])) for _, row in frame.iterrows()
         if pd.notna(row["Year"])
-        and (pd.isna(row["Poster_URL"]) or pd.isna(row["Runtime"]) or pd.isna(row["Genres"]) or pd.isna(row["TMDB_Rating"]))
+        and (pd.isna(row["DirectorIDs"]) or pd.isna(row["Poster_URL"]) or pd.isna(row["Runtime"]) or pd.isna(row["Genres"]) or pd.isna(row["TMDB_Rating"]))
         and (row["Name"], int(row["Year"])) not in metadata
     ))
     if api_key and pending and not state["started"]:
@@ -156,7 +156,7 @@ if selection is None:
     st.stop()
 
 source = selection[0]
-example = normalize_diary(pd.read_csv(example_path))
+example = normalize_diary(pd.read_csv(example_path, dtype={"DirectorIDs": "string"}))
 archive = example_path.with_name("example-export.zip")
 df = None
 store = None
@@ -241,7 +241,7 @@ overview, taste, discover, night = st.tabs(
     ["Overview", "Your taste", "Discover", "Movie Night"], key="dashboard_tabs", on_change="rerun"
 )
 if overview.open or taste.open:
-    supplement = pd.read_csv(example_path.with_name("example-watched.csv"))
+    supplement = pd.read_csv(example_path.with_name("example-watched.csv"), dtype={"DirectorIDs": "string"})
     known = pd.concat([example[["Name", "Year", *METADATA_COLUMNS]], supplement], ignore_index=True)
     films = add_known_metadata(film_library(df, profile), known)
     if source != "example":

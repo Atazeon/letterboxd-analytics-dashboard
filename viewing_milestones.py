@@ -16,20 +16,29 @@ def viewing_milestones(diary, films, total_minutes, checkpoints=CHECKPOINTS):
     minutes = entries["Runtime"].fillna(0).cumsum()
     views = int(films["Views"].sum())
     hours = total_minutes / 60 if pd.notna(total_minutes) else None
+    credits = films.get("DirectorIDs", pd.Series(dtype="string")).dropna()
+    directors = set(credits.str.split(",").explode().dropna())
     results = []
     for label, rows, amount in [
         ("Distinct films", distinct, len(films)),
-        ("Total viewings", entries, views),
+        ("Directors discovered", None, len(directors) or None),
         ("Hours watched", entries, hours),
     ]:
-        index = bisect_right(checkpoints, amount or 0)
-        target = checkpoints[index] if index < len(checkpoints) else None
-        previous = checkpoints[index - 1] if index else None
+        goals = (25, 50, 100, 250, 500, 1000, 5000, 10000) if rows is None else checkpoints
+        index = bisect_right(goals, amount or 0)
+        target = goals[index] if index < len(goals) else None
+        previous = goals[index - 1] if index else None
         entry = None
         dated = len(distinct) == len(films) if label == "Distinct films" else len(entries) == views
         if label == "Hours watched":
             dated = dated and entries["Runtime"].notna().all() and entries["Runtime"].sum() == total_minutes
-        if previous and dated:
+        if rows is None:
+            if previous and len(entries) == views and len(credits) == len(films):
+                discoveries = entries.assign(director=entries["DirectorIDs"].str.split(",")).explode("director")
+                discoveries = discoveries.dropna(subset=["director"]).drop_duplicates("director")
+                if len(discoveries) >= previous:
+                    entry = discoveries.iloc[previous - 1]
+        elif previous and dated:
             position = minutes.searchsorted(previous * 60) if label == "Hours watched" else previous - 1
             entry = rows.iloc[position]
         results.append((label, amount, target, previous, entry))
@@ -56,4 +65,4 @@ def render_viewing_milestones(diary, films, total_minutes):
                      f'<progress aria-label="{label}" value="{min(amount, goal)}" max="{goal}"></progress>'
                      f'{detail}</section>')
     st.html('<div class="taste-summary milestones">' + "".join(cards) + '</div>')
-    st.caption("Milestones use the Overview totals. Dates appear when the viewing history is complete.")
+    st.caption("Each director counts once, including co-directors. All time includes watched films without diary entries. Dates require a complete viewing history.")
