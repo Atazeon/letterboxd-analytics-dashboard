@@ -56,9 +56,11 @@ Picks are ranked by how well they fit both people, and each card gives a reason 
 
 ZIP uploads stay in the current session unless you choose to save a profile. Saved profiles store the film data and diary dates needed by the app. The database stores no raw ZIPs, reviews, or unrelated account details.
 
-Under **Your taste**, **Taste profile** shows the genres, directors, and decades that appear most often among your films rated at least 4 stars, along with your busiest viewing days. **Hidden gems** includes favorites released at least six months ago with 1–999 TMDB votes and a TMDB popularity score below 10. Films on either of TMDB’s daily and weekly top 20 trending lists are excluded.
+Under **Your taste**, **Cinema Personality** shows the genres, directors, and decades that appear most often among your films rated at least 4 stars, along with your busiest viewing days. **Hidden gems** includes favorites released at least six months ago with 1–999 TMDB votes and a TMDB popularity score below 10. Films on either of TMDB’s daily and weekly top 20 trending lists are excluded.
 
 Film matching checks the title, original title and alternate names within one year of the Letterboxd year. When titles overlap, the app weighs the exact year, vote count, popularity and feature length. This helps when a festival premiere and wider release fall in different years. Search with a year to see nearby matches.
+
+Use **Film Wrapped** to select a period, preview your favorite films and stats, and download a Story. **Rating Personality** compares your overall ratings with TMDB and shows the films with the biggest differences.
 
 Use **Viewing calendar** in **Overview** to see daily watch counts by year. **Biggest rating differences with TMDB** compares your current rating per film with the TMDB average on a five-star scale.
 

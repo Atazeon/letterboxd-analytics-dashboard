@@ -1,6 +1,5 @@
-from io import BytesIO
-
-from PIL import Image, ImageDraw, ImageFont
+from presentation import draw_line, png_bytes
+from PIL import Image, ImageDraw
 
 
 def compatibility_card(names, score, count, favorites):
@@ -9,16 +8,7 @@ def compatibility_card(names, score, count, favorites):
     mint, white, muted = "#66d5b2", "#edf3f6", "#abbcca"
 
     def line(y, text, size, color=white):
-        try:
-            font = ImageFont.truetype("LiberationSans-Bold.ttf", size)
-        except OSError:
-            font = ImageFont.load_default(size)
-        text = " ".join(text.split())[:240]
-        if font.getlength(text) > 900:
-            while font.getlength(text + "…") > 900:
-                text = text[:-1]
-            text += "…"
-        draw.text((540, y), text, font=font, fill=color, anchor="mm")
+        draw_line(draw, 540, y, text, size, 900, color, "mm")
 
     line(80, "MOVIE NIGHT", 34, mint)
     for index, name in enumerate(names):
@@ -37,6 +27,4 @@ def compatibility_card(names, score, count, favorites):
     if not favorites:
         line(888, "No shared favorites yet", 36, muted)
     line(1037, "letterboxdanalytics.streamlit.app", 26, muted)
-    output = BytesIO()
-    canvas.save(output, format="PNG")
-    return output.getvalue()
+    return png_bytes(canvas)

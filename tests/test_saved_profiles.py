@@ -46,17 +46,17 @@ class SavedProfileTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, error):
                 export_username(buffer.getvalue())
 
-    def test_save_omits_private_watchlist_and_dates(self):
+    def test_save_includes_watchlist_and_omits_dates(self):
         store = ProfileStore("unused")
         connection = MagicMock()
         db = connection.__enter__.return_value
         db.execute.return_value.fetchone.return_value = (True,)
         film = {"title": "Arrival", "year": 2016, "rating": 5, "date": "2026-01-01"}
         with patch.object(store, "connect", return_value=connection):
-            store.save("example", {"rated": [film], "watched": [film], "watchlist": [film]}, False, verified_email="me@example.org")
+            store.save("example", {"rated": [film], "watched": [film], "watchlist": [film]}, verified_email="me@example.org")
         username, films, email = db.execute.call_args.args[1]
         self.assertEqual(username, "example")
-        self.assertEqual(films.obj["watchlist"], [])
+        self.assertEqual(films.obj["watchlist"][0]["title"], "Arrival")
         self.assertEqual(films.obj["watched"][0]["date"], "")
         self.assertEqual(films.obj["rated"][0]["rating"], 5)
 
@@ -70,7 +70,7 @@ class SavedProfileTests(unittest.TestCase):
             {"title": "Newer", "year": 2001, "rating": 5, "date": "2026-01-01"},
         ]
         with patch.object(store, "connect", return_value=connection):
-            store.save("example", {"rated": rated}, False, verified_email="me@example.org")
+            store.save("example", {"rated": rated}, verified_email="me@example.org")
         films = db.execute.call_args.args[1][1].obj["rated"]
         self.assertEqual([film["title"] for film in films], ["Newer", "Older"])
         self.assertTrue(all(film["date"] == "" for film in films))
@@ -140,7 +140,7 @@ class SavedProfileTests(unittest.TestCase):
             app.button[0].click().run()
             self.assertFalse(app.exception)
             metrics = {metric.label: metric.value for metric in app.metric}
-            self.assertEqual(metrics["Diary entries"], "1")
+            self.assertEqual(metrics["Total viewings"], "1")
             self.assertEqual(metrics["Watched films"], "0")
             self.assertEqual(metrics["Rated films"], "0")
             self.assertEqual(metrics["Watchlist films"], "0")

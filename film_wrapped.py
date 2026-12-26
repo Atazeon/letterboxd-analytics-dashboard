@@ -1,23 +1,16 @@
 from datetime import date
-from html import escape
 
 import pandas as pd
 import streamlit as st
 
-from movie_metadata import title_key
+from diary_data import diary_films
 
 
 def wrapped_summary(diary, start, end):
     entries = diary.loc[diary["Watched Date"].between(pd.Timestamp(start), pd.Timestamp(end))].copy()
-    entries = entries.sort_values("Watched Date", ascending=False, kind="stable")
-    entries["_title"] = entries["Name"].map(title_key)
-    groups = entries.groupby(["_title", "Year"], dropna=False, sort=False)
-    counts = groups["Name"].transform("size")
-    distinct = entries.drop_duplicates(["_title", "Year"])
-    favorites = (entries.dropna(subset=["Rating"]).drop_duplicates(["_title", "Year"])
-                 .loc[lambda films: films["Rating"].ge(4)]
-                 .sort_values("Rating", ascending=False, kind="stable"))
-    rewatches = entries.assign(Viewings=counts).loc[counts.gt(1)].drop_duplicates(["_title", "Year"])
+    distinct = diary_films(entries)
+    favorites = distinct[distinct["Rating"].ge(4)].sort_values("Rating", ascending=False, kind="stable")
+    rewatches = distinct[distinct["Views"].gt(1)].rename(columns={"Views": "Viewings"})
     return {
         "unique": len(distinct),
         "viewings": len(entries),
@@ -66,20 +59,9 @@ def render_film_wrapped(diary, context, username=None):
     if summary["known_runtimes"] < summary["viewings"] and pd.notna(minutes):
         st.caption(f"Hours cover {summary['known_runtimes']} of {summary['viewings']} viewings with known runtimes.")
 
-    cards = []
-    for heading, group, column, suffix in [
-        ("Favorites", "favorites", "Rating", " ★"),
-        ("Rewatched films", "rewatches", "Viewings", "×"),
-    ]:
-        rows = summary[group]
-        lines = []
-        for name, year, value in rows[["Name", "Year", column]].itertuples(index=False, name=None):
-            title = escape(name) + (f" ({year})" if pd.notna(year) else "")
-            lines.append(f"<div><span>{title}</span><b>{value:g}{suffix}</b></div>")
-        body = "".join(lines) or "None this period"
-        cards.append(f"<section><strong>{heading}</strong><article>{body}</article></section>")
-    st.html('<div class="taste-summary wrapped-lists">' + "".join(cards) + '</div>')
-    st.caption("Favorites use your latest rating in this period, starting at 4 stars. Rewatches count repeat viewings within these dates.")
+    favorites = len(summary["favorites"])
+    repeats = len(summary["rewatches"])
+    st.caption(f"Rated 4 stars or higher · {favorites}  |  Watched more than once · {repeats}")
     if st.button("Create a Story", key=f"story_{context}"):
         from wrapped_story import story_preview
         entries = diary[diary["Watched Date"].between(pd.Timestamp(start), pd.Timestamp(end))]

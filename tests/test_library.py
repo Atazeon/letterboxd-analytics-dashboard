@@ -33,13 +33,13 @@ class LibraryTests(TestCase):
         details = {"DirectorIDs": "11,22", "Runtime": 100, "Genres": "Drama", "TMDB_Rating": 7.5}
         with patch("streamlit.file_uploader", return_value=library_export()), \
                 patch("movie_metadata.fetch_movie_metadata", return_value=details) as fetch, \
-                patch("recommendation_ui.public_movie_data", return_value={}), \
+                patch("recommendation_ui.tmdb_get", return_value={}), \
                 patch.dict("os.environ", {"TMDB_API_KEY": "test-key"}):
             app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "dashboard.py")).run()
             app.button[0].click().run()
             self.assertFalse(app.exception)
             self.assertEqual(fetch.call_count, 3)
-            self.assertEqual([metric.value for metric in app.metric], ["0", "4.00 / 5", "1", "5.0", "3", "3"])
+            self.assertEqual([metric.value for metric in app.metric], ["3", "4.00 / 5", "1", "5.0", "3"])
             self.assertTrue(any("Directors discovered" in block.value and "2 of 25" in block.value for block in app.get("html")))
             self.assertTrue(any("5.0 of 50" in block.value for block in app.get("html")))
             labels = {e.value for e in app.subheader}

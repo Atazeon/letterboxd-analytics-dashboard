@@ -15,7 +15,7 @@ class NavigationTests(TestCase):
         results = {"movies": [{**movie(i, title), "reasons": ["Shared genre"]}
                               for i, title in enumerate(["First pick", "Second pick"], 1)], "notes": []}
         self.enterContext(patch.dict("os.environ", {"TMDB_API_KEY": "test"}))
-        self.enterContext(patch("recommendation_ui.public_movie_data", return_value={}))
+        self.enterContext(patch("recommendation_ui.tmdb_get", return_value={}))
         engine = self.enterContext(patch("recommendation_ui.recommend", return_value=results))
         self.enterContext(patch("diary_insights.tmdb_get", return_value={"results": []}))
         details = self.enterContext(patch("diary_insights.favorite_details", return_value=favorites))
@@ -33,7 +33,7 @@ class NavigationTests(TestCase):
         app.session_state["dashboard_tabs"] = "Your taste"
         app.run()
         self.assertEqual([h.value for h in app.tabs[1].subheader],
-                         ["Taste over time", "Cinema Personality", "Rating Personality", "Taste profile", "Hidden gems", "Biggest rating differences with TMDB", "Franchise tracker"])
+                         ["Cinema Personality", "Taste over time", "Rating Personality", "Hidden gems", "Franchise tracker"])
         self.assertFalse(app.tabs[1].expander)
         self.assertEqual(app.get("button_group")[0].value, "Quarter")
         dates = pd.to_datetime(pd.read_csv(Path(__file__).resolve().parents[1] / "diary.csv")["Watched Date"])

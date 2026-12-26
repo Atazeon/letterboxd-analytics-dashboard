@@ -181,7 +181,7 @@ class ProfileStore:
             if changed.rowcount != 1:
                 raise ValueError("This profile changed. Reload it before saving matches.")
 
-    def save(self, username, profile, share_watchlist, diary=None, exported_at=None, expected_update=None, *, verified_email, remember_token=None):
+    def save(self, username, profile, *, diary=None, exported_at=None, expected_update=None, verified_email, remember_token=None):
         if not verified_email:
             raise ValueError("Verify your email before saving.")
         films = {
@@ -190,7 +190,7 @@ class ProfileStore:
                  "rating": float(film["rating"]) if group == "rated" else None,
                  "date": ""}
                 for film in sorted(entries, key=lambda item: item.get("date", ""), reverse=True)
-            ] if group != "watchlist" or share_watchlist else []
+            ]
             for group, entries in profile.items() if group in ("rated", "watched", "watchlist")
         }
         if profile.get("matches"):

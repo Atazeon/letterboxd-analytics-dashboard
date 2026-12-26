@@ -90,6 +90,15 @@ def add_known_metadata(frame, example):
     return result
 
 
+def diary_films(entries):
+    ordered = entries.sort_values("Watched Date", ascending=False, kind="stable")
+    ordered = ordered.assign(_title=ordered["Name"].map(title_key))
+    groups = ordered.groupby(["_title", "Year"], dropna=False, sort=False)
+    ordered["Views"] = groups["Name"].transform("size")
+    ordered["Rating"] = groups["Rating"].transform("first")
+    return ordered.drop_duplicates(["_title", "Year"]).drop(columns="_title")
+
+
 def film_library(diary, profile):
     ratings = {(title_key(f["title"]), f["year"]): f["rating"] for f in profile["rated"]}
     views = Counter()

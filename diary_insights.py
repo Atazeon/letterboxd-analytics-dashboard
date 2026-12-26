@@ -6,29 +6,30 @@ from html import escape
 import pandas as pd
 import streamlit as st
 
-from movie_metadata import MetadataError, parallel_lookup, rated_movie, tmdb_get
+from presentation import poster_html, summary_cards
+from movie_metadata import title_key, MetadataError, parallel_lookup, rated_movie, tmdb_get
 
 
-def rating_gaps(frame):
-    films = frame.dropna(subset=["Rating"]).sort_values("Watched Date", ascending=False, kind="stable")
-    films = films.drop_duplicates(["Name", "Year"]).copy()
-    average = pd.to_numeric(films["TMDB_Rating"], errors="coerce")
-    films["Average"] = (average / 2).round(2)
-    films["Gap"] = (films["Rating"] - films["Average"]).round(2)
-    return films[average.between(0, 10, inclusive="right") & films["Gap"].ne(0)].sort_values(
-        "Gap", key=abs, ascending=False
-    ).head(10)
+def compare_ratings(frame):
+    rated = frame.dropna(subset=["Rating"]).copy()
+    scores = pd.to_numeric(rated["TMDB_Rating"], errors="coerce")
+    rated["Average"] = scores.where(scores.between(0, 10, inclusive="right")) / 2
+    rated["Gap"] = rated["Rating"] - rated["Average"]
+    return rated
 
 
-def rating_personality(frame):
-    rated = frame.dropna(subset=["Rating"])
-    community = pd.to_numeric(rated["TMDB_Rating"], errors="coerce")
-    matched = community.between(0, 10, inclusive="right")
+def rating_gaps(rated):
+    gaps = rated.dropna(subset=["Gap"]).round({"Gap": 2, "Average": 2})
+    return gaps[gaps["Gap"].ne(0)].sort_values("Gap", key=abs, ascending=False).head(10)
+
+
+def rating_personality(rated):
+    matched = rated["Gap"].notna()
     count = int(matched.sum())
     if count < 10:
         return count, len(rated), None, None
 
-    gap = (rated.loc[matched, "Rating"] - community[matched] / 2).mean()
+    gap = rated["Gap"].mean()
     if gap >= 0.25:
         label = "Generous"
     elif gap <= -0.25:
@@ -86,10 +87,7 @@ def calendar_html(frame, year):
 
 def poster_card(name, year, poster, entries=None):
     title = escape(f"{name} ({year})" if pd.notna(year) else name)
-    art = (
-        f'<img src="{escape(poster)}" loading="lazy" alt="">'
-        if pd.notna(poster) else '<div class="rewatch-poster-placeholder">No poster available</div>'
-    )
+    art = poster_html(poster if pd.notna(poster) else None)
     details = f'<div class="rewatch-title" title="{title}">{title}</div>'
     if entries is not None:
         details += f'<div class="rewatch-count">Watched {len(entries)} times</div>'
@@ -116,17 +114,17 @@ def render_posters(films, diary):
     if diary.empty:
         return
     st.subheader("Most watched", anchor=False)
-    grouped = diary.groupby(["Name", "Year"], dropna=False)
+    grouped = diary.groupby([diary["Name"].map(title_key), "Year"], dropna=False)
     most = grouped.size().max()
     if most < 2:
         st.caption("Films you’ve logged at least twice will appear here.")
         return
     st.caption("Tap a rating to see the viewing date.")
     cards = []
-    for (name, year), entries in grouped:
+    for (_, year), entries in grouped:
         if len(entries) == most:
             poster = next(iter(entries["Poster_URL"].dropna()), None)
-            cards.append(poster_card(name, year, poster, entries))
+            cards.append(poster_card(entries["Name"].iloc[0], year, poster, entries))
     st.html(f'<div class="poster-grid">{"".join(cards)}</div>')
 
 
@@ -191,7 +189,7 @@ def render_taste(favorites, diary):
             for name, count in sorted(counts.items(), key=lambda pair: (-pair[1], pair[0]))[:3]
         )
         cards.append(f"<section><strong>{label}</strong>{lines or 'No matches yet'}</section>")
-    st.html('<div class="taste-summary">' + "".join(cards) + '</div>')
+    st.html(summary_cards(cards))
     if diary is not None:
         days = diary["Watched Date"].dropna().dt.day_name().value_counts()
         if not days.empty:
@@ -251,12 +249,6 @@ def cinema_personality(films):
                                  f"and {other['Rating'].mean():.2f} across {len(other)} films outside that genre. Examples include {titles}."))
             break
 
-    rewatches = rated[rated["Views"].gt(1)]
-    if len(rewatches) >= 3:
-        examples = rewatches.sort_values(["Views", "Rating"], ascending=False, kind="stable").head(3)
-        titles = ", ".join(f"{row.Name} ({int(row.Views)} viewings, {row.Rating:g} ★)" for row in examples.itertuples())
-        observations.append(("Films you return to",
-                             f"You rewatched {len(rewatches)} of your rated films. Your most watched examples include {titles}."))
     return observations
 
 
@@ -267,15 +259,14 @@ def render_cinema_personality(films):
         return
     observations = cinema_personality(films)
     if not observations:
-        st.caption("There’s no clear pattern in your highest ratings, genres, or rewatches yet.")
+        st.caption("There’s no clear pattern in your highest ratings or genres yet.")
         return
-    cards = "".join(f"<section><strong>{escape(heading)}</strong>{escape(description)}</section>"
+    cards = (f"<section><strong>{escape(heading)}</strong>{escape(description)}</section>"
                     for heading, description in observations)
-    st.html(f'<div class="taste-summary personality">{cards}</div>')
+    st.html(summary_cards(cards, "personality"))
 
 
-def render_profile_insights(profile, diary, context, api_key):
-    st.subheader("Taste profile", anchor=False)
+def load_favorites(profile, context, api_key):
     if not api_key:
         st.info("Movie details are unavailable right now.")
         return
@@ -289,11 +280,24 @@ def render_profile_insights(profile, diary, context, api_key):
             st.warning(str(error))
             return
     if not saved[1]:
-        st.caption("Rate a film at least 4 stars to see your taste profile and hidden gems.")
+        st.caption("Rate a film at least 4 stars to see favorite genres, directors and hidden gems.")
         return
-    render_taste(saved[1], diary)
-    st.subheader("Hidden gems", anchor=False)
-    render_gems(saved[1], api_key)
+    return saved[1]
+
+
+def render_profile_insights(profile, diary, films, context, api_key):
+    render_cinema_personality(films)
+    favorites = load_favorites(profile, context, api_key)
+    if favorites:
+        render_taste(favorites, diary)
+    render_evolution(diary)
+    ratings = compare_ratings(films)
+    render_rating_personality(ratings)
+    st.markdown("**Biggest rating differences with TMDB**")
+    render_gaps(ratings)
+    if favorites:
+        st.subheader("Hidden gems", anchor=False)
+        render_gems(favorites, api_key)
 
 
 def taste_periods(diary, frequency):

@@ -6,11 +6,8 @@ import streamlit as st
 from movie_metadata import MetadataError, title_key, tmdb_get
 from recommendation_feedback import clear_feedback, read_feedback, record_feedback
 from recommendations import AGE_RATINGS, MOODS, confidence, matches_mood, movie_age_rating, random_watchlist_pick, franchise_note, recommend, recommendation_batch, watched_index
+from presentation import poster_html
 from streaming_preferences import remember_streaming
-
-
-def public_movie_data(path, params, api_key):
-    return tmdb_get(path, api_key, **dict(params))
 
 
 def region_from_location(location, names):
@@ -138,7 +135,7 @@ def streaming_filters(api_key, key):
     regions = []
     if api_key:
         try:
-            regions = public_movie_data("watch/providers/regions", (), api_key).get("results", [])
+            regions = tmdb_get("watch/providers/regions", api_key).get("results", [])
         except MetadataError:
             pass
     names = {region["iso_3166_1"]: region["english_name"] for region in regions}
@@ -164,7 +161,7 @@ def streaming_filters(api_key, key):
     services = {}
     if region:
         try:
-            providers = public_movie_data("watch/providers/movie", (("watch_region", region),), api_key)
+            providers = tmdb_get("watch/providers/movie", api_key, watch_region=region)
             services = group_services(providers.get("results", []), subscription_plans=provider_plans(region))
         except MetadataError:
             pass
@@ -216,7 +213,7 @@ def streaming_filters(api_key, key):
 def watch_options(movie_id, region, api_key, availability=None):
     if availability is None:
         try:
-            regions = public_movie_data(f"movie/{movie_id}/watch/providers", (), api_key).get("results", {})
+            regions = tmdb_get(f"movie/{movie_id}/watch/providers", api_key).get("results", {})
         except MetadataError:
             return "<details><summary>Where to watch</summary><p>Streaming listings are temporarily unavailable.</p></details>"
         availability = regions.get(region, {})
@@ -388,7 +385,7 @@ def render_recommendations(profile, context, api_key, feedback_key):
         try:
             result = recommend(
                 profile,
-                lambda path, **params: public_movie_data(path, tuple(sorted(params.items())), api_key),
+                lambda path, **params: tmdb_get(path, api_key, **params),
                 max_age_rating=None if age_rating == "Any rating" else age_rating, watchlist_only=watchlist_only, allow_rewatches=allow_rewatches,
                 progress=progress_reporter(progress), exclude_watchlist=exclude_watchlist, candidate_pool=True, dismissed_ids=dismissed,
                 streaming_region=region if services or include_free else None, mood=mood,
@@ -461,10 +458,7 @@ def movie_card(movie, watched, api_key, region=None, prediction=None):
     if prediction is not None:
         match = f'<div class="predicted-rating"><strong>Predicted rating</strong><b>{prediction:g} / 5 ★</b></div>'
     poster = movie.get("poster_path")
-    image = (
-        f'<img class="movie-poster" src="https://image.tmdb.org/t/p/w500{escape(poster, quote=True)}" alt="">'
-        if poster else '<div class="movie-poster movie-poster-placeholder">No poster available</div>'
-    )
+    image = poster_html(f"https://image.tmdb.org/t/p/w500{poster}" if poster else None, "movie-poster")
     runtime = f"{movie['runtime']} min" if movie.get("runtime") else "Runtime unavailable"
     score = f"TMDB {movie['vote_average']:.1f}/10" if movie.get("vote_count", 0) > 0 else "No TMDB rating yet"
     rating = movie.get("age_rating") or "Age rating unavailable"
@@ -478,7 +472,7 @@ def movie_card(movie, watched, api_key, region=None, prediction=None):
     collection = movie.get("belongs_to_collection") or {}
     if watched is not None and collection.get("id"):
         try:
-            series = public_movie_data(f"collection/{collection['id']}", (), api_key)
+            series = tmdb_get(f"collection/{collection['id']}", api_key)
             note = franchise_note(movie, series.get("parts", []), watched)
             if note:
                 reasons.insert(0, note)

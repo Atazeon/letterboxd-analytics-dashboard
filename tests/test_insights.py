@@ -16,7 +16,9 @@ class InsightTests(unittest.TestCase):
             "Watched Date": pd.date_range("2024-01-01", periods=6),
             "Rating": [1, 5, None, 2, 4, 5], "TMDB_Rating": [8, 8, 8, 9, 0, None],
         })
-        gaps = rating_gaps(frame)
+        from diary_insights import compare_ratings
+        from diary_data import diary_films
+        gaps = rating_gaps(compare_ratings(diary_films(frame)))
         self.assertEqual(gaps["Name"].tolist(), ["B", "A"])
         self.assertEqual(gaps["Gap"].tolist(), [-2.5, 1])
 
@@ -38,7 +40,7 @@ class InsightTests(unittest.TestCase):
         self.assertEqual(data, {"Drama": (3.5, 2), "Comedy": (5, 1)})
 
     @patch("pairing_ui.st")
-    @patch("pairing_ui.public_movie_data", return_value={"genres": [{"id": 1, "name": "Drama"}]})
+    @patch("pairing_ui.tmdb_get", return_value={"genres": [{"id": 1, "name": "Drama"}]})
     @patch("pairing_ui.find_movie", return_value={"genre_ids": [1]})
     def test_genres_include_every_rating_and_reuse_shared_lookups(self, find, get, ui):
         profiles = [{"rated": [film(str(i)) for i in range(45)]}, {"rated": [film("44")]}]

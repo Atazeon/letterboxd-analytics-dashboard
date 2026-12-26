@@ -61,12 +61,12 @@ class RecommendationTests(unittest.TestCase):
         self.assertTrue(watched_movie(item,[film('Original title',2000)]))
         self.assertFalse(watched_movie(item,[film('Different title',2001)]))
 
-    def test_runtime_future_and_seen_are_excluded(self):
+    def test_future_and_seen_are_excluded(self):
         seed=movie(1,'Favorite')
-        candidates=[movie(2,'Seen',2002),movie(3,'Too long',2003,150),movie(4,'Unknown runtime',2004,0),movie(5,'Future',2099),movie(6,'Good pick',2006,90)]
-        result=rank_movies(candidates,[(seed,5)],5,{},set(),[film('Seen',2002)],max_runtime=120,today=date(2026,1,1))
+        candidates=[movie(2,'Seen',2002),movie(5,'Future',2099),movie(6,'Good pick',2006,90)]
+        result=rank_movies(candidates,[(seed,5)],5,{},set(),[film('Seen',2002)],today=date(2026,1,1))
         self.assertEqual([item['id'] for item in result],[6])
-        rewatches=rank_movies(candidates,[(seed,5)],5,{},set(),[film('Seen',2002)],max_runtime=120,allow_rewatches=True,today=date(2026,1,1))
+        rewatches=rank_movies(candidates,[(seed,5)],5,{},set(),[film('Seen',2002)],allow_rewatches=True,today=date(2026,1,1))
         self.assertEqual({item['id'] for item in rewatches},{2,6})
 
     def test_taste_outweighs_community_popularity(self):
@@ -261,7 +261,7 @@ class RecommendationTests(unittest.TestCase):
             self.assertEqual(engine.call_count,1)
             self.assertTrue(any('Recommendation (2004)' in block.value for block in app.get('html')))
             regions = {"results": [{"iso_3166_1": "CA", "english_name": "Canada"}]}
-            with patch("recommendation_ui.public_movie_data", side_effect=lambda path, *_: regions if path.endswith("regions") else {"results": []}):
+            with patch("recommendation_ui.tmdb_get", side_effect=lambda path, *_, **kw: regions if path.endswith("regions") else {"results": []}):
                 app.run()
                 app.selectbox(key="recommendation_watch_region").select("CA").run()
                 self.assertFalse(app.exception)

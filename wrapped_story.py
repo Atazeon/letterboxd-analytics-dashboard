@@ -1,11 +1,12 @@
 from io import BytesIO
-from functools import lru_cache
+from functools import lru_cache, partial
 import re
 
 import pandas as pd
 import requests
 import streamlit as st
-from PIL import Image, ImageDraw, ImageFont, ImageOps
+from presentation import draw_line, png_bytes
+from PIL import Image, ImageDraw, ImageOps
 
 
 @lru_cache(maxsize=64)
@@ -25,21 +26,14 @@ def story_png(period, username, stats, films):
     draw = ImageDraw.Draw(image)
     mint, white, gray = "#79e3bc", "#f3f6fa", "#afc3ce"
 
-    def line(x, y, text, size, width, color=white, anchor="lm"):
-        font = ImageFont.truetype("LiberationSans-Bold.ttf", size)
-        text = " ".join(text.split())[:256]
-        if font.getlength(text) > width:
-            while font.getlength(text + "…") > width:
-                text = text[:-1]
-            text += "…"
-        draw.text((x, y), text, fill=color, font=font, anchor=anchor)
+    line = partial(draw_line, draw)
 
     draw.ellipse((740, -400, 1490, 350), fill="#18423f")
     draw.ellipse((845, -295, 1385, 245), fill="#101820")
     line(80, 195, "LETTERBOXD ANALYTICS", 36, 850, mint)
     if username:
         line(80, 535, username, 38, 910, mint)
-    line(76, 340, "Film Wrapped", 126, 930)
+    line(76, 340, "Film Wrapped", 126, 930, white)
     line(82, 462, period, 44, 910, gray)
     top = 590 if films else 725
     for i, (label, value) in enumerate(stats.items()):
@@ -67,9 +61,7 @@ def story_png(period, username, stats, films):
             if first and words:
                 line(x, y + 540, " ".join(words), 30, 295, gray, "mm")
     line(540, 1780, "letterboxdanalytics.streamlit.app", 32, 900, gray, "mm")
-    output = BytesIO()
-    image.save(output, "PNG")
-    return output.getvalue()
+    return png_bytes(image)
 
 
 @st.dialog("Create a Story", width="large")

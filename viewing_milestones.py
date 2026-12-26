@@ -4,6 +4,7 @@ from html import escape
 import pandas as pd
 import streamlit as st
 
+from presentation import summary_cards
 from movie_metadata import title_key
 
 
@@ -64,5 +65,5 @@ def render_viewing_milestones(diary, films, total_minutes):
         cards.append(f'<section><strong>{label}</strong><b>{status}</b>'
                      f'<progress aria-label="{label}" value="{min(amount, goal)}" max="{goal}"></progress>'
                      f'{detail}</section>')
-    st.html('<div class="taste-summary milestones">' + "".join(cards) + '</div>')
+    st.html(summary_cards(cards, "milestones"))
     st.caption("Each director counts once, including co-directors. All time includes watched films without diary entries. Dates require a complete viewing history.")

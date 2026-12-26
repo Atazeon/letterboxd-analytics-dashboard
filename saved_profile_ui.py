@@ -135,7 +135,7 @@ def offer_save_profile(store, content, profile, diary, context, filename):
             entries = diary[["Name", "Year", "Rating", "Watched Date"]].copy()
             entries["Watched Date"] = entries["Watched Date"].dt.strftime("%Y-%m-%d")
             updated = store.save(
-                username, profile, share_watchlist=True, exported_at=timestamp,
+                username, profile, exported_at=timestamp,
                 diary=json.loads(entries.to_json(orient="records")), expected_update=version,
                 verified_email=email, remember_token=remember_browser(username) if remember else None,
             )

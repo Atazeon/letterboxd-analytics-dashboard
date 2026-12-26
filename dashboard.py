@@ -7,8 +7,8 @@ import psycopg
 import streamlit as st
 from dotenv import load_dotenv
 
-from diary_data import METADATA_COLUMNS, add_known_metadata, film_library, normalize_diary, read_export
-from diary_insights import render_cinema_personality, render_evolution, render_calendar, render_gaps, render_posters, render_profile_insights, render_rating_personality
+from diary_data import diary_films, METADATA_COLUMNS, add_known_metadata, film_library, normalize_diary, read_export
+from diary_insights import render_calendar, render_posters, render_profile_insights
 from export_profile import read_profile
 from franchise_tracker import render_franchises
 from film_wrapped import render_film_wrapped
@@ -265,26 +265,20 @@ if overview.open:
             year = st.selectbox("Overview period", ["All time", *map(str, years)], key=f"overview_year_{context}", width=190)
             if year != "All time":
                 df = df[df["Watched Date"].dt.year.eq(int(year))]
-                films = df.copy()
-                films["_film"] = [film_key(row.Name, row.Year) for row in df.itertuples()]
-                grouped = films.groupby("_film")
-                films["Views"] = grouped["Name"].transform("size")
-                films["Rating"] = grouped["Rating"].transform("first")
-                films = films.drop_duplicates("_film").copy()
+                films = diary_films(df)
                 st.caption("Only diary entries from this year are included. Each film uses its last logged rating of the year.")
         ratings = films["Rating"].dropna()
         minutes = (films["Runtime"] * films["Views"]).sum(min_count=1)
         with st.container(key="overview_metrics"):
-            col1, col2, col3, col4, col5, col6 = st.columns(6, gap="small")
-            col1.metric("Diary entries", len(df), border=True)
+            col1, col2, col3, col4, col5 = st.columns(5, gap="small")
+            col1.metric("Total viewings", int(films["Views"].sum()), border=True,
+                        help="Includes rewatches. All time counts watched or rated films without diary entries once.")
             col2.metric("Average rating", f"{ratings.mean():.2f} / 5" if not ratings.empty else "Not rated", border=True)
             col3.metric("Films rated 5 stars", int(ratings.eq(5).sum()), border=True)
             col4.metric("Hours watched", f"{minutes / 60:.1f}" if pd.notna(minutes) else "Unavailable", border=True,
                         help="One viewing per watched film plus additional diary viewings, where runtime is available.")
 
             col5.metric("Unique films", len(films), border=True)
-            col6.metric("Total viewings", int(films["Views"].sum()), border=True,
-                        help="Rewatches count every time. All time also counts watched or rated films without a diary entry once. Year filters use dated diary entries only.")
 
         with st.container(key="diary_charts"):
             st.subheader("Watching habits", anchor=False)
@@ -326,12 +320,9 @@ if overview.open:
         if feedback_key.startswith("profile-"):
             handle = feedback_key.removeprefix("profile-")
         render_film_wrapped(wrapped_diary, context, handle)
-        if source != "example" and api_key:
-            review_matches(library, profile, api_key, context, store,
-                           (username, updated) if source == "saved" else None)
-
         if not df.empty:
             st.subheader("All diary entries", anchor=False)
+            st.caption("1 diary entry" if len(df) == 1 else f"{len(df):,} diary entries")
             entries = df[["Name", "Year", "Rating", "Watched Date"]]
             if st.toggle("Interactive view", key="overview_interactive", help="Search, sort, download or open the diary in full screen."):
                 st.dataframe(entries, hide_index=True, width="stretch")
@@ -343,15 +334,13 @@ if overview.open:
                 table = display.fillna("—").to_html(index=False, border=0, classes="film-table")
                 st.html(f'<div class="diary-table">{table}</div>')
 
+        if source != "example" and api_key:
+            review_matches(library, profile, api_key, context, store,
+                           (username, updated) if source == "saved" else None)
 
 if taste.open:
     with taste:
-        render_evolution(df)
-        render_cinema_personality(films)
-        render_rating_personality(films)
-        render_profile_insights(profile, df, context, api_key)
-        st.subheader("Biggest rating differences with TMDB", anchor=False)
-        render_gaps(films)
+        render_profile_insights(profile, df, films, context, api_key)
         render_franchises(profile, context, api_key, feedback_key)
 
 if discover.open:

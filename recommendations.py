@@ -122,7 +122,7 @@ def community_quality(movie):
     return (movie.get("vote_average", 0) * votes + 6.5 * 500) / (votes + 500)
 
 
-def rank_movies(candidates, rated_movies, mean_rating, source_links, watchlist_ids, watched, max_runtime=None, allow_rewatches=False, today=None, limit=12, max_age_rating=None, diversify=True):
+def rank_movies(candidates, rated_movies, mean_rating, source_links, watchlist_ids, watched, allow_rewatches=False, today=None, limit=12, max_age_rating=None, diversify=True):
     today = today or date.today()
     watched = watched if isinstance(watched, set) else watched_index(watched)
     affinity = defaultdict(lambda: defaultdict(float))
@@ -154,9 +154,6 @@ def rank_movies(candidates, rated_movies, mean_rating, source_links, watchlist_i
             continue
         rating_tier, age_rating = movie_age_rating(movie)
         if max_age_rating and (rating_tier is None or rating_tier > AGE_RATINGS.index(max_age_rating)):
-            continue
-        runtime = movie.get("runtime") or 0
-        if max_runtime is not None and not 0 < runtime <= max_runtime:
             continue
         score = 0
         reasons = []
@@ -243,7 +240,7 @@ def rank_movies(candidates, rated_movies, mean_rating, source_links, watchlist_i
     return selected
 
 
-def recommend(profile, get, max_runtime=None, watchlist_only=False, allow_rewatches=False, progress=None, exclude_watchlist=False, max_age_rating=None, candidate_pool=False, partner=None, priority_watchlist=None, dismissed_ids=(), streaming_region=None, mood=None):
+def recommend(profile, get, watchlist_only=False, allow_rewatches=False, progress=None, exclude_watchlist=False, max_age_rating=None, candidate_pool=False, partner=None, priority_watchlist=None, dismissed_ids=(), streaming_region=None, mood=None):
     report = progress or (lambda text, *counts: None)
     ratings = profile["rated"]
     own_seen = watched_index(profile["watched"])
@@ -429,7 +426,7 @@ def recommend(profile, get, max_runtime=None, watchlist_only=False, allow_rewatc
             "sources": sources,
             "watchlist_ids": watchlist_ids,
         }
-    movies = rank_movies(candidates.values(), rated_movies, mean_rating, sources, watchlist_ids, seen, max_runtime, allow_rewatches,
+    movies = rank_movies(candidates.values(), rated_movies, mean_rating, sources, watchlist_ids, seen, allow_rewatches=allow_rewatches,
                        limit=shortlist_limit if candidate_pool else 12, max_age_rating=max_age_rating, diversify=not candidate_pool)
     film_label = "film" if len(ratings) == 1 else "films"
     notes.insert(0, f"Matched {len(rated_movies)} of {len(ratings)} rated {film_label} on TMDB.")

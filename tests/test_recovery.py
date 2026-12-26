@@ -18,13 +18,13 @@ class ProfileUpdateTests(unittest.TestCase):
             db.execute("DELETE FROM letterboxd_profiles WHERE username = %s", (self.name,))
 
     def test_update_and_undo_are_versioned(self):
-        first = self.store.save(self.name, {"watched": []}, True, verified_email=self.email)
+        first = self.store.save(self.name, {"watched": []}, verified_email=self.email)
         original, _ = self.store.load(self.name)
         changed = {"watched": [{"title": "Arrival", "year": 2016}]}
-        updated = self.store.save(self.name.upper(), changed, True, verified_email=self.email, expected_update=first)
+        updated = self.store.save(self.name.upper(), changed, verified_email=self.email, expected_update=first)
         self.assertNotEqual(self.store.load(self.name)[0], original)
         with self.assertRaises(ValueError):
-            self.store.save(self.name, {}, True, verified_email=self.email, expected_update=first)
+            self.store.save(self.name, {}, verified_email=self.email, expected_update=first)
         self.assertFalse(self.store.undo_save(self.name, first))
         self.assertTrue(self.store.undo_save(self.name, updated))
         self.assertEqual(self.store.load(self.name)[0], original)
@@ -41,18 +41,18 @@ class ProfileUpdateTests(unittest.TestCase):
         self.store.initialize()
         old, version = self.store.load(self.name)
         self.assertEqual(old, {"watched": []})
-        updated = self.store.save(self.name, {}, True, verified_email=self.email, expected_update=version)
+        updated = self.store.save(self.name, {}, verified_email=self.email, expected_update=version)
         self.assertTrue(self.store.undo_save(self.name, updated))
         self.assertEqual(self.store.load(self.name)[0], old)
 
     def test_verified_address_and_device(self):
-        created = self.store.save(self.name, {}, True, verified_email=self.email, remember_token="token")
+        created = self.store.save(self.name, {}, verified_email=self.email, remember_token="token")
         self.assertEqual(self.store.owner(self.name), self.email)
         self.assertNotIn(self.email, str(self.store.load(self.name)))
         self.assertTrue(self.store.trusted(self.name, "token"))
         self.assertFalse(self.store.trusted(self.name, "other"))
         with self.assertRaises(ValueError):
-            self.store.save(self.name, {}, True, verified_email="other@example.org", expected_update=created)
+            self.store.save(self.name, {}, verified_email="other@example.org", expected_update=created)
         with self.assertRaises(ValueError):
             self.store.manage(self.name, created, "other@example.org")
         self.store.manage(self.name, created, self.email, "new@example.org")
@@ -68,7 +68,7 @@ class ProfileUpdateTests(unittest.TestCase):
 
     def test_verified_matches_are_scoped_and_versioned(self):
         profile = {"watched": [{"title": "Arrival", "year": 2016}]}
-        version = self.store.save(self.name, profile, True, verified_email=self.email)
+        version = self.store.save(self.name, profile, verified_email=self.email)
         matches = {"arrival:2016": 329865}
         with self.assertRaises(ValueError):
             self.store.save_matches(self.name, version, "other@example.org", matches)

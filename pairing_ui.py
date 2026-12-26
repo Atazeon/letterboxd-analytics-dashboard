@@ -7,9 +7,9 @@ import psycopg
 import streamlit as st
 
 from compatibility_card import compatibility_card
-from movie_metadata import MetadataError, RATED_FIELDS, find_movie, parallel_lookup
+from movie_metadata import tmdb_get, MetadataError, RATED_FIELDS, find_movie, parallel_lookup
 from pairing import compare_ratings, recommend_pair, shared_unwatched
-from recommendation_ui import mood_filter, prepare_movie_batches, progress_reporter, public_movie_data, render_movie_batches, streaming_filters
+from recommendation_ui import mood_filter, prepare_movie_batches, progress_reporter, render_movie_batches, streaming_filters
 from recommendations import AGE_RATINGS
 from saved_profile_ui import profile_store, render_profile_summary
 from saved_profiles import username_key
@@ -73,7 +73,7 @@ def render_genres(profiles, names, api_key, known):
         return
 
     def get(path, **params):
-        return public_movie_data(path, tuple(sorted(params.items())), api_key)
+        return tmdb_get(path, api_key, **params)
 
     if not known:
         example = pd.read_csv(Path(__file__).with_name("final_enriched_diary.csv"), usecols=["Name", "Year", "Genres"])
@@ -216,7 +216,7 @@ def render_pairing(api_key, loaded_username=None):
         try:
             result = recommend_pair(
                 names, profiles,
-                lambda path, **params: public_movie_data(path, tuple(sorted(params.items())), api_key),
+                lambda path, **params: tmdb_get(path, api_key, **params),
                 max_age_rating=None if rating == "Any rating" else rating,
                 allow_rewatch=rewatch, progress=progress_reporter(progress),
                 streaming_region=region if services or include_free else None, mood=mood,

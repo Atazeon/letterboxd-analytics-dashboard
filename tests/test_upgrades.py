@@ -60,7 +60,7 @@ class UpgradeTests(TestCase):
         self.assertEqual(len(taste_periods(frame, "M")), 3)
 
     def test_year_and_filters_survive_tab_changes(self):
-        self.enterContext(patch("recommendation_ui.public_movie_data", return_value={}))
+        self.enterContext(patch("recommendation_ui.tmdb_get", return_value={}))
         app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "dashboard.py")).run()
         next(b for b in app.button if b.label == "Try Atazeon’s example").click().run()
         total = int(app.metric[0].value)
