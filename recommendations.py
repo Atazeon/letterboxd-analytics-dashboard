@@ -37,7 +37,7 @@ class Prediction(NamedTuple):
     def estimated_range(self):
         if self.stars is None or confidence(self.related) != "Limited":
             return ""
-        return f"{max(0.5, self.stars - 1):g}–{min(5, self.stars + 1):g} ★"
+        return f"{max(0.5, self.stars - 0.5):g}–{min(5, self.stars + 0.5):g} ★"
 
 
 def predict_rating(movie, history):

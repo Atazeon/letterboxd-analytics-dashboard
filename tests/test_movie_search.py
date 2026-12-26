@@ -122,7 +122,7 @@ class MovieSearchTests(TestCase):
 
             search("Dune")
             self.assertTrue(any("Predicted rating" in h.value and "5 / 5 ★" in h.value and "Dune (2021)" in h.value for h in app.get("html")))
-            self.assertTrue(any("Estimated range · 4–5 ★" in h.value for h in app.get("html")))
+            self.assertTrue(any("Estimated range · 4.5–5 ★" in h.value for h in app.get("html")))
             next(box for box in app.selectbox if box.label == "Search results").select(2).run()
             self.assertFalse(app.exception)
             self.assertTrue(any("Dune (1984)" in h.value for h in app.get("html")))
@@ -133,7 +133,7 @@ class MovieSearchTests(TestCase):
 
     def test_limited_ranges_respect_scale_and_exclude_self(self):
         target = movie(1, "Target")
-        for rating, expected in [(0.5, "0.5–1.5 ★"), (3, "2–4 ★"), (5, "4–5 ★")]:
+        for rating, expected in [(0.5, "0.5–1 ★"), (3, "2.5–3.5 ★"), (5, "4.5–5 ★")]:
             history = {i: ("Similar", rating, traits(target), None) for i in range(1, 6)}
             self.assertEqual(predict_rating(target, history).estimated_range, expected)
             history[6] = history[2]
@@ -175,6 +175,6 @@ class MovieSearchTests(TestCase):
             app.toggle[0].set_value(True).run()
             self.assertFalse(app.exception)
             self.assertEqual(list(app.dataframe[0].value.columns), ["Film", "Predicted rating"])
-            self.assertEqual(app.dataframe[0].value.iloc[0].tolist(), ["Dune (2021)", "4–5 ★"])
+            self.assertEqual(app.dataframe[0].value.iloc[0].tolist(), ["Dune (2021)", "4.5–5 ★"])
             app.run()
             get.assert_called_once()

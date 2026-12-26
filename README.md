@@ -19,7 +19,7 @@ Explore your viewing history, find your next film, or pick something to watch wi
 
 In **Discover**, turn on **Rank my full watchlist** to sort every watchlist film by predicted stars, independent of your recommendation filters. Films without predictions stay visible at the bottom. The first lookup may take a while for large lists.
 
-With only one to four related ratings, a prediction includes a rough range of one star either side of the estimate, bounded by 0.5 and 5 stars. This is a guide based on past errors across all confidence levels.
+With one to four related ratings, the estimated range extends half a star below and above the prediction, bounded by 0.5 and 5 stars.
 
 Recommendation cards show your predicted stars separately from TMDB’s score. Movie Night shows a prediction for each username. When there are no related ratings, the card says “Not enough data”.
 
