@@ -18,6 +18,15 @@ class SocialTests(TestCase):
                 self.assertEqual(image.format, "PNG")
                 image.verify()
 
+    def test_username_keeps_story_branding(self):
+        def render(handle):
+            return Image.open(BytesIO(story_png("2026", handle, {"Viewings": "12"}, [])))
+
+        anonymous, named = render(""), render("@viewer")
+        header = (0, 0, 1080, 500)
+        self.assertEqual(named.crop(header).tobytes(), anonymous.crop(header).tobytes())
+        self.assertNotEqual(named.tobytes(), anonymous.tobytes())
+
     def test_series_uses_every_watched_film_and_excludes_future_parts(self):
         def get(path, **params):
             if path.startswith("movie/"):
@@ -42,6 +51,7 @@ class SocialTests(TestCase):
         click("Try Atazeon’s example")
         click("Create a Story")
         self.assertTrue(app.get("download_button"))
+        self.assertFalse(app.checkbox(key="story_username_Atazeon").value)
         app.session_state["dashboard_tabs"] = "Your taste"
         app.run()
         click("Find my franchises")

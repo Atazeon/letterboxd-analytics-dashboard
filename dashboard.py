@@ -322,7 +322,9 @@ if overview.open:
 
         render_posters(films, df)
         render_viewing_milestones(df, films, minutes)
-        handle = feedback_key.removeprefix("profile-") if feedback_key.startswith("profile-") else None
+        handle = "Atazeon" if source == "example" else None
+        if feedback_key.startswith("profile-"):
+            handle = feedback_key.removeprefix("profile-")
         render_film_wrapped(wrapped_diary, context, handle)
         if source != "example" and api_key:
             review_matches(library, profile, api_key, context, store,

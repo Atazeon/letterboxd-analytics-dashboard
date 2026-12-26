@@ -36,7 +36,9 @@ def story_png(period, username, stats, films):
 
     draw.ellipse((740, -400, 1490, 350), fill="#18423f")
     draw.ellipse((845, -295, 1385, 245), fill="#101820")
-    line(80, 195, username or "LETTERBOXD ANALYTICS", 36, 850, mint)
+    line(80, 195, "LETTERBOXD ANALYTICS", 36, 850, mint)
+    if username:
+        line(80, 535, username, 38, 910, mint)
     line(76, 340, "Film Wrapped", 126, 930)
     line(82, 462, period, 44, 910, gray)
     top = 590 if films else 725
@@ -79,7 +81,11 @@ def story_preview(entries, summary, period, username):
             label = "Hours watched" if summary["known_runtimes"] == summary["viewings"] else "Known hours"
             options[label] = f"{summary['minutes'] / 60:,.1f}"
         stats = {label: value for label, value in options.items() if st.checkbox(label, value=True)}
-        handle = "@" + username if username and st.checkbox("Include @" + username) else ""
+        handle = ""
+        if st.checkbox("Show username", key=f"story_username_{username}"):
+            name = username or st.text_input("Letterboxd username", max_chars=31).strip().lstrip("@")
+            if name:
+                handle = "@" + name
         titles = {}
         for row in pd.concat([summary["favorites"], summary["rewatches"], entries]).itertuples():
             title = row.Name + (f" ({row.Year})" if pd.notna(row.Year) else "")
