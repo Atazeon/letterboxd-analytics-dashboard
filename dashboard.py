@@ -10,7 +10,8 @@ from dotenv import load_dotenv
 from diary_data import diary_films, METADATA_COLUMNS, add_known_metadata, film_library, normalize_diary, read_export
 from diary_insights import render_calendar, render_posters, render_profile_insights
 from export_profile import read_profile
-from franchise_tracker import render_franchises
+from franchise_tracker import render_continue_watching, render_franchises
+from recommendation_feedback import read_feedback
 from film_wrapped import render_film_wrapped
 from world_cinema import render_world_cinema
 from viewing_milestones import render_viewing_milestones
@@ -348,7 +349,9 @@ if taste.open:
 if discover.open:
     with discover:
         render_movie_search(profile, context, api_key)
-        render_recommendations(profile, context, api_key, feedback_key)
+        dismissed = read_feedback(feedback_key)
+        render_recommendations(profile, context, api_key, feedback_key, dismissed)
+        render_continue_watching(profile, context, api_key, feedback_key, dismissed)
 
 if night.open:
     with night:

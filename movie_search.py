@@ -110,6 +110,26 @@ def predict_rating(movie, history):
     return prediction, reasons
 
 
+def predicted_card(movie_id, profile, context, api_key, get, series=None):
+    movie = get(f"movie/{movie_id}", append_to_response="credits,alternative_titles,keywords,release_dates")
+    cached = st.session_state.get("prediction_history")
+    if not cached or cached[0] != context:
+        with st.spinner("Comparing your ratings…"):
+            cached = (context, match_history(profile["rated"], get))
+            st.session_state["prediction_history"] = cached
+    prediction, reasons = predict_rating(movie, cached[1])
+    if series:
+        reasons = [f"Next in {series}."]
+    elif movie_id not in cached[1]:
+        if watched_movie(movie, watched_index(profile["watched"])):
+            reasons.insert(0, "Already watched.")
+        elif watched_movie(movie, watched_index(profile["watchlist"])):
+            reasons.insert(0, "On your watchlist.")
+    movie = {**movie, "age_rating": movie_age_rating(movie)[1], "reasons": reasons}
+    region = st.session_state.get("recommendation_watch_region") or st.session_state.get("preferred_streaming", {}).get("region")
+    return movie_card(movie, None, api_key, region, prediction=prediction), prediction
+
+
 @st.fragment
 def render_movie_search(profile, context, api_key):
     def get(path, **params):
@@ -142,21 +162,7 @@ def render_movie_search(profile, context, api_key):
         movie_id = next(iter(options))
         if len(options) > 1:
             movie_id = st.selectbox("Search results", list(options), format_func=options.get, key=f"result_{context}_{query}")
-        movie = get(f"movie/{movie_id}", append_to_response="credits,alternative_titles,keywords,release_dates")
-        cached = st.session_state.get("prediction_history")
-        if not cached or cached[0] != context:
-            with st.spinner("Comparing your ratings…"):
-                cached = (context, match_history(profile["rated"], get))
-                st.session_state["prediction_history"] = cached
-        prediction, reasons = predict_rating(movie, cached[1])
-        if movie_id not in cached[1]:
-            if watched_movie(movie, watched_index(profile["watched"])):
-                reasons.insert(0, "Already watched.")
-            elif watched_movie(movie, watched_index(profile["watchlist"])):
-                reasons.insert(0, "On your watchlist.")
-        movie = {**movie, "age_rating": movie_age_rating(movie)[1], "reasons": reasons}
-        region = st.session_state.get("preferred_streaming", {}).get("region")
-        card = movie_card(movie, None, api_key, region, prediction=prediction)
+        card, prediction = predicted_card(movie_id, profile, context, api_key, get)
         st.html(f'<div class="search-result">{card}</div>')
         if prediction is not None:
             st.caption("Your ratings for films with similar themes help refine the estimate based on directors, cast and genres.")

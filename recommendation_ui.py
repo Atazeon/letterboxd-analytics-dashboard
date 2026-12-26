@@ -4,7 +4,7 @@ import requests
 import streamlit as st
 
 from movie_metadata import MetadataError, title_key, tmdb_get
-from recommendation_feedback import clear_feedback, read_feedback, record_feedback
+from recommendation_feedback import clear_feedback, record_feedback
 from recommendations import AGE_RATINGS, MOODS, confidence, matches_mood, movie_age_rating, random_watchlist_pick, franchise_note, recommend, recommendation_batch, watched_index
 from presentation import poster_html
 from streaming_preferences import remember_streaming
@@ -348,10 +348,9 @@ def watchlist_picker(profile, api_key, settings, dismissed):
         st.html(f'<div class="search-result">{card}</div>')
 
 
-def render_recommendations(profile, context, api_key, feedback_key):
+def render_recommendations(profile, context, api_key, feedback_key, dismissed):
     st.subheader("Find your next movie", anchor=False)
     st.caption(f"Rated films: {len(profile['rated'])} · Watched films: {len(profile['watched'])} · Watchlist: {len(profile['watchlist'])}")
-    dismissed = read_feedback(feedback_key)
     if dismissed:
         st.button(
             "Clear hidden picks", key=f"clear_feedback_{feedback_key}",
