@@ -53,7 +53,6 @@ def render_movie_search(profile, context, api_key):
         field, button = st.columns([4, 1], vertical_alignment="bottom")
         query = field.text_input("Movie title", key=f"search_title_{context}", placeholder="Try Dune or Dune (1984)", label_visibility="collapsed").strip()
         submitted = button.form_submit_button("Search", width="stretch")
-        st.caption("See what you might rate a film based on your past ratings.")
     if submitted:
         st.session_state["movie_query"] = (context, query)
     saved = st.session_state.get("movie_query")
@@ -75,9 +74,7 @@ def render_movie_search(profile, context, api_key):
         movie_id = next(iter(options))
         if len(options) > 1:
             movie_id = st.selectbox("Search results", list(options), format_func=options.get, key=f"result_{context}_{query}")
-        card, prediction = predicted_card(movie_id, profile, context, api_key, get)
+        card, _ = predicted_card(movie_id, profile, context, api_key, get)
         st.html(f'<div class="search-result">{card}</div>')
-        if prediction is not None:
-            st.caption("Your ratings for films with similar themes help refine the estimate based on directors, cast and genres.")
     except MetadataError as error:
         st.warning(str(error))

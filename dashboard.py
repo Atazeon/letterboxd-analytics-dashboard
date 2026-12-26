@@ -8,7 +8,7 @@ from dotenv import load_dotenv
 
 from app_settings import setting
 from diary_data import diary_films, METADATA_COLUMNS, add_known_metadata, film_library, normalize_diary, read_export
-from diary_insights import render_calendar, render_posters, render_profile_insights
+from diary_insights import viewing_chart, render_calendar, render_posters, render_profile_insights
 from export_profile import read_profile
 from franchise_tracker import render_continue_watching, render_franchises
 from recommendation_feedback import read_feedback
@@ -38,7 +38,7 @@ if st.session_state.get("matcher_version") != 5:
 
 opened = "diary_source" in st.session_state
 if not opened:
-    st.caption("Explore your film diary and find your next watch.")
+    st.caption("Explore your diary and find your next film.")
 sync_streaming_preferences()
 
 example_path = Path(__file__).with_name("final_enriched_diary.csv")
@@ -171,7 +171,7 @@ try:
         profile = read_profile(content, archive.name, df)
         context = "example-" + hashlib.sha256(content).hexdigest()
         feedback_key = "example"
-        st.caption("Example diary from Atazeon")
+        st.caption("Example profile · Atazeon")
     elif source == "saved":
         if store is None:
             st.error("Saved profiles are unavailable right now.")
@@ -260,18 +260,14 @@ if overview.open:
             if year != "All time":
                 df = df[df["Watched Date"].dt.year.eq(int(year))]
                 films = diary_films(df)
-                st.caption("Only diary entries from this year are included. Each film uses its last logged rating of the year.")
         ratings = films["Rating"].dropna()
         minutes = (films["Runtime"] * films["Views"]).sum(min_count=1)
         with st.container(key="overview_metrics"):
             col1, col2, col3, col4, col5 = st.columns(5, gap="small")
-            col1.metric("Total viewings", int(films["Views"].sum()), border=True,
-                        help="Includes rewatches. All time counts watched or rated films without diary entries once.")
+            col1.metric("Total viewings", int(films["Views"].sum()), border=True)
             col2.metric("Average rating", f"{ratings.mean():.2f} / 5" if not ratings.empty else "Not rated", border=True)
-            col3.metric("Films rated 5 stars", int(ratings.eq(5).sum()), border=True)
-            col4.metric("Hours watched", f"{minutes / 60:.1f}" if pd.notna(minutes) else "Unavailable", border=True,
-                        help="One viewing per watched film plus additional diary viewings, where runtime is available.")
-
+            col3.metric("5-star films", int(ratings.eq(5).sum()), border=True)
+            col4.metric("Hours watched", f"{minutes / 60:.1f}" if pd.notna(minutes) else "Unavailable", border=True)
             col5.metric("Unique films", len(films), border=True)
 
         with st.container(key="diary_charts"):
@@ -286,24 +282,27 @@ if overview.open:
                     else:
                         months = dates.dt.to_period("M").value_counts().sort_index()
                         months = months.reindex(pd.period_range(months.index.min(), months.index.max(), freq="M"), fill_value=0)
-                        months.index = months.index.astype(str)
-                        st.bar_chart(months.rename("Entries"), height=240)
+                        months.index = months.index.strftime("%b %y" if months.index[0].year != months.index[-1].year else "%b")
+                        viewing_chart(months, "Month")
                     missing_dates = int(df["Watched Date"].isna().sum())
                     if missing_dates:
                         st.caption(f"{missing_dates} entries without valid watched dates are excluded from the monthly chart.")
             with charts[-1].container(border=True):
-                st.markdown("**Rating distribution**")
+                st.markdown("**Films by star rating**")
                 if ratings.empty:
                     st.info("No rated films yet.")
                 else:
-                    st.bar_chart(ratings.value_counts().sort_index().rename("Films"), height=240)
+                    bins = [i / 2 for i in range(1, 11)]
+                    counts = ratings.value_counts().reindex(bins, fill_value=0)
+                    counts.index = [f"{value:g}" for value in bins]
+                    viewing_chart(counts, "Rating")
 
             if films["Genres"].notna().any():
                 with st.container(border=True):
-                    st.markdown("**Top 10 genres**")
+                    st.markdown("**Most watched genres**")
                     genres = films.assign(Genre=films["Genres"].str.split(", ")).explode("Genre")
                     counts = genres.groupby("Genre")["Views"].sum().nlargest(10)
-                    st.bar_chart(counts.rename("Viewings"), horizontal=True, sort=False, height=290)
+                    viewing_chart(counts, "Genre", horizontal=True)
             if not df.empty:
                 st.subheader("Viewing calendar", anchor=False)
                 render_calendar(df)

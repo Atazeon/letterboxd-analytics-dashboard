@@ -47,7 +47,6 @@ def render_rating_personality(films):
         return
     st.html(f'<div class="taste-summary"><section><strong>{label}</strong>'
             f'<b>{gap:+.2f} stars</b> compared with TMDB across {matched} of your {total} rated films.</section></div>')
-    st.caption("Both ratings use a five-star scale. A difference under a quarter star counts as close to average.")
 
 
 def render_gaps(frame):
@@ -55,14 +54,46 @@ def render_gaps(frame):
     if films.empty:
         st.caption("No rating differences to show yet.")
         return
-    st.caption("Your current rating for each film compared with the TMDB average, both out of 5.")
     rows = ""
     for name, year, rating, average, gap in films[["Name", "Year", "Rating", "Average", "Gap"]].itertuples(index=False, name=None):
         title = escape(name) + (f" ({year})" if pd.notna(year) else "")
         rows += f"<tr><td>{title}</td><td>{rating:g} ★</td><td>{average:g}</td><td>{gap:+g}</td></tr>"
     st.html(f"""<div class="diary-table gaps"><table class="film-table">
-        <thead><tr><th>Film</th><th>You</th><th>TMDB</th><th>Gap</th></tr></thead>
+        <thead><tr><th>Film</th><th>You</th><th>TMDB / 5</th><th>Gap</th></tr></thead>
         <tbody>{rows}</tbody></table></div>""")
+
+
+def viewing_chart(counts, label, horizontal=False):
+    values = [{"label": str(key), "count": int(value)} for key, value in counts.items()]
+    category = {
+        "field": "label", "type": "ordinal", "sort": None,
+        "axis": {"labelAngle": -45 if label == "Month" and len(values) > 5 else 0,
+                 "labelOverlap": "greedy", "labelLimit": 128},
+    }
+    amount = {"field": "count", "type": "quantitative",
+              "scale": {"domain": [0, max(counts.max() * 1.2, 1)]},
+              "axis": {"tickMinStep": 1, "tickCount": 4, "grid": True}}
+    position = {"x": amount, "y": category} if horizontal else {"x": category, "y": amount}
+    text = {"dx": 6, "align": "left"} if horizontal else {"dy": -10}
+    layers = [{"mark": {"type": "bar", "cornerRadiusEnd": 4, "color": "#68d7b0"}}]
+    if not horizontal and len(values) <= 4:
+        layers[0]["mark"]["size"] = 36
+    if horizontal or (len(values) <= 12 and counts.max() < 1000):
+        layers.append({
+            "mark": {"type": "text", "color": "#eef3f7", "fontSize": 12, **text},
+            "encoding": {"text": {"field": "count", "type": "quantitative"}},
+        })
+    st.vega_lite_chart(spec={
+        "data": {"values": values},
+        "height": max(80, 30 * len(values)) if horizontal else 182,
+        "config": {"axis": {"title": None, "domain": False, "ticks": False, "labelPadding": 7,
+                            "labelFontSize": 12, "labelColor": "#c9d6e0", "gridColor": "#344454"},
+                   "view": {"stroke": None}},
+        "encoding": {**position, "tooltip": [{"field": "label", "type": "nominal", "title": label},
+                                               {"field": "count", "type": "quantitative",
+                                                "title": "Films" if label == "Rating" else "Viewings"}]},
+        "layer": layers,
+    }, width="stretch")
 
 
 def calendar_html(frame, year):
@@ -78,7 +109,11 @@ def calendar_html(frame, year):
                 continue
             titles = days.get((month, day), [])
             label = f"{month_name[month]} {day}" + (" · " + escape(", ".join(titles)) if titles else "")
-            cells += f'<span data-count="{min(len(titles), 3)}" title="{label}" aria-label="{label}">{day}</span>'
+            if titles:
+                cells += (f'<details name="calendar-day" data-count="{min(len(titles), 3)}" title="{label}">'
+                          f'<summary aria-label="{label}">{day}</summary><div>{label}</div></details>')
+            else:
+                cells += f'<span data-count="0">{day}</span>'
         months.append(f"<section><b>{month_name[month]}</b><div>{cells}</div></section>")
     total = sum(map(len, days.values()))
     summary = f"{total} {'entry' if total == 1 else 'entries'} over {len(days)} {'day' if len(days) == 1 else 'days'}"
@@ -119,7 +154,6 @@ def render_posters(films, diary):
     if most < 2:
         st.caption("Films you’ve logged at least twice will appear here.")
         return
-    st.caption("Tap a rating to see the viewing date.")
     cards = []
     for (_, year), entries in grouped:
         if len(entries) == most:
@@ -134,7 +168,7 @@ def render_calendar(frame):
         st.caption("Add watched dates to see your viewing calendar.")
         return
     year = st.selectbox("Calendar year", years, width=160, key="overview_calendar") if len(years) > 1 else years[0]
-    st.caption(f"{year} · Darker to brighter green shows 1, 2 or 3+ viewings. Hover over a date for titles.")
+    st.caption(f"{year} · Select a highlighted date to see the films.")
     st.html(calendar_html(frame, int(year)))
 
 
@@ -181,7 +215,7 @@ def favorite_details(rated, api_key):
 
 
 def render_taste(favorites, diary):
-    st.caption("Your most frequent picks among films you rated 4 stars or higher. Each film counts once.")
+    st.caption("Your favorites among films rated 4 stars or higher")
     cards = []
     for label, counts in taste_summary(favorites).items():
         lines = "".join(
@@ -201,7 +235,7 @@ def render_taste(favorites, diary):
 
 
 def render_gems(favorites, api_key):
-    st.caption("Rated 4 stars or higher, out for at least six months and under 1,000 TMDB votes. Popular and trending films are excluded.")
+    st.caption("Lesser-known films you rated 4 stars or higher.")
     try:
         trending = {m["id"] for period in ("day", "week")
                     for m in tmdb_get(f"trending/movie/{period}", api_key)["results"]}
@@ -210,7 +244,7 @@ def render_gems(favorites, api_key):
         return
     gems = hidden_gems(favorites, trending)
     if not gems:
-        st.caption("No hidden gems match these criteria yet.")
+        st.caption("No hidden gems yet.")
         return
     rows = "".join(
         f"<tr><td>{escape(f['title'])} ({f['year']})</td><td>{f['rating']:g} ★</td><td>{f['votes']:,}</td></tr>"
@@ -332,7 +366,7 @@ def taste_timeline(rows):
                 <div class="taste-average"><b>{score}</b>
                     <div class="taste-track"><div style="width:{width:.2f}%"></div></div>
                 </div>
-                <div class="taste-genres">{favorites or '<small>No qualifying genres</small>'}</div>
+                <div class="taste-genres">{favorites or '<small>Too few ratings</small>'}</div>
             </div>""")
     return f'<div class="taste-timeline">{"".join(cards)}</div>'
 
@@ -348,5 +382,4 @@ def render_evolution(diary):
     if len(periods) > 1:
         default = st.segmented_control("Group viewings by", periods, default=default, required=True,
                                        label_visibility="collapsed")
-    st.caption("Average rating out of 5 and highest-rated genres. Each genre needs two rated viewings in that period.")
     st.html(taste_timeline(taste_periods(diary, options[default])))

@@ -67,4 +67,3 @@ def render_viewing_milestones(diary, films, total_minutes):
                      f'<progress aria-label="{label}" value="{min(amount, goal)}" max="{goal}"></progress>'
                      f'{detail}</section>')
     st.html(summary_cards(cards, "milestones"))
-    st.caption("Each director counts once, including co-directors. All time includes watched films without diary entries. Dates require a complete viewing history.")

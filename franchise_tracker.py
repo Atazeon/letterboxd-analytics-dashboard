@@ -73,7 +73,7 @@ def load_franchises(profile, context, api_key):
 
 def render_franchises(profile, context, api_key, profile_key):
     st.subheader("Franchise tracker", anchor=False)
-    st.caption("Released films in TMDB collections across your full watched library. Abandoned series are saved in this browser.")
+    st.caption("Abandoned series stay hidden on this device until you resume them.")
     rows = load_franchises(profile, context, api_key)
     if not rows:
         return
@@ -100,7 +100,7 @@ def render_franchises(profile, context, api_key, profile_key):
 
 def render_continue_watching(profile, context, api_key, profile_key, dismissed):
     st.subheader("Continue watching", anchor=False)
-    st.caption("The next unwatched release in each series. Manage series in Your taste.")
+    st.caption("Manage your series in Your taste.")
     rows = load_franchises(profile, context, api_key)
     if not rows:
         return

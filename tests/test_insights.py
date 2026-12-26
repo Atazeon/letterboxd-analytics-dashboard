@@ -3,7 +3,7 @@ from unittest.mock import patch
 
 import pandas as pd
 
-from diary_insights import calendar_html, rating_gaps
+from diary_insights import calendar_html, rating_gaps, viewing_chart
 from pairing_ui import genre_averages, render_genres
 from saved_profile_ui import profile_changes
 from test_recommendations import film
@@ -30,7 +30,16 @@ class InsightTests(unittest.TestCase):
         html = calendar_html(frame, 2024)
         self.assertEqual(html.count("data-count="), 366)
         self.assertIn('data-count="2" title="February 29 · &lt;A&gt;, &lt;A&gt;"', html)
+        self.assertIn('<summary aria-label="February 29 · &lt;A&gt;, &lt;A&gt;">29</summary>', html)
         self.assertIn("2 entries over 1 day", html)
+
+    @patch("diary_insights.st.vega_lite_chart")
+    def test_chart_keeps_dense_months_without_crowding_labels(self, chart):
+        for months, layers in [(1, 2), (36, 1)]:
+            viewing_chart(pd.Series(range(1, months + 1)), "Month")
+            spec = chart.call_args.kwargs["spec"]
+            self.assertEqual(len(spec["data"]["values"]), months)
+            self.assertEqual(len(spec["layer"]), layers)
 
     def test_genres_average_matched_films_only(self):
         genres = {"A": ["Drama", "Comedy"], "B": ["Drama"]}

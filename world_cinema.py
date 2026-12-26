@@ -78,12 +78,12 @@ def render_world_cinema(films, profile, context, api_key, feedback_key):
     st.subheader("World cinema", anchor=False)
     countries = rankings(films, "Countries")
     directors = rankings(films, "Directors")
-    missing = int(films["Countries"].isna().sum())
-    st.caption(f"{len(countries)} production countries · {len(directors)} directors · Missing country data for {missing} of {len(films)} films")
+    st.caption(f"{len(countries)} countries · {len(directors)} directors")
     if not countries.empty:
         country_map(countries)
-    st.caption("Each film counts once per credited country and director. Average rankings require three rated films.")
     sort = st.segmented_control("Rank by", ["Films watched", "Average rating"], default="Films watched", required=True)
+    if sort == "Average rating":
+        st.caption("At least three rated films per country or director.")
     for column, stats, label in zip(st.columns(2), (countries, directors), ("Country", "Director")):
         with column:
             leaderboard(stats, label, sort == "Average rating")
@@ -92,7 +92,7 @@ def render_world_cinema(films, profile, context, api_key, feedback_key):
     options = sorted(COUNTRIES.keys() - set(countries.index), key=COUNTRIES.get)
     if not options:
         return
-    country = st.selectbox("Explore a country outside your matched films", options, index=None,
+    country = st.selectbox("Discover films from a new country", options, index=None,
                            format_func=COUNTRIES.get, placeholder="Search countries", key=f"world_{context}")
     if not country:
         return

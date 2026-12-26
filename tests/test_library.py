@@ -43,7 +43,7 @@ class LibraryTests(TestCase):
             self.assertTrue(any("Directors discovered" in block.value and "2 of 25" in block.value for block in app.get("html")))
             self.assertTrue(any("5.0 of 50" in block.value for block in app.get("html")))
             labels = {e.value for e in app.subheader}
-            self.assertIn("**Top 10 genres**", [e.value for e in app.markdown])
+            self.assertIn("**Most watched genres**", [e.value for e in app.markdown])
             self.assertNotIn("Viewing calendar", labels)
             self.assertNotIn("All diary entries", labels)
             self.assertTrue(any("Sample C (2002)" in block.value for block in app.get("html")))

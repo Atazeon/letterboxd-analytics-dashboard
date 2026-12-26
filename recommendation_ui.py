@@ -427,9 +427,8 @@ def render_recommendations(profile, context, api_key, feedback_key, dismissed):
 
 def render_movie_batches(saved, watched_films, api_key, context, feedback_key=None, region=None, dismissed=()):
     result = saved["result"]
-    for note in result["notes"]:
-        st.caption(note)
     if not result["movies"]:
+        st.info(result["notes"][-1] if result["notes"] else "No matches. Try changing your filters.")
         return
     movies = [movie for movie in result["movies"] if movie["id"] not in dismissed]
     if not movies:
@@ -463,7 +462,6 @@ def render_movie_batches(saved, watched_films, api_key, context, feedback_key=No
         return
     if rentals:
         st.caption("Rental options are included in these picks.")
-    st.caption("Confidence counts rated films with a shared genre, director or cast member. Limited · under 5, moderate · 5–19, high · 20+.")
     shown = [movie for batch in batches for movie in batch]
     next_batch = recommendation_batch(movies, shown)
 
@@ -490,8 +488,6 @@ def render_movie_batches(saved, watched_films, api_key, context, feedback_key=No
         if st.button("More recommendations", key=f"more_{context}", width="stretch"):
             batches.append(next_batch)
             st.rerun()
-    else:
-        st.caption("No more groups of four match these settings.")
 
 
 
@@ -511,9 +507,12 @@ def movie_card(movie, watched, api_key, region=None, prediction=None, histories=
             match += f'<p class="movie-meta">Estimated range · {value.estimated_range}</p>'
     poster = movie.get("poster_path")
     image = poster_html(f"https://image.tmdb.org/t/p/w500{poster}" if poster else None, "movie-poster")
-    runtime = f"{movie['runtime']} min" if movie.get("runtime") else "Runtime unavailable"
-    score = f"TMDB {movie['vote_average']:.1f}/10" if movie.get("vote_count", 0) > 0 else "No TMDB rating yet"
-    rating = movie.get("age_rating") or "Age rating unavailable"
+    metadata = [movie.get("age_rating")]
+    if movie.get("runtime"):
+        metadata.append(f"{movie['runtime']} min")
+    if movie.get("vote_count") and movie.get("vote_average") is not None:
+        metadata.append(f"TMDB {movie['vote_average']:.1f}/10")
+    meta = escape(" · ".join(filter(None, metadata)))
     reasons = list(movie["reasons"])
     count = movie.get("support_count")
     if count is not None:
@@ -535,10 +534,10 @@ def movie_card(movie, watched, api_key, region=None, prediction=None, histories=
     availability = watch_options(movie_id, region, api_key, movie.get("streaming")) if region and api_key else ""
     return f"""
         <article class="movie-card">
-            {image}
-            <h3>{title}</h3>
-            <p class="movie-meta">{escape(f'{rating} · {runtime} · {score}')}</p>
-            {match}
+            <div class="movie-header">
+                {image}
+                <div><h3>{title}</h3><p class="movie-meta">{meta}</p>{match}</div>
+            </div>
             {explanation}
             <div class="movie-card-actions">
                 <details><summary>Synopsis</summary><p>{synopsis}</p></details>

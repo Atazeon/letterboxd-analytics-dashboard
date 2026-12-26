@@ -28,10 +28,10 @@ def render_compatibility(profiles, names):
     def panel(title, rows, empty):
         content = f"<strong>{title}</strong>"
         if rows:
-            content += f"<table class='film-table'><thead><tr><th>Film</th><th>{escape(names[0])}</th><th>{escape(names[1])}</th></tr></thead><tbody>"
+            content += f"<div class='diary-table'><table class='film-table'><thead><tr><th>Film</th><th>{escape(names[0])}</th><th>{escape(names[1])}</th></tr></thead><tbody>"
             for film, first, second in rows:
                 content += f"<tr><td>{escape(film)}</td><td>{first:g} ★</td><td>{second:g} ★</td></tr>"
-            content += "</tbody></table>"
+            content += "</tbody></table></div>"
         else:
             content += f"<div>{empty}</div>"
         return f"<section>{content}</section>"
@@ -47,7 +47,6 @@ def render_compatibility(profiles, names):
                 {panel("Shared favorites", favorites, "No films you both rated 4 stars or higher yet.")}
                 {panel("Biggest rating differences", differences, "No rating differences outside your shared favorites.")}
             </div>
-            <small>Shared favorites earned at least 4 stars from both of you. Compatibility uses your average rating gap, from 100% for identical ratings to 0% for a 4½-star gap.</small>
         </section>
     """)
 
@@ -108,8 +107,8 @@ def render_genres(profiles, names, api_key, known):
 
     (left, a), (right, b) = [genre_averages(p["rated"], lookup) for p in profiles]
     st.caption(
-        f"Rated films with genres · {names[0]} {a}/{len(profiles[0]['rated'])} · "
-        f"{names[1]} {b}/{len(profiles[1]['rated'])}. Counts appear in parentheses."
+        f"Films compared · {names[0]} {a}/{len(profiles[0]['rated'])} · "
+        f"{names[1]} {b}/{len(profiles[1]['rated'])}"
     )
     common = left.keys() & right.keys()
     if not common:
@@ -130,7 +129,7 @@ def render_genres(profiles, names, api_key, known):
 
 def render_pairing(api_key, loaded_username=None):
     st.subheader("Pair two profiles", anchor=False)
-    st.caption("Enter two saved Letterboxd usernames. New here? Each person can open their export ZIP and select Save this profile first.")
+    st.caption("Both people need a saved profile. To create one, upload your ZIP and select Save this profile.")
     use_loaded = False
     if loaded_username:
         key = f"pair_use_loaded_{loaded_username.lower()}"
@@ -139,7 +138,7 @@ def render_pairing(api_key, loaded_username=None):
     with st.form("pair_profiles"):
         if use_loaded:
             first_name = loaded_username
-            st.caption(f"Pairing with your loaded profile: {loaded_username}")
+            st.caption(f"Pairing as {loaded_username}")
             second_name = st.text_input("Friend’s saved username")
         else:
             first, second = st.columns(2)
@@ -207,7 +206,6 @@ def render_pairing(api_key, loaded_username=None):
         mood = mood_filter(f"pair_mood_{context}")
         region, services, include_free = streaming_filters(api_key, "pair_watch_region")
         rewatch = st.checkbox("Allow a rewatch for one person", key=f"filter_pair_rewatch_{context}")
-        st.caption("Picks start with films neither of you has watched. Turn on rewatches to include films one of you has seen. Use More recommendations for another set when available.")
         submitted = st.button("Find movie-night picks", type="primary", width="stretch")
     settings = (rating, mood, rewatch, region, services, include_free)
     if submitted:
