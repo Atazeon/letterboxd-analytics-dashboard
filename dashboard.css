@@ -127,7 +127,7 @@
 .poster-grid {
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: .45rem 1rem;
+    gap: 1rem;
 }
 .poster-grid img {
     width: 100%;
@@ -137,11 +137,10 @@
     display: block;
 }
 .rewatch-details {
-    display: grid;
-    grid-template-rows: subgrid;
-    row-gap: .35rem;
+    display: flex;
+    flex-direction: column;
+    gap: .4rem;
     min-width: 0;
-    align-items: start;
     text-align: center;
     font-size: .875rem;
     line-height: 1.35;
@@ -164,8 +163,7 @@
     z-index: 2;
 }
 .rewatch-title { overflow-wrap: anywhere; text-wrap: balance; }
-.rewatch-details:has(.rewatch-count) { grid-row: span 4; }
-.rewatch-details:not(:has(.rewatch-count)) { grid-row: span 2; margin-bottom: .6rem; }
+.rewatch-title:has(+ .rewatch-count) { min-height: 2lh; }
 .rewatch-poster-placeholder {
     display: grid;
     place-items: center;
