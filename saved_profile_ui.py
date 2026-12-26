@@ -1,19 +1,18 @@
-import hashlib
 import json
-import os
 
 import psycopg
 import streamlit as st
 
+from app_settings import setting
 from email_verification import code_form, device_token, remember_browser, send_code
 from metadata_cache import MovieCache
 from movie_metadata import title_key, use_movie_cache
-from saved_profiles import ProfileStore, export_timestamp, older_export_warning, profile_row, username_key
+from saved_profiles import ProfileStore, export_timestamp, older_export_warning, username_key
 
 
 @st.cache_resource
-def open_verified_store(_url, instance):
-    store = ProfileStore(_url)
+def open_verified_store(url):
+    store = ProfileStore(url)
     store.initialize()
     try:
         use_movie_cache(MovieCache(store.connect))
@@ -23,15 +22,8 @@ def open_verified_store(_url, instance):
 
 
 def profile_store():
-    url = os.environ.get("PROFILE_DATABASE_URL", "")
-    if not url:
-        try:
-            url = st.secrets.get("PROFILE_DATABASE_URL", "")
-        except (FileNotFoundError, st.errors.StreamlitSecretNotFoundError):
-            pass
-    if not url:
-        return None
-    return open_verified_store(url, hashlib.sha256(url.encode()).hexdigest())
+    url = setting("PROFILE_DATABASE_URL")
+    return open_verified_store(url) if url else None
 
 
 def render_profile_summary(username, profile, updated):
@@ -66,13 +58,15 @@ def profile_changes(profile, previous):
     return changes
 
 
-def offer_save_profile(store, content, profile, diary, context, filename, get=None):
+def offer_save_profile(store, account, profile, diary, context, filename, get=None):
     if store is None:
         return
     with st.expander("Save this profile"):
         try:
-            row = profile_row(content)
-            username = username_key(row.get("Username") or "")
+            if account.error:
+                st.error(account.error)
+                return
+            username = account.username
             previous = store.load(username)
             version = previous[1] if previous else None
             matches = previous[0].get("matches", {}).copy() if previous else {}
@@ -97,7 +91,7 @@ def offer_save_profile(store, content, profile, diary, context, filename, get=No
             timestamp = export_timestamp(filename)
             warning = older_export_warning(timestamp, diary, previous[0]) if previous else None
             owner = store.owner(username) if previous else None
-            email = owner or (row.get("Email Address") or row.get("Email") or "").strip().lower()
+            email = owner or account.email
             action = ("save", username, context, version)
             challenge = st.session_state.get("challenge")
             remember = False

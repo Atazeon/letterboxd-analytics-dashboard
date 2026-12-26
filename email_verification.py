@@ -1,4 +1,3 @@
-import os
 import secrets
 import re
 import time
@@ -7,15 +6,11 @@ from dataclasses import dataclass
 import requests
 import streamlit as st
 
+from app_settings import setting
+
 
 def auth_url():
-    value = os.getenv("NEON_AUTH_URL")
-    if not value:
-        try:
-            value = st.secrets.get("NEON_AUTH_URL")
-        except (FileNotFoundError, st.errors.StreamlitSecretNotFoundError):
-            value = None
-    return (value or "https://ep-bitter-glade-bmhsv1xu.neonauth.c-18.us-east-1.aws.neon.tech/neondb/auth").strip().rstrip("/")
+    return setting("NEON_AUTH_URL", "https://ep-bitter-glade-bmhsv1xu.neonauth.c-18.us-east-1.aws.neon.tech/neondb/auth").rstrip("/")
 
 
 def request_auth(path, **body):

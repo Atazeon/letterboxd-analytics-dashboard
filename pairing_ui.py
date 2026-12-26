@@ -131,9 +131,11 @@ def render_genres(profiles, names, api_key, known):
 def render_pairing(api_key, loaded_username=None):
     st.subheader("Pair two profiles", anchor=False)
     st.caption("Enter two saved Letterboxd usernames. New here? Each person can open their export ZIP and select Save this profile first.")
-    use_loaded = bool(loaded_username) and st.checkbox(
-        "Use my loaded profile", value=True, key=f"pair_use_loaded_{loaded_username.lower()}",
-    )
+    use_loaded = False
+    if loaded_username:
+        key = f"pair_use_loaded_{loaded_username.lower()}"
+        st.session_state.setdefault(key, True)
+        use_loaded = st.checkbox("Use my loaded profile", key=key)
     with st.form("pair_profiles"):
         if use_loaded:
             first_name = loaded_username

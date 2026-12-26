@@ -36,6 +36,18 @@ class UpgradeTests(TestCase):
         self.assertEqual(pick["title"], "New")
         self.assertIsNone(random_watchlist_pick(profile, get, lambda m: False, set()))
 
+    def test_random_pick_uses_corrected_id_directly(self):
+        profile = {"watched": [], "rated": [], "watchlist": [film("Corrected", tmdb_id=8)]}
+        calls = []
+
+        def get(path, **params):
+            calls.append(path)
+            return movie(8, "Corrected")
+
+        pick = random_watchlist_pick(profile, get, lambda m: True, set())
+        self.assertEqual(pick["id"], 8)
+        self.assertEqual(calls, ["movie/8"])
+
     def test_confidence_counts_distinct_films(self):
         seed = movie(1, "Favorite")
         picks = rank_movies([movie(2, "New")], [(seed, 5)], 5, {}, set(), set())

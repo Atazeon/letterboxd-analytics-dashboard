@@ -512,10 +512,7 @@ def recommend(profile, get, watchlist_only=False, allow_rewatches=False, progres
             try:
                 if collection not in series_openers:
                     parts = get(f"collection/{collection}").get("parts", [])
-                    series_openers[collection] = min(
-                        (part for part in parts if part.get("release_date")),
-                        key=lambda part: part["release_date"], default=None,
-                    )
+                    series_openers[collection] = first_installment(parts)
                 opener = series_openers[collection]
                 if opener is None:
                     continue
@@ -604,6 +601,11 @@ def recommendation_batch(candidates, shown):
     return batch
 
 
+def first_installment(parts):
+    return min((part for part in parts if part.get("release_date")),
+               key=lambda part: part["release_date"], default=None)
+
+
 def franchise_note(movie, parts, watched):
     release = movie.get("release_date") or ""
     earlier = [
@@ -630,10 +632,15 @@ def random_watchlist_pick(profile, get, eligible, dismissed, previous=None):
     fallback = None
     for film in choices:
         try:
-            match = resolve_movie(film, get)
-            if not match or match["id"] in dismissed:
+            movie_id = film.get("tmdb_id")
+            if not movie_id:
+                match = resolve_movie(film, get)
+                if not match:
+                    continue
+                movie_id = match["id"]
+            if movie_id in dismissed:
                 continue
-            movie = get(f"movie/{match['id']}", append_to_response="credits,alternative_titles,keywords,release_dates,watch/providers")
+            movie = get(f"movie/{movie_id}", append_to_response="credits,alternative_titles,keywords,release_dates,watch/providers")
             release = movie.get("release_date") or ""
             if not release or release > date.today().isoformat() or movie.get("adult") or watched_movie(movie, seen):
                 continue
@@ -642,7 +649,7 @@ def random_watchlist_pick(profile, get, eligible, dismissed, previous=None):
             collection = movie.get("belongs_to_collection")
             if collection:
                 parts = get(f"collection/{collection['id']}").get("parts", [])
-                first = min((m for m in parts if m.get("release_date")), key=lambda m: m["release_date"], default=None)
+                first = first_installment(parts)
                 if not first or (first["id"] != movie["id"] and not watched_movie(first, seen)):
                     continue
             if movie["id"] != previous:

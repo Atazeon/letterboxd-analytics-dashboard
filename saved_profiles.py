@@ -2,6 +2,7 @@ import csv
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 from threading import Lock
+from typing import NamedTuple
 from hashlib import sha256
 import io
 import re
@@ -43,9 +44,30 @@ def profile_row(content):
     return rows[0]
 
 
+class ExportIdentity(NamedTuple):
+    username: str = ""
+    location: str = ""
+    email: str = ""
+    error: str = ""
+
+
+def export_identity(content):
+    try:
+        row = profile_row(content)
+        return ExportIdentity(
+            username_key(row.get("Username") or ""),
+            (row.get("Location") or "").strip(),
+            (row.get("Email Address") or row.get("Email") or "").strip().lower(),
+        )
+    except ValueError as error:
+        return ExportIdentity(error=str(error))
+
+
 def export_account(content):
-    row = profile_row(content)
-    return username_key(row.get("Username") or ""), (row.get("Location") or "").strip()
+    identity = export_identity(content)
+    if identity.error:
+        raise ValueError(identity.error)
+    return identity.username, identity.location
 
 
 def export_username(content):

@@ -1,5 +1,4 @@
 import hashlib
-import os
 from pathlib import Path
 
 import pandas as pd
@@ -7,6 +6,7 @@ import psycopg
 import streamlit as st
 from dotenv import load_dotenv
 
+from app_settings import setting
 from diary_data import diary_films, METADATA_COLUMNS, add_known_metadata, film_library, normalize_diary, read_export
 from diary_insights import render_calendar, render_posters, render_profile_insights
 from export_profile import read_profile
@@ -20,7 +20,7 @@ from match_review import review_matches
 from movie_search import render_movie_search
 from pairing_ui import render_pairing
 from recommendation_ui import render_recommendations, render_watchlist_ranking
-from saved_profiles import export_account
+from saved_profiles import export_identity
 from streaming_preferences import sync_streaming_preferences
 from saved_profile_ui import manage_profile, offer_save_profile, profile_store, render_profile_summary
 
@@ -31,10 +31,10 @@ st.html(Path(__file__).with_name("dashboard.css"))
 st.title("Letterboxd Analytics")
 if notice := st.session_state.pop("profile_notice", None):
     st.success(notice)
-if st.session_state.get("matcher_version") != 4:
-    for key in ("favorite_details", "diary_metadata", "prediction_history", "watchlist_ranking", "movie_pair", "recommendations", "random_pick"):
+if st.session_state.get("matcher_version") != 5:
+    for key in ("parsed_export", "favorite_details", "diary_metadata", "prediction_history", "watchlist_ranking", "movie_pair", "recommendations", "random_pick"):
         st.session_state.pop(key, None)
-    st.session_state["matcher_version"] = 4
+    st.session_state["matcher_version"] = 5
 
 opened = "diary_source" in st.session_state
 if not opened:
@@ -44,22 +44,16 @@ sync_streaming_preferences()
 example_path = Path(__file__).with_name("final_enriched_diary.csv")
 
 
-def get_api_key():
-    key = os.getenv("TMDB_API_KEY", "")
-    if not key:
-        try:
-            key = st.secrets.get("TMDB_API_KEY", "")
-        except (FileNotFoundError, st.errors.StreamlitSecretNotFoundError):
-            pass
-    return str(key).strip()
+@st.cache_data(show_spinner=False, max_entries=2)
+def example_table(path, modified):
+    return pd.read_csv(path, dtype={"Countries": "string"}, keep_default_na=False, na_values=[""])
 
 
-def enrich_upload(frame, fingerprint, matches):
+def enrich_upload(frame, fingerprint, matches, api_key):
     state = st.session_state.get("diary_metadata")
     if state is None or state["fingerprint"] != fingerprint:
         state = {"fingerprint": fingerprint, "movies": {}, "error": "", "started": False}
         st.session_state["diary_metadata"] = state
-    api_key = get_api_key()
     metadata = state["movies"]
     pending = list(dict.fromkeys(
         (row["Name"], int(row["Year"])) for _, row in frame.iterrows()
@@ -151,17 +145,17 @@ if try_example or submitted:
 
 st.session_state.pop("export_location", None)
 selection = st.session_state.get("diary_source")
+api_key = setting("TMDB_API_KEY")
 if selection is None:
     with st.expander("Movie Night · Pair two profiles"):
-        render_pairing(get_api_key())
+        render_pairing(api_key)
         flush_movies()
         st.caption("This product uses the TMDB API but is not endorsed or certified by TMDB.")
     st.stop()
 
 source = selection[0]
-api_key = get_api_key()
 lookup = (lambda path, **params: tmdb_get(path, api_key, **params)) if api_key else None
-example = normalize_diary(pd.read_csv(example_path, dtype={"Countries": "string"}, keep_default_na=False, na_values=[""]))
+example = normalize_diary(example_table(example_path, example_path.stat().st_mtime_ns))
 archive = example_path.with_name("example-export.zip")
 df = None
 store = None
@@ -208,15 +202,11 @@ try:
         if "parsed_export" not in st.session_state:
             with st.spinner("Reading your export…", show_time=True):
                 df = read_export(content, filename, allow_empty=True)
-                st.session_state["parsed_export"] = df, read_profile(content, filename, df)
-        df, profile = st.session_state["parsed_export"]
-        try:
-            export_name, location = export_account(content)
-            st.session_state["export_location"] = location
-            feedback_key = "profile-" + export_name
-        except ValueError:
-            feedback_key = "upload-" + context
-        offer_save_profile(store, content, profile, df, context, filename, get=lookup)
+                st.session_state["parsed_export"] = df, read_profile(content, filename, df), export_identity(content)
+        df, profile, identity = st.session_state["parsed_export"]
+        st.session_state["export_location"] = identity.location
+        feedback_key = "profile-" + identity.username if identity.username else "upload-" + context
+        offer_save_profile(store, identity, profile, df, context, filename, get=lookup)
 except ValueError as error:
     st.error(str(error))
     st.stop()
@@ -245,7 +235,8 @@ overview, taste, discover, night = st.tabs(
     ["Overview", "Your taste", "Discover", "Movie Night"], key="dashboard_tabs", on_change="rerun"
 )
 if overview.open or taste.open:
-    supplement = pd.read_csv(example_path.with_name("example-watched.csv"), dtype={"Countries": "string"}, keep_default_na=False, na_values=[""])
+    extra = example_path.with_name("example-watched.csv")
+    supplement = example_table(extra, extra.stat().st_mtime_ns)
     known = pd.concat([example[["Name", "Year", *METADATA_COLUMNS]], supplement], ignore_index=True)
     films = add_known_metadata(film_library(df, profile), known)
     if source != "example":
@@ -256,7 +247,7 @@ if overview.open or taste.open:
                 mask = [film_key(row.Name, row.Year) in matches for row in df.itertuples()]
                 df = df.copy()
                 df.loc[mask, METADATA_COLUMNS] = pd.NA
-        films = enrich_upload(films, context, matches)
+        films = enrich_upload(films, context, matches, api_key)
     df = add_known_metadata(df, films)
 
 if overview.open:
