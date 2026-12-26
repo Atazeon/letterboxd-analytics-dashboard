@@ -8,7 +8,7 @@ import pandas as pd
 from movie_metadata import title_key
 
 MAX_BYTES = 20 * 1024 * 1024
-METADATA_COLUMNS = ["Runtime", "Genres", "Poster_URL", "TMDB_Rating", "Language", "DirectorIDs"]
+METADATA_COLUMNS = ["Runtime", "Genres", "Poster_URL", "TMDB_Rating", "Language", "Directors", "Countries"]
 
 
 def export_files(archive):

@@ -240,7 +240,7 @@ def rank_movies(candidates, rated_movies, mean_rating, source_links, watchlist_i
     return selected
 
 
-def recommend(profile, get, watchlist_only=False, allow_rewatches=False, progress=None, exclude_watchlist=False, max_age_rating=None, candidate_pool=False, partner=None, priority_watchlist=None, dismissed_ids=(), streaming_region=None, mood=None):
+def recommend(profile, get, watchlist_only=False, allow_rewatches=False, progress=None, exclude_watchlist=False, max_age_rating=None, candidate_pool=False, partner=None, priority_watchlist=None, dismissed_ids=(), streaming_region=None, mood=None, country=None):
     report = progress or (lambda text, *counts: None)
     ratings = profile["rated"]
     own_seen = watched_index(profile["watched"])
@@ -318,10 +318,13 @@ def recommend(profile, get, watchlist_only=False, allow_rewatches=False, progres
             include, exclude, _ = MOODS[mood]
             queries = [{"with_genres": genre, "without_genres": ",".join(map(str, sorted(exclude)))}
                        for genre in sorted(include)] + [q for q in queries if "with_crew" in q]
+        if country:
+            queries = [{"with_origin_country": country, "page": page} for page in (1, 2)]
+            candidate_ids.clear()
         for query in queries:
             try:
                 results = get("discover/movie", **query, sort_by="vote_average.desc",
-                              **{"vote_count.gte": 150}).get("results", [])
+                              **{"vote_count.gte": 10 if country else 150}).get("results", [])
             except MetadataError:
                 break
             discovery_groups.append({movie["id"] for movie in results})
@@ -414,6 +417,8 @@ def recommend(profile, get, watchlist_only=False, allow_rewatches=False, progres
             except MetadataError:
                 continue
         if details["id"] in dismissed_ids or not matches_mood(details, mood):
+            continue
+        if country and not any(c.get("iso_3166_1") == country for c in details.get("production_countries", [])):
             continue
         existing = candidates.get(details["id"], {})
         if not existing.get("series_starter"):

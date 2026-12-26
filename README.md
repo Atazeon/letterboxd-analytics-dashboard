@@ -104,3 +104,9 @@ python -m unittest discover -s tests -v
 ```
 
 This product uses the TMDB API but is not endorsed or certified by TMDB.
+
+### World cinema
+
+Open **Your taste** to explore production countries and director credits across your watched library. Each distinct film counts once for each credited country and director. The tables include the number of ratings behind each average. Ranking by average requires three rated films per country or director.
+
+Choose a country outside the matched library for personalized recommendations. Missing country credits can affect which countries appear unexplored. The map uses [World Atlas](https://github.com/topojson/world-atlas) boundaries from Natural Earth. The tables include smaller territories omitted from the map.

@@ -1,3 +1,4 @@
+import json
 from bisect import bisect_right
 from html import escape
 
@@ -17,8 +18,8 @@ def viewing_milestones(diary, films, total_minutes, checkpoints=CHECKPOINTS):
     minutes = entries["Runtime"].fillna(0).cumsum()
     views = int(films["Views"].sum())
     hours = total_minutes / 60 if pd.notna(total_minutes) else None
-    credits = films.get("DirectorIDs", pd.Series(dtype="string")).dropna()
-    directors = set(credits.str.split(",").explode().dropna())
+    credits = films.get("Directors", pd.Series(dtype="string")).dropna().map(json.loads)
+    directors = {person for row in credits for person in row}
     results = []
     for label, rows, amount in [
         ("Distinct films", distinct, len(films)),
@@ -34,8 +35,8 @@ def viewing_milestones(diary, films, total_minutes, checkpoints=CHECKPOINTS):
         if label == "Hours watched":
             dated = dated and entries["Runtime"].notna().all() and entries["Runtime"].sum() == total_minutes
         if rows is None:
-            if previous and len(entries) == views and len(credits) == len(films):
-                discoveries = entries.assign(director=entries["DirectorIDs"].str.split(",")).explode("director")
+            if previous and len(entries) == views and len(credits) == len(films) and all(credits):
+                discoveries = entries.assign(director=entries["Directors"].map(lambda value: list(json.loads(value)) if pd.notna(value) else [])).explode("director")
                 discoveries = discoveries.dropna(subset=["director"]).drop_duplicates("director")
                 if len(discoveries) >= previous:
                     entry = discoveries.iloc[previous - 1]

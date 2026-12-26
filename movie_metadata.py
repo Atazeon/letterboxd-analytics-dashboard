@@ -220,8 +220,9 @@ def fetch_movie_metadata(title, year, api_key, movie_id=None):
     poster = details.get("poster_path")
     return {
         "Review": details["review_reason"],
-        "DirectorIDs": ",".join(str(p["id"]) for p in details.get("credits", {}).get("crew", [])
-                                if p.get("job") == "Director" and p.get("id")) or None,
+        "Directors": json.dumps({str(p["id"]): p["name"] for p in details.get("credits", {}).get("crew", [])
+                                 if p.get("job") == "Director" and p.get("id")}, ensure_ascii=False),
+        "Countries": ",".join(c["iso_3166_1"] for c in details.get("production_countries", []) if c.get("iso_3166_1")) or None,
         "Runtime": details.get("runtime") or None,
         "Genres": ", ".join(g["name"] for g in details.get("genres", [])) or None,
         "Poster_URL": f"https://image.tmdb.org/t/p/w500{poster}" if poster else None,

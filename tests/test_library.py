@@ -30,7 +30,7 @@ class LibraryTests(TestCase):
         self.assertEqual(diary["Rating"].tolist(), [4, 5])
 
     def test_empty_diary_uses_full_profile_without_inventing_dates(self):
-        details = {"DirectorIDs": "11,22", "Runtime": 100, "Genres": "Drama", "TMDB_Rating": 7.5}
+        details = {"Directors": '{"11":"Alice","22":"Bob"}' , "Runtime": 100, "Genres": "Drama", "TMDB_Rating": 7.5}
         with patch("streamlit.file_uploader", return_value=library_export()), \
                 patch("movie_metadata.fetch_movie_metadata", return_value=details) as fetch, \
                 patch("recommendation_ui.tmdb_get", return_value={}), \

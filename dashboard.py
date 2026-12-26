@@ -12,6 +12,7 @@ from diary_insights import render_calendar, render_posters, render_profile_insig
 from export_profile import read_profile
 from franchise_tracker import render_franchises
 from film_wrapped import render_film_wrapped
+from world_cinema import render_world_cinema
 from viewing_milestones import render_viewing_milestones
 from movie_metadata import MetadataError, apply_matches, fetch_movie_metadata, film_key, flush_movies, parallel_lookup
 from match_review import review_matches
@@ -29,10 +30,10 @@ st.html(Path(__file__).with_name("dashboard.css"))
 st.title("Letterboxd Analytics")
 if notice := st.session_state.pop("profile_notice", None):
     st.success(notice)
-if st.session_state.get("matcher_version") != 3:
+if st.session_state.get("matcher_version") != 4:
     for key in ("favorite_details", "diary_metadata", "prediction_history", "movie_pair", "recommendations", "random_pick"):
         st.session_state.pop(key, None)
-    st.session_state["matcher_version"] = 3
+    st.session_state["matcher_version"] = 4
 
 opened = "diary_source" in st.session_state
 if not opened:
@@ -62,7 +63,7 @@ def enrich_upload(frame, fingerprint, matches):
     pending = list(dict.fromkeys(
         (row["Name"], int(row["Year"])) for _, row in frame.iterrows()
         if pd.notna(row["Year"])
-        and (pd.isna(row["DirectorIDs"]) or pd.isna(row["Poster_URL"]) or pd.isna(row["Runtime"]) or pd.isna(row["Genres"]) or pd.isna(row["TMDB_Rating"]))
+        and (pd.isna(row["Directors"]) or pd.isna(row["Countries"]) or pd.isna(row["Poster_URL"]) or pd.isna(row["Runtime"]) or pd.isna(row["Genres"]) or pd.isna(row["TMDB_Rating"]))
         and (row["Name"], int(row["Year"])) not in metadata
     ))
     if api_key and pending and not state["started"]:
@@ -157,7 +158,7 @@ if selection is None:
     st.stop()
 
 source = selection[0]
-example = normalize_diary(pd.read_csv(example_path, dtype={"DirectorIDs": "string"}))
+example = normalize_diary(pd.read_csv(example_path, dtype={"Countries": "string"}, keep_default_na=False, na_values=[""]))
 archive = example_path.with_name("example-export.zip")
 df = None
 store = None
@@ -242,7 +243,7 @@ overview, taste, discover, night = st.tabs(
     ["Overview", "Your taste", "Discover", "Movie Night"], key="dashboard_tabs", on_change="rerun"
 )
 if overview.open or taste.open:
-    supplement = pd.read_csv(example_path.with_name("example-watched.csv"), dtype={"DirectorIDs": "string"})
+    supplement = pd.read_csv(example_path.with_name("example-watched.csv"), dtype={"Countries": "string"}, keep_default_na=False, na_values=[""])
     known = pd.concat([example[["Name", "Year", *METADATA_COLUMNS]], supplement], ignore_index=True)
     films = add_known_metadata(film_library(df, profile), known)
     if source != "example":
@@ -341,6 +342,7 @@ if overview.open:
 if taste.open:
     with taste:
         render_profile_insights(profile, df, films, context, api_key)
+        render_world_cinema(films, profile, context, api_key, feedback_key)
         render_franchises(profile, context, api_key, feedback_key)
 
 if discover.open:

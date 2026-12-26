@@ -1,0 +1,117 @@
+import json
+from pathlib import Path
+
+import pandas as pd
+import pycountry
+import streamlit as st
+
+from movie_metadata import MetadataError, tmdb_get
+from recommendation_feedback import read_feedback
+from recommendation_ui import prepare_movie_batches, progress_reporter, render_movie_batches
+from recommendations import recommend
+
+
+COUNTRIES = {c.alpha_2: getattr(c, "common_name", c.name) for c in pycountry.countries}
+COUNTRIES.update(GB="United Kingdom", US="United States", KR="South Korea", TW="Taiwan", RU="Russia", XK="Kosovo")
+
+
+def rankings(films, column):
+    records = []
+    for value, rating in films[[column, "Rating"]].dropna(subset=[column]).itertuples(index=False, name=None):
+        if column == "Countries":
+            credits = {code: COUNTRIES.get(code, code) for code in value.split(",") if code}
+        else:
+            credits = json.loads(value)
+        records.extend((key, name, rating) for key, name in credits.items())
+    frame = pd.DataFrame(records, columns=["ID", "Name", "Rating"])
+    return frame.groupby("ID").agg(Name=("Name", "first"), Films=("Name", "size"),
+                                   Rated=("Rating", "count"), Average=("Rating", "mean"))
+
+
+def leaderboard(stats, label, by_rating):
+    ranked = stats[stats.Rated >= 3] if by_rating else stats
+    if ranked.empty:
+        st.caption("No qualifying credits yet.")
+        return
+    order = ["Average", "Rated", "Name"] if by_rating else ["Films", "Rated", "Name"]
+    ranked = ranked.sort_values(order, ascending=[False, False, True])
+    st.dataframe(ranked.rename(columns={"Name": label}), hide_index=True, width="stretch",
+                 column_config={"Average": st.column_config.NumberColumn(format="%.2f ★")})
+
+
+@st.cache_data
+def boundaries():
+    return json.loads(Path(__file__).with_name("data").joinpath("countries-110m.json").read_text())
+
+
+def country_map(stats):
+    values = []
+    for code, row in stats.iterrows():
+        country = pycountry.countries.get(alpha_2=code)
+        if country:
+            values.append({"id": country.numeric, "Films": int(row.Films), "Rated": int(row.Rated),
+                           "Average": round(row.Average, 2) if row.Rated else None})
+    st.vega_lite_chart(spec={
+        "height": 320, "projection": {"type": "equalEarth"},
+        "layer": [{
+            "data": {"values": boundaries(), "format": {"type": "topojson", "feature": "countries"}},
+            "transform": [{"lookup": "id", "from": {"data": {"values": values}, "key": "id",
+                                                    "fields": ["Films", "Rated", "Average"]}}, {"calculate": "datum.Films || 0", "as": "Films"}],
+            "mark": {"type": "geoshape", "invalid": None, "stroke": "#101820", "strokeWidth": 0.5},
+            "params": [{"name": "hover", "select": {"type": "point", "on": "pointerover",
+                                                     "clear": "pointerout", "fields": ["id"]}}],
+            "encoding": {
+                "color": {"condition": {"test": "datum.Films > 0", "field": "Films", "type": "quantitative",
+                                        "scale": {"type": "sqrt", "range": ["#287772", "#87f8c8"]},
+                                        "legend": {"orient": "bottom"}}, "value": "#364553"},
+                "strokeWidth": {"condition": {"param": "hover", "empty": False, "value": 2}, "value": 0.5},
+                "tooltip": [{"field": "properties.name", "type": "nominal", "title": "Country"}] +
+                           [{"field": k, "type": "quantitative"} for k in ("Films", "Rated", "Average")],
+            },
+        }],
+    }, width="stretch")
+
+
+def render_world_cinema(films, profile, context, api_key, feedback_key):
+    if films.empty:
+        return
+    st.subheader("World cinema", anchor=False)
+    countries = rankings(films, "Countries")
+    directors = rankings(films, "Directors")
+    missing = int(films["Countries"].isna().sum())
+    st.caption(f"{len(countries)} production countries · {len(directors)} directors · Missing country data for {missing} of {len(films)} films")
+    if not countries.empty:
+        country_map(countries)
+    st.caption("Each film counts once per credited country and director. Average rankings require three rated films.")
+    sort = st.segmented_control("Rank by", ["Films watched", "Average rating"], default="Films watched", required=True)
+    for column, stats, label in zip(st.columns(2), (countries, directors), ("Country", "Director")):
+        with column:
+            leaderboard(stats, label, sort == "Average rating")
+    if not api_key or countries.empty or not profile["rated"]:
+        return
+    options = sorted(COUNTRIES.keys() - set(countries.index), key=COUNTRIES.get)
+    if not options:
+        return
+    country = st.selectbox("Explore a country outside your matched films", options, index=None,
+                           format_func=COUNTRIES.get, placeholder="Search countries", key=f"world_{context}")
+    if not country:
+        return
+    key = f"world_{context}_{country}"
+    dismissed = read_feedback(feedback_key)
+    if st.button(f"Find films from {COUNTRIES[country]}"):
+        progress = st.progress(0, text="Finding films…")
+        try:
+            result = recommend(profile, lambda path, **kw: tmdb_get(path, api_key, **kw),
+                               candidate_pool=True, country=country, dismissed_ids=dismissed,
+                               progress=progress_reporter(progress))
+            st.session_state["world_picks"] = {"key": key, "result": result}
+        except MetadataError as error:
+            st.warning(str(error))
+            return
+        finally:
+            progress.empty()
+    saved = st.session_state.get("world_picks", {})
+    if saved.get("key") == key:
+        result = prepare_movie_batches(saved, key, dismissed)
+        if result:
+            render_movie_batches(result, saved["batches"], profile["watched"], api_key, key, feedback_key)
