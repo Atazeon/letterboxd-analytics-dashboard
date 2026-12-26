@@ -353,9 +353,12 @@ def render_watchlist_ranking(profile, context, api_key):
             st.warning("Couldn’t load your ratings. Try again in a moment.")
             return
     rows = saved[1]
-    st.dataframe(rows, hide_index=True, width="stretch", column_config={
-        "Predicted rating": st.column_config.NumberColumn(format="%.1f ★"),
-    })
+    table = []
+    for row in rows:
+        stars = row["Predicted rating"]
+        rating = row["Estimated range"] or (f"{stars:g} ★" if stars is not None else "—")
+        table.append({"Film": row["Film"], "Predicted rating": rating})
+    st.dataframe(table, hide_index=True, width="stretch")
     if any(row["Estimated range"] for row in rows):
         st.caption("Ranges are rough estimates for films with fewer than five related ratings.")
     if rows[-1]["Predicted rating"] is None:

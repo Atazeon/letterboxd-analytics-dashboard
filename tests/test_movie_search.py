@@ -174,6 +174,7 @@ class MovieSearchTests(TestCase):
             get.assert_not_called()
             app.toggle[0].set_value(True).run()
             self.assertFalse(app.exception)
-            self.assertEqual(app.dataframe[0].value.iloc[0].tolist(), ["Dune (2021)", 5, "4–5 ★"])
+            self.assertEqual(list(app.dataframe[0].value.columns), ["Film", "Predicted rating"])
+            self.assertEqual(app.dataframe[0].value.iloc[0].tolist(), ["Dune (2021)", "4–5 ★"])
             app.run()
             get.assert_called_once()
