@@ -1,4 +1,5 @@
 from datetime import date
+from html import escape
 
 import pandas as pd
 import streamlit as st
@@ -28,51 +29,54 @@ def wrapped_summary(diary, start, end):
 
 
 def render_film_wrapped(diary, context):
-    panel = st.expander("Film Wrapped", on_change="rerun", key=f"wrapped_{context}")
-    if not panel.open:
+    if not diary["Watched Date"].notna().any():
         return
-    with panel:
-        dates = diary["Watched Date"].dropna()
-        if dates.empty:
-            st.caption("Log a film with a viewing date to see your Film Wrapped.")
+    st.subheader("Film Wrapped", anchor=False)
+    dates = diary["Watched Date"].dropna()
+    today = date.today()
+    years = sorted(dates.dt.year.unique(), reverse=True)
+    mode = st.segmented_control("Wrapped period", ["Year to date", "Full year", "Custom dates"],
+                                default="Year to date" if today.year in years else "Full year",
+                                required=True, key=f"wrapped_period_{context}", label_visibility="collapsed")
+    if mode == "Custom dates":
+        selected = st.date_input("Viewing dates", (dates.min().date(), dates.max().date()),
+                                 min_value=dates.min().date(), max_value=max(today, dates.max().date()),
+                                 key=f"wrapped_dates_{context}")
+        if len(selected) != 2:
+            st.caption("Choose both a start and end date.")
             return
-        today = date.today()
-        years = sorted(dates.dt.year.unique(), reverse=True)
-        period = st.selectbox("Wrapped period", ["Year to date", *map(str, years), "Custom dates"],
-                              index=0 if today.year in years else 1, key=f"wrapped_period_{context}")
-        if period == "Custom dates":
-            selected = st.date_input("Viewing dates", (dates.min().date(), dates.max().date()),
-                                     min_value=dates.min().date(), max_value=max(today, dates.max().date()),
-                                     key=f"wrapped_dates_{context}")
-            if len(selected) != 2:
-                st.caption("Choose both a start and end date.")
-                return
-            start, end = selected
-        elif period == "Year to date":
-            start, end = date(today.year, 1, 1), today
-        else:
-            year = int(period)
-            start, end = date(year, 1, 1), date(year, 12, 31)
+        start, end = selected
+    elif mode == "Year to date":
+        start, end = date(today.year, 1, 1), today
+    else:
+        year = int(st.number_input("Year", min_value=int(min(years)), max_value=int(max(years)), value=int(max(years)), width=150))
+        start, end = date(year, 1, 1), date(year, 12, 31)
 
-        summary = wrapped_summary(diary, start, end)
-        if not summary["viewings"]:
-            st.info("No diary entries in this period.")
-            return
-        unique, viewings, hours = st.columns(3)
-        unique.metric("Unique films", summary["unique"])
-        viewings.metric("Viewings", summary["viewings"])
-        minutes = summary["minutes"]
-        hours.metric("Hours watched", f"{minutes / 60:,.1f}" if pd.notna(minutes) else "Unavailable")
-        if summary["known_runtimes"] < summary["viewings"] and pd.notna(minutes):
-            st.caption(f"Hours cover {summary['known_runtimes']} of {summary['viewings']} viewings with known runtimes.")
+    summary = wrapped_summary(diary, start, end)
+    if not summary["viewings"]:
+        st.info("No diary entries in this period.")
+        return
+    minutes = summary["minutes"]
+    hours = f"{minutes / 60:,.1f}" if pd.notna(minutes) else "—"
+    st.html(f"""<div class="wrapped-banner">
+        <small>{start:%b %d, %Y} – {end:%b %d, %Y}</small>
+        <section><span><b>{summary['unique']:,}</b>Unique films</span>
+        <span><b>{summary['viewings']:,}</b>Viewings</span>
+        <span><b>{hours}</b>Hours watched</span></section></div>""")
+    if summary["known_runtimes"] < summary["viewings"] and pd.notna(minutes):
+        st.caption(f"Hours cover {summary['known_runtimes']} of {summary['viewings']} viewings with known runtimes.")
 
-        for heading, rows, column, label in [
-            ("Favorites", summary["favorites"], "Rating", "Stars"),
-            ("Rewatched films", summary["rewatches"], "Viewings", "Viewings"),
-        ]:
-            st.markdown(f"**{heading}**")
-            if rows.empty:
-                st.caption("No films in this category for this period.")
-            else:
-                table = rows[["Name", "Year", column]].rename(columns={"Name": "Film", column: label})
-                st.dataframe(table, hide_index=True)
+    cards = []
+    for heading, group, column, suffix in [
+        ("Favorites", "favorites", "Rating", " ★"),
+        ("Rewatched films", "rewatches", "Viewings", "×"),
+    ]:
+        rows = summary[group]
+        lines = []
+        for name, year, value in rows[["Name", "Year", column]].itertuples(index=False, name=None):
+            title = escape(name) + (f" ({year})" if pd.notna(year) else "")
+            lines.append(f"<div><span>{title}</span><b>{value:g}{suffix}</b></div>")
+        body = "".join(lines) or "None this period"
+        cards.append(f"<section><strong>{heading}</strong><article>{body}</article></section>")
+    st.html('<div class="taste-summary wrapped-lists">' + "".join(cards) + '</div>')
+    st.caption("Favorites use your latest rating in this period, starting at 4 stars. Rewatches count repeat viewings within these dates.")

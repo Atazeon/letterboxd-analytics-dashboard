@@ -30,10 +30,9 @@ class WrappedTests(TestCase):
 
         app = AppTest.from_file("../dashboard.py").run()
         next(button for button in app.button if button.label == "Try Atazeon’s example").click().run()
-        panel = next(item for item in app.expander if item.label == "Film Wrapped")
-        app.session_state[panel.proto.id.split("-", 2)[-1]] = True
-        app.run()
-        period = next(box for box in app.selectbox if box.label == "Wrapped period")
-        period.select(period.options[1]).run()
-        self.assertFalse(app.exception)
-        self.assertGreater(int(next(metric.value for metric in app.metric if metric.label == "Viewings")), 0)
+        self.assertTrue({"Film Wrapped", "Viewing milestones"} <= {h.value for h in app.subheader})
+        for mode in ("Full year", "Custom dates", "Year to date"):
+            app.get("button_group")[0].set_value(mode).run()
+            self.assertFalse(app.exception)
+            if mode != "Year to date":
+                self.assertTrue(any("wrapped-banner" in item.value and "Unique films" in item.value for item in app.get("html")))

@@ -15,7 +15,8 @@ def review_matches(films, profile, api_key, context, store, saved):
         return
     flagged = sum(bool(reason) for reason in choices.values())
     label = f"Review film matches · {flagged} to check" if flagged else "Review film matches"
-    with st.expander(label):
+    st.subheader(label, anchor=False)
+    with st.container(border=True):
         try:
             if saved:
                 username, version = saved

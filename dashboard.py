@@ -258,9 +258,7 @@ if overview.open or taste.open:
 if overview.open:
     with overview:
         wrapped_diary = df
-        if source != "example" and api_key:
-            review_matches(films, profile, api_key, context, store,
-                           (username, updated) if source == "saved" else None)
+        library = films
         years = sorted(df["Watched Date"].dropna().dt.year.unique(), reverse=True)
         if years:
             year = st.selectbox("Overview period", ["All time", *map(str, years)], key=f"overview_year_{context}", width=190)
@@ -321,9 +319,13 @@ if overview.open:
                 st.subheader("Viewing calendar", anchor=False)
                 render_calendar(df)
 
-        render_film_wrapped(wrapped_diary, context)
-        render_viewing_milestones(wrapped_diary)
         render_posters(films, df)
+        render_viewing_milestones(wrapped_diary)
+        render_film_wrapped(wrapped_diary, context)
+        if source != "example" and api_key:
+            review_matches(library, profile, api_key, context, store,
+                           (username, updated) if source == "saved" else None)
+
         if not df.empty:
             st.subheader("All diary entries", anchor=False)
             entries = df[["Name", "Year", "Rating", "Watched Date"]]

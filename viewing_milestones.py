@@ -1,3 +1,5 @@
+from html import escape
+
 import pandas as pd
 import streamlit as st
 
@@ -21,11 +23,17 @@ def viewing_milestones(diary, film_targets=(100, 500), hour_targets=(1000,)):
 
 
 def render_viewing_milestones(diary):
-    with st.expander("Viewing milestones"):
-        st.caption("Based on dated diary entries. Hours use known runtimes. Entries on the same day follow diary order.")
-        for label, progress, target, entry in viewing_milestones(diary):
-            st.markdown(f"**{label}**")
-            if entry is not None:
-                st.text(f"{entry['Name']} · {entry['Watched Date']:%b %d, %Y}")
-            else:
-                st.progress(min(progress / target, 1.0), text=f"{progress:,.1f}".removesuffix(".0") + f" of {target:,}")
+    if not diary["Watched Date"].notna().any():
+        return
+    st.subheader("Viewing milestones", anchor=False)
+    cards = []
+    for label, progress, target, entry in viewing_milestones(diary):
+        if entry is None:
+            amount = f"{progress:,.1f}".removesuffix(".0")
+            detail = f"{amount} of {target:,}"
+        else:
+            detail = f"{escape(entry['Name'])} · {entry['Watched Date']:%b %d, %Y}"
+        cards.append(f'<section><strong>{label}</strong><progress aria-label="{label}" '
+                     f'value="{min(progress, target)}" max="{target}"></progress><div>{detail}</div></section>')
+    st.html('<div class="taste-summary milestones">' + "".join(cards) + '</div>')
+    st.caption("All dated diary entries count, in diary order for same-day films. Hours include rewatches with known runtimes.")

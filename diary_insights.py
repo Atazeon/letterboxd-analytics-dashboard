@@ -28,7 +28,7 @@ def rating_personality(frame):
     if count < 10:
         return count, len(rated), None, None
 
-    gap = round((rated.loc[matched, "Rating"] - community[matched] / 2).mean(), 2)
+    gap = (rated.loc[matched, "Rating"] - community[matched] / 2).mean()
     if gap >= 0.25:
         label = "Generous"
     elif gap <= -0.25:
@@ -44,10 +44,9 @@ def render_rating_personality(films):
     if label is None:
         st.caption(f"At least 10 films need both ratings. {matched} of your {total} rated films have a TMDB average.")
         return
-    with st.container(border=True):
-        st.write(f"**{label}**")
-        st.write(f"Your average difference from TMDB is **{gap:+.2f} stars** on a five-star scale.")
-        st.caption(f"Compared {matched} of your {total} rated films. A gap smaller than 0.25 stars in either direction counts as close to average.")
+    st.html(f'<div class="taste-summary"><section><strong>{label}</strong>'
+            f'<b>{gap:+.2f} stars</b> compared with TMDB across {matched} of your {total} rated films.</section></div>')
+    st.caption("Both ratings use a five-star scale. A difference under a quarter star counts as close to average.")
 
 
 def render_gaps(frame):
@@ -270,10 +269,9 @@ def render_cinema_personality(films):
     if not observations:
         st.caption("There’s no clear pattern in your highest ratings, genres, or rewatches yet.")
         return
-    with st.container(border=True):
-        for heading, description in observations:
-            st.write(f"**{heading}**")
-            st.write(description)
+    cards = "".join(f"<section><strong>{escape(heading)}</strong>{escape(description)}</section>"
+                    for heading, description in observations)
+    st.html(f'<div class="taste-summary personality">{cards}</div>')
 
 
 def render_profile_insights(profile, diary, context, api_key):
