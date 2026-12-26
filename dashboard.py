@@ -15,7 +15,7 @@ from recommendation_feedback import read_feedback
 from film_wrapped import render_film_wrapped
 from world_cinema import render_world_cinema
 from viewing_milestones import render_viewing_milestones
-from movie_metadata import MetadataError, apply_matches, fetch_movie_metadata, film_key, flush_movies, parallel_lookup
+from movie_metadata import MetadataError, apply_matches, fetch_movie_metadata, film_key, flush_movies, parallel_lookup, tmdb_get
 from match_review import review_matches
 from movie_search import render_movie_search
 from pairing_ui import render_pairing
@@ -159,6 +159,8 @@ if selection is None:
     st.stop()
 
 source = selection[0]
+api_key = get_api_key()
+lookup = (lambda path, **params: tmdb_get(path, api_key, **params)) if api_key else None
 example = normalize_diary(pd.read_csv(example_path, dtype={"Countries": "string"}, keep_default_na=False, na_values=[""]))
 archive = example_path.with_name("example-export.zip")
 df = None
@@ -182,7 +184,7 @@ try:
             st.stop()
         username = selection[1]
         feedback_key = "profile-" + username.lower()
-        saved = store.load(username)
+        saved = store.load(username, get=lookup)
         if saved is None:
             st.info("No saved profile for that username.")
             st.stop()
@@ -214,7 +216,7 @@ try:
             feedback_key = "profile-" + export_name
         except ValueError:
             feedback_key = "upload-" + context
-        offer_save_profile(store, content, profile, df, context, filename)
+        offer_save_profile(store, content, profile, df, context, filename, get=lookup)
 except ValueError as error:
     st.error(str(error))
     st.stop()
@@ -231,7 +233,6 @@ for key in list(st.session_state):
     if key.startswith(("filter_", "pair_use_loaded_", "watchlist_filter_", "recommendation_mood_", "pair_mood_", "result_", "search_title_", "overview_")):
         st.session_state[key] = st.session_state[key]
 
-api_key = get_api_key()
 matches = profile.get("matches", {}).copy()
 if source == "upload":
     matches.update(st.session_state.get("match_edits", {}))

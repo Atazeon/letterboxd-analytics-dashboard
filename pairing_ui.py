@@ -157,7 +157,8 @@ def render_pairing(api_key, loaded_username=None):
             if store is None:
                 st.info("Movie night needs saved profiles, which are unavailable right now.")
                 return
-            records = tuple(store.load(name) for name in names)
+            lookup = (lambda path, **params: tmdb_get(path, api_key, **params)) if api_key else None
+            records = tuple(store.load(name, get=lookup) for name in names)
             missing = [name for name, record in zip(names, records) if record is None]
             if missing:
                 st.info("No saved profile for " + ", ".join(missing) + ". Save a Letterboxd ZIP first.")

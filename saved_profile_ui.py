@@ -66,7 +66,7 @@ def profile_changes(profile, previous):
     return changes
 
 
-def offer_save_profile(store, content, profile, diary, context, filename):
+def offer_save_profile(store, content, profile, diary, context, filename, get=None):
     if store is None:
         return
     with st.expander("Save this profile"):
@@ -102,7 +102,7 @@ def offer_save_profile(store, content, profile, diary, context, filename):
             challenge = st.session_state.get("challenge")
             remember = False
             st.write(f"Save as **{username}**")
-            st.caption("Anyone with this username can load the saved diary and watchlist. Your email stays private.")
+            st.caption("Anyone with this username can load the saved diary and watchlist. Your email stays private. Saving or opening a saved profile records watchlist predictions for comparison with later ratings.")
             if previous:
                 changes = profile_changes(profile, previous[0])
                 st.markdown("**Update preview**")
@@ -135,7 +135,7 @@ def offer_save_profile(store, content, profile, diary, context, filename):
             entries = diary[["Name", "Year", "Rating", "Watched Date"]].copy()
             entries["Watched Date"] = entries["Watched Date"].dt.strftime("%Y-%m-%d")
             updated = store.save(
-                username, profile, exported_at=timestamp,
+                username, profile, exported_at=timestamp, get=get,
                 diary=json.loads(entries.to_json(orient="records")), expected_update=version,
                 verified_email=email, remember_token=remember_browser(username) if remember else None,
             )

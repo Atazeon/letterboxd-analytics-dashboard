@@ -109,7 +109,7 @@ class PairingTests(unittest.TestCase):
     def test_loaded_diary_only_requires_the_friends_username(self):
         store = MagicMock()
         updated = datetime(2026, 12, 20, tzinfo=timezone.utc)
-        store.load.side_effect = lambda name: (self.profiles[name.lower() == "sam"], updated)
+        store.load.side_effect = lambda name, **kwargs: (self.profiles[name.lower() == "sam"], updated)
         app_path = Path(__file__).resolve().parents[1] / "dashboard.py"
         with patch("saved_profile_ui.profile_store", return_value=store), patch("pairing_ui.profile_store", return_value=store):
             app = AppTest.from_file(str(app_path)).run()

@@ -20,6 +20,15 @@ def community_rating(movie):
     return None
 
 
+def matched_films(films, get):
+    def resolve(film):
+        return rated_movie(film["title"], film["year"], get, film.get("tmdb_id"))
+
+    for film, movie in zip(films, parallel_lookup(resolve, films)):
+        if movie:
+            yield film, movie
+
+
 def rating_history(rated_movies):
     history = {}
     for movie, rating in rated_movies:

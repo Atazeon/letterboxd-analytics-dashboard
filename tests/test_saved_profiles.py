@@ -145,7 +145,7 @@ class SavedProfileTests(unittest.TestCase):
             self.assertEqual(metrics["Rated films"], "0")
             self.assertEqual(metrics["Watchlist films"], "0")
             self.assertTrue(any(caption.value.startswith("Last updated ") for caption in app.caption))
-            store.load.assert_called_once_with("example")
+            store.load.assert_called_once_with("example", get=unittest.mock.ANY)
             app.session_state["dashboard_tabs"] = "Discover"
             app.run()
             self.assertTrue(any(button.label == "Find recommendations" for button in app.button))

@@ -41,6 +41,8 @@ Open your ZIP and select **Save this profile → Save profile**. Enter the six-d
 
 Anyone who knows the username can open the saved diary, ratings, watched films and watchlist or use Movie Night. The email stays private. To update the profile, upload a new ZIP with the same username and review the changes. Codes go to the original verified address even when the new ZIP lists a different email. Older exports require confirmation. You can undo the latest update in the same session.
 
+Saving or opening a saved profile, including through Movie Night, automatically records predictions for unwatched, unrated watchlist films in the background. Each saved estimate includes the TMDB film ID, time and model version. Later verified saves can add the first rating dated after the prediction day. The original prediction stays fixed. These records are private and are removed with the profile. The example and unsaved uploads are excluded.
+
 On a personal device, **Remember this browser** allows updates for 30 days. Load a saved username and open **Manage profile** to delete the saved profile or change its email. Both require fresh verification. Changing email verifies both inboxes and revokes remembered browsers. Deleting a profile removes its saved data, backup and remembered browsers. The separate Neon Auth account and browser preferences are not deleted.
 
 Choose a country in the recommendation or Movie Night filters, then open **Where to watch** on each card for JustWatch listings. Select **My streaming services** to limit picks to those services. Select **Show free and free with ads movies** to include free viewing options. If there aren’t enough matches, select **Include rentals**. The app remembers your country and services in the same browser. JustWatch supplies regional plan information. If it’s unavailable, the service list uses built-in exclusions.
@@ -116,3 +118,14 @@ This product uses the TMDB API but is not endorsed or certified by TMDB.
 Open **Your taste** to explore production countries and director credits across your watched library. Each distinct film counts once for each credited country and director. The tables include the number of ratings behind each average. Ranking by average requires three rated films per country or director.
 
 Choose a country outside the matched library for personalized recommendations. Missing country credits can affect which countries appear unexplored. The map uses [World Atlas](https://github.com/topojson/world-atlas) boundaries from Natural Earth. The tables include smaller territories omitted from the map.
+
+
+## Developer prediction checks
+
+Run these commands locally with the environment variables described above. The reports stay off the dashboard.
+
+- `python prediction_audit.py example-export.zip --all-ratings` tests each matched film with its rating removed from the entire calculation.
+- `python prediction_audit.py first.zip second.zip` compares the current model with keyword, genre and franchise variants on identical films per profile. It holds out the newest 20% by rating date, keeping ties together. All variants use only the earlier ratings for training. Keep personal exports outside the repository.
+- `python prediction_audit.py --future` reads completed watchlist predictions from PostgreSQL and reports outcomes separately by model version. Same-day and undated ratings are excluded because their order is uncertain.
+
+Each report shows the sample size, mean absolute error in stars and percentage within half a star. Films without a prediction are excluded.

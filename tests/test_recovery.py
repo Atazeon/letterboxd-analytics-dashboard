@@ -92,3 +92,55 @@ class ProfileUpdateTests(unittest.TestCase):
         with self.store.connect() as db:
             db.execute("UPDATE tmdb_movies SET fetched = now() - interval '8 days' WHERE id = 1")
         self.assertIsNone(MovieCache(self.store.connect).take(1))
+
+    def test_public_load_records_privately_and_verified_save_scores_once(self):
+        from unittest.mock import Mock, patch
+        from prediction_audit import prospective
+        from prediction_tracking import MODEL
+        from test_prediction_tracking import catalog, library
+        from test_recommendations import film
+        from datetime import datetime, timezone
+
+        def drain():
+            self.store.worker.submit(lambda: None).result(timeout=5)
+
+        profile = library()
+        first = self.store.save(self.name, profile, verified_email=self.email)
+        get = Mock(side_effect=catalog)
+        with patch("prediction_tracking.datetime") as clock:
+            clock.now.return_value = datetime(2024, 1, 1, tzinfo=timezone.utc)
+            public = self.store.load(self.name, get=get)
+            drain()
+        self.assertTrue(get.called)
+        get.reset_mock()
+        self.assertEqual(public, self.store.load(self.name, get=get))
+        drain()
+        get.assert_not_called()
+        self.assertNotIn("_predictions", public[0])
+        self.assertEqual(first, public[1])
+        self.assertFalse(prospective(self.store))
+        profile["rated"].append(film("2", rating=4, date="2025-01-01"))
+        updated = self.store.save(self.name, profile, expected_update=first, verified_email=self.email, get=get)
+        drain()
+        self.assertEqual(prospective(self.store)[MODEL], [1])
+        self.assertTrue(self.store.undo_save(self.name, updated))
+        self.assertFalse(prospective(self.store))
+        self.store.manage(self.name, self.store.load(self.name)[1], self.email)
+        self.assertIsNone(self.store.load(self.name))
+
+    def test_prediction_job_cannot_write_to_a_newer_profile(self):
+        from unittest.mock import patch
+        from test_prediction_tracking import catalog, library
+
+        with patch.object(self.store.worker, "submit") as submit:
+            first = self.store.save(self.name, library(), verified_email=self.email, get=catalog)
+            self.store.load(self.name, get=catalog)
+            submit.assert_called_once()
+            version = self.store.save(self.name, {}, expected_update=first, verified_email=self.email)
+            submit.call_args.args[0]()
+        with self.store.connect() as db:
+            current, updated = db.execute(
+                "SELECT films, updated_at FROM letterboxd_profiles WHERE username = %s", (self.name,)
+            ).fetchone()
+        self.assertEqual(updated, version)
+        self.assertNotIn("_predictions", current)

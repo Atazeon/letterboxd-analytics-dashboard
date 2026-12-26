@@ -3,9 +3,9 @@ from html import escape
 import requests
 import streamlit as st
 
-from movie_metadata import MetadataError, parallel_lookup, rated_movie, title_key, tmdb_get
+from movie_metadata import MetadataError, title_key, tmdb_get
 from recommendation_feedback import clear_feedback, record_feedback
-from recommendations import AGE_RATINGS, MOODS, confidence, predict_rating, rank_watchlist, rating_history, matches_mood, movie_age_rating, random_watchlist_pick, franchise_note, recommend, recommendation_batch, watched_index
+from recommendations import AGE_RATINGS, MOODS, confidence, matched_films, predict_rating, rank_watchlist, rating_history, matches_mood, movie_age_rating, random_watchlist_pick, franchise_note, recommend, recommendation_batch, watched_index
 from presentation import poster_html
 from streaming_preferences import remember_streaming
 
@@ -315,11 +315,7 @@ def progress_reporter(slot):
 
 
 def match_history(ratings, get):
-    def lookup(film):
-        return rated_movie(film["title"], film["year"], get, film.get("tmdb_id"))
-
-    movies = parallel_lookup(lookup, ratings)
-    return rating_history((movie, film["rating"]) for film, movie in zip(ratings, movies))
+    return rating_history((movie, film["rating"]) for film, movie in matched_films(ratings, get))
 
 
 def prediction_history(profile, context, get):

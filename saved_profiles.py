@@ -1,4 +1,7 @@
 import csv
+from concurrent.futures import ThreadPoolExecutor
+from copy import deepcopy
+from threading import Lock
 from hashlib import sha256
 import io
 import re
@@ -8,7 +11,8 @@ from zipfile import BadZipFile, ZipFile
 import psycopg
 from psycopg.types.json import Jsonb
 
-from movie_metadata import apply_matches
+from movie_metadata import apply_matches, flush_movies, MetadataError
+from prediction_tracking import MODEL, snapshot
 from diary_data import MAX_BYTES, export_files
 
 
@@ -74,6 +78,9 @@ def older_export_warning(timestamp, diary, saved):
 class ProfileStore:
     def __init__(self, url):
         self.url = url
+        self.worker = ThreadPoolExecutor(max_workers=1)
+        self.pending = set()
+        self.lock = Lock()
 
     def connect(self):
         return psycopg.connect(self.url, connect_timeout=5, options="-c statement_timeout=5000")
@@ -160,28 +167,63 @@ class ProfileStore:
                 raise ValueError("Profile changed. Reload it and verify again.")
             db.execute("DELETE FROM profile_devices WHERE username = %s", (name,))
 
-    def load(self, username):
+    def load(self, username, get=None):
         with self.connect() as db:
             row = db.execute(
                 "SELECT films, updated_at FROM letterboxd_profiles WHERE username = %s",
                 (username_key(username),),
             ).fetchone()
 
-        if row and row[0].get("matches"):
-            apply_matches(row[0], row[0]["matches"])
+        if not row:
+            return None
+        profile, version = row
+        records = profile.pop("_predictions", {})
+        processed = profile.pop("_model", None)
+        if profile.get("matches"):
+            apply_matches(profile, profile["matches"])
+        if get and processed != MODEL:
+            self.queue_predictions(username_key(username), version, profile, records, get)
         return row
+
+    def queue_predictions(self, name, version, profile, records, get):
+        if not profile.get("rated") or not (profile.get("watchlist") or records):
+            return
+        job = (name, version)
+        with self.lock:
+            if job in self.pending:
+                return
+            self.pending.add(job)
+        library = deepcopy({key: profile.get(key, []) for key in ("rated", "watched", "watchlist")})
+        apply_matches(library, profile.get("matches", {}))
+
+        def run():
+            try:
+                updated = snapshot(library, records, get)
+                with self.connect() as db:
+                    db.execute("""
+                        UPDATE letterboxd_profiles SET films = films || %s
+                        WHERE username = %s AND updated_at = %s AND films->>'_model' IS DISTINCT FROM %s
+                    """, (Jsonb({"_predictions": updated, "_model": MODEL}), name, version, MODEL))
+                flush_movies()
+            except (MetadataError, psycopg.Error):
+                return
+            finally:
+                with self.lock:
+                    self.pending.discard(job)
+
+        self.worker.submit(run)
 
     def save_matches(self, username, version, email, matches):
         with self.connect() as db:
             changed = db.execute("""
                 UPDATE letterboxd_profiles
-                SET films = jsonb_set(films, '{matches}', %s), updated_at = now()
+                SET films = jsonb_set(films - '_model', '{matches}', %s), updated_at = now()
                 WHERE username = %s AND updated_at = %s AND owner_email = %s
             """, (Jsonb(matches), username_key(username), version, email))
             if changed.rowcount != 1:
                 raise ValueError("This profile changed. Reload it before saving matches.")
 
-    def save(self, username, profile, *, diary=None, exported_at=None, expected_update=None, verified_email, remember_token=None):
+    def save(self, username, profile, *, diary=None, exported_at=None, expected_update=None, verified_email, remember_token=None, get=None):
         if not verified_email:
             raise ValueError("Verify your email before saving.")
         films = {
@@ -205,14 +247,16 @@ class ProfileStore:
                 result = db.execute("""
                     INSERT INTO letterboxd_profiles (username, films, owner_email)
                     VALUES (%s, %s, %s) ON CONFLICT DO NOTHING
-                    RETURNING updated_at
+                    RETURNING updated_at, films->'_predictions'
                 """, (name, Jsonb(films), verified_email)).fetchone()
             else:
                 result = db.execute("""
                     UPDATE letterboxd_profiles
-                    SET previous_films = films, films = %s, updated_at = now(), owner_email = %s
+                    SET previous_films = films,
+                        films = jsonb_strip_nulls(jsonb_build_object('_predictions', films->'_predictions')) || %s,
+                        updated_at = now(), owner_email = %s
                     WHERE username = %s AND updated_at = %s AND (owner_email IS NULL OR owner_email = %s)
-                    RETURNING updated_at
+                    RETURNING updated_at, films->'_predictions'
                 """, (Jsonb(films), verified_email, name, expected_update, verified_email)).fetchone()
             if result and remember_token:
                 db.execute("DELETE FROM profile_devices WHERE expires <= now()")
@@ -222,6 +266,8 @@ class ProfileStore:
                 """, (name, sha256(remember_token.encode()).hexdigest()))
         if not result:
             raise ValueError("The saved profile changed. Review the latest preview and try again.")
+        if get:
+            self.queue_predictions(name, result[0], profile, result[1] or {}, get)
         return result[0]
 
     def undo_save(self, username, updated):
