@@ -9,7 +9,7 @@ import streamlit as st
 from compatibility_card import compatibility_card
 from movie_metadata import tmdb_get, MetadataError, RATED_FIELDS, find_movie, parallel_lookup
 from pairing import compare_ratings, recommend_pair, shared_unwatched
-from recommendation_ui import mood_filter, prepare_movie_batches, progress_reporter, render_movie_batches, streaming_filters
+from recommendation_ui import mood_filter, progress_reporter, render_movie_batches, streaming_filters
 from recommendations import AGE_RATINGS
 from saved_profile_ui import profile_store, render_profile_summary
 from saved_profiles import username_key
@@ -230,6 +230,4 @@ def render_pairing(api_key, loaded_username=None):
         pair["picks"] = {"result": result, "settings": settings, "services": services, "include_free": include_free}
     picks = pair.get("picks")
     if picks and picks.get("settings") == settings:
-        filtered = prepare_movie_batches(picks, f"pair-{context}")
-        if filtered is not None:
-            render_movie_batches(filtered, picks["batches"], None, api_key, f"pair-{context}", region=region)
+        render_movie_batches(picks, None, api_key, f"pair-{context}", region=region)

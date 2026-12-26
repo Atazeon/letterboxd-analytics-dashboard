@@ -251,7 +251,7 @@ def rank_movies(candidates, rated_movies, mean_rating, source_links, watchlist_i
     for movie, rating in rated_movies:
         weight = taste_weight(rating, mean_rating)
         for group, values in features(movie).items():
-            for key, name in values:
+            for key, _ in values:
                 affinity[group][key] += weight
                 support[group][key] += 1
                 if group in ("genres", "directors", "cast"):

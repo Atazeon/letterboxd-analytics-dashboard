@@ -7,7 +7,7 @@ import streamlit as st
 
 from movie_metadata import MetadataError, tmdb_get
 from recommendation_feedback import read_feedback
-from recommendation_ui import prepare_movie_batches, progress_reporter, render_movie_batches
+from recommendation_ui import progress_reporter, render_movie_batches
 from recommendations import recommend
 
 
@@ -112,6 +112,4 @@ def render_world_cinema(films, profile, context, api_key, feedback_key):
             progress.empty()
     saved = st.session_state.get("world_picks", {})
     if saved.get("key") == key:
-        result = prepare_movie_batches(saved, key, dismissed)
-        if result:
-            render_movie_batches(result, saved["batches"], profile["watched"], api_key, key, feedback_key)
+        render_movie_batches(saved, profile["watched"], api_key, key, feedback_key, dismissed=dismissed)

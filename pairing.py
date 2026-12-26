@@ -52,7 +52,7 @@ def recommend_pair(names, profiles, get, max_age_rating=None, allow_rewatch=Fals
             profile, get, candidate_pool=True, partner=other,
             allow_rewatches=allow_rewatch, max_age_rating=max_age_rating, priority_watchlist=shared_keys,
             streaming_region=streaming_region, mood=mood,
-            progress=lambda message, *counts: report(f"{name} · {message}", *counts),
+            progress=lambda message, *counts, name=name: report(f"{name} · {message}", *counts),
         )
         if "candidates" not in pool:
             return {"movies": [], "notes": [f"{name}: {note}" for note in pool["notes"]]}

@@ -251,43 +251,6 @@ def watch_options(movie_id, region, api_key, availability=None):
     return f"<details><summary>Where to watch {icons}</summary>" + "".join(options) + "</details>"
 
 
-def prepare_movie_batches(saved, context, dismissed=()):
-    result = saved["result"]
-    movies = [movie for movie in result["movies"] if movie["id"] not in dismissed]
-    services = set(saved.get("services", ()))
-    rentals = saved.get("include_rentals", False)
-    include_free = saved.get("include_free", False)
-    if services or include_free:
-        movies = [movie for movie in movies if matches_streaming(movie, services, rentals, include_free)]
-        if result["movies"] and not recommendation_batch(movies, []):
-            if not rentals:
-                st.info("Fewer than four distinct films match your streaming filters.")
-                if st.button("Include rentals", key=f"include_rentals_{context}"):
-                    saved["include_rentals"] = True
-                    st.rerun()
-            else:
-                st.info("Fewer than four distinct films are available with rentals included. Try changing your filters.")
-            return None
-        if rentals:
-            st.caption("Rental options are included in these picks.")
-    elif result["movies"] and not movies:
-        st.caption("You’ve hidden all of these picks. Find recommendations again for more.")
-
-    filters = (frozenset(dismissed), rentals, 4)
-    if saved.get("batch_filters") != filters:
-        shown = []
-        batches = []
-        for _ in range(max(1, len(saved.get("batches", [])))):
-            batch = recommendation_batch(movies, shown)
-            if not batch:
-                break
-            batches.append(batch)
-            shown.extend(batch)
-        saved["batches"] = batches
-        saved["batch_filters"] = filters
-    return {**result, "movies": movies}
-
-
 def matches_streaming(movie, services, rentals, include_free=False):
     availability = movie.get("streaming", {})
     return (
@@ -449,32 +412,59 @@ def render_recommendations(profile, context, api_key, feedback_key, dismissed):
             return
         finally:
             progress.empty()
+        history = result.get("histories", {}).get("Predicted rating")
+        if history:
+            st.session_state["prediction_history"] = (context, history)
         st.session_state["recommendations"] = {
             "settings": settings, "result": result, "services": services, "include_free": include_free,
         }
     saved = st.session_state.get("recommendations", {})
     if saved.get("settings") != settings:
-        st.caption("Choose your settings, then find recommendations. Your ratings stay in this session; TMDB receives only movie lookup requests.")
         return
-    filtered = prepare_movie_batches(saved, context, dismissed)
-    if filtered is not None:
-        render_movie_batches(
-            filtered, saved["batches"], profile["watched"], api_key, context, feedback_key,
-            region=region,
-        )
+    render_movie_batches(saved, profile["watched"], api_key, context, feedback_key, region, dismissed)
 
 
-def render_movie_batches(result, batches, watched_films, api_key, context, feedback_key=None, region=None):
+def render_movie_batches(saved, watched_films, api_key, context, feedback_key=None, region=None, dismissed=()):
+    result = saved["result"]
     for note in result["notes"]:
         st.caption(note)
     if not result["movies"]:
         return
+    movies = [movie for movie in result["movies"] if movie["id"] not in dismissed]
+    if not movies:
+        st.caption("You’ve hidden all of these picks. Find recommendations again for more.")
+        return
+
+    services = set(saved.get("services", ()))
+    rentals = saved.get("include_rentals", False)
+    free = saved.get("include_free", False)
+    if services or free:
+        movies = [movie for movie in movies if matches_streaming(movie, services, rentals, free)]
+
+    filters = (frozenset(dismissed), rentals)
+    if saved.get("batch_filters") != filters:
+        shown = []
+        batches = []
+        for _ in range(max(1, len(saved.get("batches", [])))):
+            batch = recommendation_batch(movies, shown)
+            if not batch:
+                break
+            batches.append(batch)
+            shown.extend(batch)
+        saved.update(batches=batches, batch_filters=filters)
+
+    batches = saved["batches"]
+    if not batches:
+        st.info("Fewer than four distinct films match these settings. Try broadening your filters.")
+        if (services or free) and not rentals and st.button("Include rentals", key=f"include_rentals_{context}"):
+            saved["include_rentals"] = True
+            st.rerun()
+        return
+    if rentals:
+        st.caption("Rental options are included in these picks.")
     st.caption("Confidence counts rated films with a shared genre, director or cast member. Limited · under 5, moderate · 5–19, high · 20+.")
     shown = [movie for batch in batches for movie in batch]
-    if not shown:
-        st.caption("Fewer than four distinct films match these settings. Try broadening your filters.")
-        return
-    next_batch = recommendation_batch(result["movies"], shown)
+    next_batch = recommendation_batch(movies, shown)
 
     watched = watched_index(watched_films) if watched_films is not None else None
     histories = result.get("histories", {})

@@ -67,8 +67,8 @@ def render_gaps(frame):
 
 def calendar_html(frame, year):
     days = defaultdict(list)
-    for date, name in frame.loc[frame["Watched Date"].dt.year == year, ["Watched Date", "Name"]].itertuples(index=False):
-        days[date.month, date.day].append(name)
+    for watched, name in frame.loc[frame["Watched Date"].dt.year == year, ["Watched Date", "Name"]].itertuples(index=False):
+        days[watched.month, watched.day].append(name)
     months = []
     for month in range(1, 13):
         cells = "".join(f"<span>{letter}</span>" for letter in "MTWTFSS")
