@@ -5,7 +5,7 @@ import streamlit as st
 
 from movie_metadata import MetadataError, parallel_lookup, rated_movie, title_key, tmdb_get
 from recommendation_feedback import clear_feedback, record_feedback
-from recommendations import AGE_RATINGS, MOODS, confidence, predict_rating, rating_history, matches_mood, movie_age_rating, random_watchlist_pick, franchise_note, recommend, recommendation_batch, watched_index
+from recommendations import AGE_RATINGS, MOODS, confidence, predict_rating, rank_watchlist, rating_history, matches_mood, movie_age_rating, random_watchlist_pick, franchise_note, recommend, recommendation_batch, watched_index
 from presentation import poster_html
 from streaming_preferences import remember_streaming
 
@@ -331,6 +331,40 @@ def prediction_history(profile, context, get):
     return cached[1]
 
 
+def render_watchlist_ranking(profile, context, api_key):
+    watchlist = profile["watchlist"]
+    if not watchlist or not api_key:
+        return
+    if not st.toggle(f"Rank my full watchlist ({len(watchlist):,})", key=f"rank_{context}",
+                     help="Includes every watchlist film, regardless of recommendation filters."):
+        return
+
+    def get(path, **params):
+        return tmdb_get(path, api_key, **params)
+
+    saved = st.session_state.get("watchlist_ranking")
+    if not saved or saved[0] != context:
+        try:
+            history = prediction_history(profile, context, get)
+            with st.spinner("Ranking your watchlist…", show_time=True):
+                saved = (context, rank_watchlist(watchlist, history, get))
+                st.session_state["watchlist_ranking"] = saved
+        except MetadataError:
+            st.warning("Couldn’t load your ratings. Try again in a moment.")
+            return
+    rows = saved[1]
+    st.dataframe(rows, hide_index=True, width="stretch", column_config={
+        "Predicted rating": st.column_config.NumberColumn(format="%.1f ★"),
+    })
+    if any(row["Estimated range"] for row in rows):
+        st.caption("Ranges are rough estimates for films with fewer than five related ratings.")
+    if rows[-1]["Predicted rating"] is None:
+        st.caption("Films without a match or enough related ratings appear last.")
+        if st.button("Retry watchlist lookup"):
+            del st.session_state["watchlist_ranking"]
+            st.rerun()
+
+
 def watchlist_picker(profile, api_key, settings, dismissed):
     _, age, mood, _, _, region, services, free = settings
 
@@ -475,14 +509,16 @@ def movie_card(movie, watched, api_key, region=None, prediction=None, histories=
     movie_id = int(movie["id"])
     year = (movie.get("release_date") or "")[:4]
     title = escape(movie["title"]) + (f" ({escape(year)})" if year else "")
-    predictions = {name: predict_rating(movie, history)[0] for name, history in (histories or {}).items()}
-    if prediction is not None:
+    predictions = {name: predict_rating(movie, history) for name, history in (histories or {}).items()}
+    if prediction is not None and prediction.stars is not None:
         predictions["Predicted rating"] = prediction
     match = ""
     for name, value in predictions.items():
         label = f"{name} · Predicted rating" if len(predictions) > 1 else "Predicted rating"
-        stars = f"{value:g} / 5 ★" if value is not None else "Not enough data"
+        stars = f"{value.stars:g} / 5 ★" if value.stars is not None else "Not enough data"
         match += f'<div class="predicted-rating"><strong>{escape(label)}</strong><b>{stars}</b></div>'
+        if value.estimated_range:
+            match += f'<p class="movie-meta">Estimated range · {value.estimated_range}</p>'
     poster = movie.get("poster_path")
     image = poster_html(f"https://image.tmdb.org/t/p/w500{poster}" if poster else None, "movie-poster")
     runtime = f"{movie['runtime']} min" if movie.get("runtime") else "Runtime unavailable"

@@ -1,6 +1,7 @@
 import random
 from collections import Counter, defaultdict
 from datetime import date
+from typing import NamedTuple
 
 from movie_metadata import MetadataError, MovieNotFound, find_movie, movie_names, parallel_lookup, rated_movie, title_key
 
@@ -25,6 +26,18 @@ def rating_history(rated_movies):
         if movie:
             history.setdefault(movie["id"], (movie["title"], rating, traits(movie), community_rating(movie)))
     return history
+
+
+class Prediction(NamedTuple):
+    stars: float | None
+    reasons: list[str]
+    related: int
+
+    @property
+    def estimated_range(self):
+        if self.stars is None or confidence(self.related) != "Limited":
+            return ""
+        return f"{max(0.5, self.stars - 1):g}–{min(5, self.stars + 1):g} ★"
 
 
 def predict_rating(movie, history):
@@ -67,8 +80,8 @@ def predict_rating(movie, history):
             closest = weight, f"{link} {names} · You rated {title} {rating:g} ★."
     if not count:
         if not history:
-            return None, ["No ratings matched TMDB yet. A prediction needs ratings for other films."]
-        return None, reasons + ["No other rated films share a director, lead cast member or genre with this film yet."]
+            return Prediction(None, ["No ratings matched TMDB yet. A prediction needs ratings for other films."], 0)
+        return Prediction(None, reasons + ["No other rated films share a director, lead cast member or genre with this film yet."], 0)
     average = sum(ratings) / len(ratings)
     estimate = (weighted_ratings + 2 * average) / (total + 2)
     community = community_rating(movie)
@@ -83,7 +96,23 @@ def predict_rating(movie, history):
     noun = "film" if count == 1 else "films"
     reasons.append(closest[1])
     reasons.append(f"{confidence(count)} confidence based on {count} related {noun}.")
-    return prediction, reasons
+    return Prediction(prediction, reasons, count)
+
+
+def rank_watchlist(watchlist, history, get):
+    def score(film):
+        try:
+            movie = rated_movie(film["title"], film["year"], get, film.get("tmdb_id")) if history else None
+        except MetadataError:
+            movie = None
+        prediction = predict_rating(movie, history) if movie else None
+        return {
+            "Film": f"{film['title']} ({film['year']})",
+            "Predicted rating": prediction.stars if prediction else None,
+            "Estimated range": prediction.estimated_range if prediction else "",
+        }
+
+    return sorted(parallel_lookup(score, watchlist), key=lambda row: row["Predicted rating"] or 0, reverse=True)
 
 
 def resolve_movie(film, get):

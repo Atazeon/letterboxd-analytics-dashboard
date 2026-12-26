@@ -19,7 +19,7 @@ from movie_metadata import MetadataError, apply_matches, fetch_movie_metadata, f
 from match_review import review_matches
 from movie_search import render_movie_search
 from pairing_ui import render_pairing
-from recommendation_ui import render_recommendations
+from recommendation_ui import render_recommendations, render_watchlist_ranking
 from saved_profiles import export_account
 from streaming_preferences import sync_streaming_preferences
 from saved_profile_ui import manage_profile, offer_save_profile, profile_store, render_profile_summary
@@ -32,7 +32,7 @@ st.title("Letterboxd Analytics")
 if notice := st.session_state.pop("profile_notice", None):
     st.success(notice)
 if st.session_state.get("matcher_version") != 4:
-    for key in ("favorite_details", "diary_metadata", "prediction_history", "movie_pair", "recommendations", "random_pick"):
+    for key in ("favorite_details", "diary_metadata", "prediction_history", "watchlist_ranking", "movie_pair", "recommendations", "random_pick"):
         st.session_state.pop(key, None)
     st.session_state["matcher_version"] = 4
 
@@ -351,6 +351,7 @@ if discover.open:
         render_movie_search(profile, context, api_key)
         dismissed = read_feedback(feedback_key)
         render_recommendations(profile, context, api_key, feedback_key, dismissed)
+        render_watchlist_ranking(profile, context, api_key)
         render_continue_watching(profile, context, api_key, feedback_key, dismissed)
 
 if night.open:

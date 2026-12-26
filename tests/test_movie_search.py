@@ -4,9 +4,9 @@ from unittest.mock import Mock, patch
 
 from streamlit.testing.v1 import AppTest
 
-from movie_metadata import find_movie, rated_movie
+from movie_metadata import MetadataError, find_movie, rated_movie
 from movie_search import search_movies
-from recommendations import predict_rating, traits
+from recommendations import predict_rating, rank_watchlist, traits
 from test_recommendations import movie
 
 
@@ -39,10 +39,10 @@ class MovieSearchTests(TestCase):
     def test_own_rating_is_visible_but_cannot_change_prediction(self):
         target = movie(1, "Target")
         history = {2: ("Similar", 2, traits(movie(2, "Similar")), None)}
-        score, _ = predict_rating(target, history)
+        score = predict_rating(target, history).stars
         self.assertEqual(score, 2)
         history[1] = ("Target", 5, traits(target), None)
-        repeated, reasons = predict_rating(target, history)
+        repeated, reasons, _ = predict_rating(target, history)
         self.assertEqual(score, repeated)
         self.assertIn("5 ★", reasons[0])
 
@@ -52,7 +52,7 @@ class MovieSearchTests(TestCase):
         self.assertIsNone(predict_rating(target, history)[0])
         history[3] = ("Same director", 5, traits(movie(3, "Same director", director=10, genre=3)), None)
         history[4] = ("Same genre", 1, traits(movie(4, "Same genre", director=20)), None)
-        score, reasons = predict_rating(target, history)
+        score, reasons, _ = predict_rating(target, history)
         self.assertEqual(score, 4)
         self.assertIn("Same director", reasons[0])
         self.assertIn("2 related films", reasons[1])
@@ -122,6 +122,7 @@ class MovieSearchTests(TestCase):
 
             search("Dune")
             self.assertTrue(any("Predicted rating" in h.value and "5 / 5 ★" in h.value and "Dune (2021)" in h.value for h in app.get("html")))
+            self.assertTrue(any("Estimated range · 4–5 ★" in h.value for h in app.get("html")))
             next(box for box in app.selectbox if box.label == "Search results").select(2).run()
             self.assertFalse(app.exception)
             self.assertTrue(any("Dune (1984)" in h.value for h in app.get("html")))
@@ -129,3 +130,50 @@ class MovieSearchTests(TestCase):
             search("Missing")
             self.assertTrue(any("No films found" in m.value for m in app.info))
             self.assertFalse(any("Predicted rating" in h.value for h in app.get("html")))
+
+    def test_limited_ranges_respect_scale_and_exclude_self(self):
+        target = movie(1, "Target")
+        for rating, expected in [(0.5, "0.5–1.5 ★"), (3, "2–4 ★"), (5, "4–5 ★")]:
+            history = {i: ("Similar", rating, traits(target), None) for i in range(1, 6)}
+            self.assertEqual(predict_rating(target, history).estimated_range, expected)
+            history[6] = history[2]
+            self.assertFalse(predict_rating(target, history).estimated_range)
+        self.assertFalse(predict_rating(target, {}).estimated_range)
+
+    def test_full_watchlist_keeps_missing_and_unrelated_films(self):
+        films = [{"title": str(i), "year": 2000, "tmdb_id": i} for i in range(1, 31)]
+        history = {100: ("Liked", 5, traits(movie(100, "Liked")), None),
+                   101: ("Disliked", 1, traits(movie(101, "Disliked", director=2, genre=2)), None)}
+
+        def get(path, **params):
+            i = int(path.split("/")[1])
+            if i == 1:
+                raise MetadataError("Unavailable")
+            group = 3 if i == 2 else 2 if i == 3 else 1
+            return movie(i, str(i), director=group, genre=group)
+
+        rows = rank_watchlist(films, history, get)
+        self.assertEqual(len(rows), 30)
+        self.assertEqual([row["Film"] for row in rows[-3:]], ["3 (2000)", "1 (2000)", "2 (2000)"])
+        self.assertGreater(rows[0]["Predicted rating"], rows[-3]["Predicted rating"])
+        self.assertIsNone(rows[-1]["Predicted rating"])
+        self.assertTrue(rows[0]["Estimated range"])
+        self.assertEqual(len(rank_watchlist(films, {}, get)), 30)
+
+    def test_watchlist_table_loads_on_demand_and_reuses_results(self):
+        def render():
+            from recommendation_ui import render_watchlist_ranking
+            profile = {"rated": [], "watchlist": [{"title": "Dune", "year": 2021, "tmdb_id": 1}]}
+            render_watchlist_ranking(profile, "viewer", "test")
+
+        history = {3: ("Similar", 5, traits(movie(3, "Similar")), None)}
+        with patch("recommendation_ui.match_history", return_value=history), patch(
+            "recommendation_ui.tmdb_get", return_value=movie(1, "Dune", 2021)
+        ) as get:
+            app = AppTest.from_function(render).run()
+            get.assert_not_called()
+            app.toggle[0].set_value(True).run()
+            self.assertFalse(app.exception)
+            self.assertEqual(app.dataframe[0].value.iloc[0].tolist(), ["Dune (2021)", 5, "4–5 ★"])
+            app.run()
+            get.assert_called_once()

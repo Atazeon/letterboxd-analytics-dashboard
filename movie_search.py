@@ -29,7 +29,8 @@ def movie_label(movie):
 def predicted_card(movie_id, profile, context, api_key, get, series=None):
     movie = get(f"movie/{movie_id}", append_to_response="credits,alternative_titles,keywords,release_dates")
     history = prediction_history(profile, context, get)
-    prediction, reasons = predict_rating(movie, history)
+    prediction = predict_rating(movie, history)
+    reasons = prediction.reasons
     if series:
         reasons = [f"Next in {series}."]
     elif movie_id not in history:
@@ -39,7 +40,7 @@ def predicted_card(movie_id, profile, context, api_key, get, series=None):
             reasons.insert(0, "On your watchlist.")
     movie = {**movie, "age_rating": movie_age_rating(movie)[1], "reasons": reasons}
     region = st.session_state.get("recommendation_watch_region") or st.session_state.get("preferred_streaming", {}).get("region")
-    return movie_card(movie, None, api_key, region, prediction=prediction), prediction
+    return movie_card(movie, None, api_key, region, prediction=prediction), prediction.stars
 
 
 @st.fragment
