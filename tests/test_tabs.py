@@ -33,7 +33,7 @@ class NavigationTests(TestCase):
         app.session_state["dashboard_tabs"] = "Your taste"
         app.run()
         self.assertEqual([h.value for h in app.tabs[1].subheader],
-                         ["Taste over time", "Cinema Personality", "Rating Personality", "Taste profile", "Hidden gems", "Biggest rating differences with TMDB"])
+                         ["Taste over time", "Cinema Personality", "Rating Personality", "Taste profile", "Hidden gems", "Biggest rating differences with TMDB", "Franchise tracker"])
         self.assertFalse(app.tabs[1].expander)
         self.assertEqual(app.get("button_group")[0].value, "Quarter")
         dates = pd.to_datetime(pd.read_csv(Path(__file__).resolve().parents[1] / "diary.csv")["Watched Date"])

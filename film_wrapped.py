@@ -28,7 +28,7 @@ def wrapped_summary(diary, start, end):
     }
 
 
-def render_film_wrapped(diary, context):
+def render_film_wrapped(diary, context, username=None):
     if not diary["Watched Date"].notna().any():
         return
     st.subheader("Film Wrapped", anchor=False)
@@ -80,3 +80,7 @@ def render_film_wrapped(diary, context):
         cards.append(f"<section><strong>{heading}</strong><article>{body}</article></section>")
     st.html('<div class="taste-summary wrapped-lists">' + "".join(cards) + '</div>')
     st.caption("Favorites use your latest rating in this period, starting at 4 stars. Rewatches count repeat viewings within these dates.")
+    if st.button("Create a Story", key=f"story_{context}"):
+        from wrapped_story import story_preview
+        entries = diary[diary["Watched Date"].between(pd.Timestamp(start), pd.Timestamp(end))]
+        story_preview(entries, summary, f"{start:%b %d, %Y} – {end:%b %d, %Y}", username)

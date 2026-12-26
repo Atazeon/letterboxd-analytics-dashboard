@@ -10,6 +10,7 @@ from dotenv import load_dotenv
 from diary_data import METADATA_COLUMNS, add_known_metadata, film_library, normalize_diary, read_export
 from diary_insights import render_cinema_personality, render_evolution, render_calendar, render_gaps, render_posters, render_profile_insights, render_rating_personality
 from export_profile import read_profile
+from franchise_tracker import render_franchises
 from film_wrapped import render_film_wrapped
 from viewing_milestones import render_viewing_milestones
 from movie_metadata import MetadataError, apply_matches, fetch_movie_metadata, film_key, flush_movies, parallel_lookup
@@ -321,7 +322,8 @@ if overview.open:
 
         render_posters(films, df)
         render_viewing_milestones(df, films, minutes)
-        render_film_wrapped(wrapped_diary, context)
+        handle = feedback_key.removeprefix("profile-") if feedback_key.startswith("profile-") else None
+        render_film_wrapped(wrapped_diary, context, handle)
         if source != "example" and api_key:
             review_matches(library, profile, api_key, context, store,
                            (username, updated) if source == "saved" else None)
@@ -348,6 +350,7 @@ if taste.open:
         render_profile_insights(profile, df, context, api_key)
         st.subheader("Biggest rating differences with TMDB", anchor=False)
         render_gaps(films)
+        render_franchises(profile, context, api_key, feedback_key)
 
 if discover.open:
     with discover:

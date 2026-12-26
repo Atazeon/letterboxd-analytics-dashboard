@@ -13,6 +13,8 @@ feedback_storage = st.components.v2.component(
             if (data.action) {
                 if (data.action.id === null) {
                     choices = {};
+                } else if (data.action.reason === null) {
+                    delete choices[data.action.id];
                 } else {
                     choices[data.action.id] = data.action.reason;
                 }
@@ -47,7 +49,7 @@ def read_feedback(profile_key):
     if response.get("available") is False:
         st.caption("Browser storage is unavailable. Feedback only applies to this session.")
         choices.update(st.session_state.get(f"session_feedback_{profile_key}", {}))
-    return {int(movie_id) for movie_id in choices if movie_id.isdecimal()}
+    return {int(movie_id) for movie_id in choices if movie_id.isdecimal() and choices[movie_id] is not None}
 
 
 def record_feedback(profile_key, movie_id, reason):
