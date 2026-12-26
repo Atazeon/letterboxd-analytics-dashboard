@@ -40,6 +40,7 @@ class LibraryTests(TestCase):
             self.assertFalse(app.exception)
             self.assertEqual(fetch.call_count, 3)
             self.assertEqual([metric.value for metric in app.metric], ["0", "4.00 / 5", "1", "5.0", "3", "3"])
+            self.assertTrue(any("5.0 of 50" in block.value for block in app.get("html")))
             labels = {e.value for e in app.subheader}
             self.assertIn("**Top 10 genres**", [e.value for e in app.markdown])
             self.assertNotIn("Viewing calendar", labels)

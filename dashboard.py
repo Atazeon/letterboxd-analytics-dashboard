@@ -320,7 +320,7 @@ if overview.open:
                 render_calendar(df)
 
         render_posters(films, df)
-        render_viewing_milestones(wrapped_diary)
+        render_viewing_milestones(df, films, minutes)
         render_film_wrapped(wrapped_diary, context)
         if source != "example" and api_key:
             review_matches(library, profile, api_key, context, store,
