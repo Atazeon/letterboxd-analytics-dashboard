@@ -13,7 +13,7 @@ class NavigationTests(TestCase):
         favorites = [{"title": "Example", "year": 2001, "genres": ["Drama"],
                       "directors": ["Director"], "rating": 5, "votes": 100}]
         results = {"movies": [{**movie(i, title), "reasons": ["Shared genre"]}
-                              for i, title in enumerate(["First pick", "Second pick"], 1)], "notes": []}
+                              for i, title in enumerate(["First pick"] + [f"Pick {n}" for n in range(2, 12)], 1)], "notes": []}
         self.enterContext(patch.dict("os.environ", {"TMDB_API_KEY": "test"}))
         self.enterContext(patch("recommendation_ui.tmdb_get", return_value={}))
         engine = self.enterContext(patch("recommendation_ui.recommend", return_value=results))
@@ -30,6 +30,11 @@ class NavigationTests(TestCase):
         app.session_state["dashboard_tabs"] = "Discover"
         app.run()
         next(b for b in app.tabs[2].button if b.label == "Find recommendations").click().run()
+        self.assertEqual(sum(b.label == "Seen it" for b in app.button), 4)
+        next(b for b in app.button if b.label == "More recommendations").click().run()
+        self.assertFalse(app.exception)
+        self.assertEqual(sum(b.label == "Seen it" for b in app.button), 8)
+        self.assertFalse(any(b.label == "More recommendations" for b in app.button))
         app.session_state["dashboard_tabs"] = "Your taste"
         app.run()
         self.assertEqual([h.value for h in app.tabs[1].subheader],

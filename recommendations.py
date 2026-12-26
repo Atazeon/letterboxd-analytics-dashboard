@@ -551,51 +551,48 @@ def recommend(profile, get, watchlist_only=False, allow_rewatches=False, progres
 
 
 
-def recommendation_batch(candidates, shown, limit=4):
-    def traits(movie):
+def recommendation_batch(candidates, shown):
+    def variety(movie):
         info = movie.get("features", {})
+        keys = {("director", key) for key, _ in info.get("directors", [])}
         collection = (movie.get("belongs_to_collection") or {}).get("id")
-        return (
-            {("movie", movie["id"]), ("title", title_key(movie["title"]))}
-            | {("director", key) for key, _ in info.get("directors", [])}
-            | ({("collection", collection)} if collection else set())
-        )
+        if collection:
+            keys.add(("collection", collection))
+        return keys
 
-    used = set().union(*(traits(movie) for movie in shown))
-    eligible = []
+    ids = {movie["id"] for movie in shown}
+    titles = {title_key(movie["title"]) for movie in shown}
+    previous = set().union(*(variety(movie) for movie in shown))
+    options = []
     for movie in candidates:
-        shared = traits(movie)
-        if shared & used:
+        title = title_key(movie["title"])
+        if movie["id"] in ids or title in titles:
             continue
-        within_batch = shared | {
-            ("genre", key) for key, _ in movie.get("features", {}).get("genres", [])
-        }
+        ids.add(movie["id"])
+        titles.add(title)
+        keys = variety(movie)
+        repeats = len(keys & previous)
+        keys.update(("genre", key) for key, _ in movie.get("features", {}).get("genres", []))
         if is_superhero_movie(movie):
-            within_batch.add(("theme", "superhero"))
-        eligible.append((movie, within_batch))
+            keys.add(("theme", "superhero"))
+        options.append((movie, keys, repeats))
 
-    best = []
+    if len(options) < 4:
+        return []
 
-    def search(start, batch, occupied):
-        nonlocal best
-        if len(batch) > len(best):
-            best = batch
-        if len(best) == limit:
-            return True
-        for index in range(start, len(eligible)):
-            if len(batch) + len(eligible) - index <= len(best):
-                break
-            movie, keys = eligible[index]
-            if not keys & occupied and search(index + 1, batch + [movie], occupied | keys):
-                return True
-        return False
+    batch = []
+    used = set()
+    for _ in range(4):
+        def overlap(option):
+            _, keys, repeats = option
+            shared = keys & used
+            return (any(kind in ("theme", "collection") for kind, _ in shared), len(shared), repeats)
 
-    if eligible and eligible[0][0].get("shared_unseen"):
-        first, keys = eligible[0]
-        search(1, [first], keys)
-    if len(best) < 2:
-        search(0, [], set())
-    return best[:len(best) // 2 * 2]
+        pick = min(options, key=overlap)
+        options.remove(pick)
+        batch.append(pick[0])
+        used.update(pick[1])
+    return batch
 
 
 def franchise_note(movie, parts, watched):

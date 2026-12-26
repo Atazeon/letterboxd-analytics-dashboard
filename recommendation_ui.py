@@ -261,19 +261,19 @@ def prepare_movie_batches(saved, context, dismissed=()):
         movies = [movie for movie in movies if matches_streaming(movie, services, rentals, include_free)]
         if result["movies"] and not recommendation_batch(movies, []):
             if not rentals:
-                st.info("Fewer than two varied picks match your streaming filters.")
+                st.info("Fewer than four distinct films match your streaming filters.")
                 if st.button("Include rentals", key=f"include_rentals_{context}"):
                     saved["include_rentals"] = True
                     st.rerun()
             else:
-                st.info("Fewer than two varied picks are available with rentals included. Try changing your filters.")
+                st.info("Fewer than four distinct films are available with rentals included. Try changing your filters.")
             return None
         if rentals:
             st.caption("Rental options are included in these picks.")
     elif result["movies"] and not movies:
         st.caption("You’ve hidden all of these picks. Find recommendations again for more.")
 
-    filters = (frozenset(dismissed), rentals)
+    filters = (frozenset(dismissed), rentals, 4)
     if saved.get("batch_filters") != filters:
         shown = []
         batches = []
@@ -476,7 +476,7 @@ def render_movie_batches(result, batches, watched_films, api_key, context, feedb
     st.caption("Confidence counts rated films with a shared genre, director or cast member. Limited · under 5, moderate · 5–19, high · 20+.")
     shown = [movie for batch in batches for movie in batch]
     if not shown:
-        st.caption("Fewer than two varied picks match these settings. Try broadening your filters.")
+        st.caption("Fewer than four distinct films match these settings. Try broadening your filters.")
         return
     next_batch = recommendation_batch(result["movies"], shown)
 
@@ -504,7 +504,7 @@ def render_movie_batches(result, batches, watched_films, api_key, context, feedb
             batches.append(next_batch)
             st.rerun()
     else:
-        st.caption("No more varied picks with these settings.")
+        st.caption("No more groups of four match these settings.")
 
 
 

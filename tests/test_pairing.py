@@ -84,6 +84,7 @@ class PairingTests(unittest.TestCase):
         updated = datetime(2026, 12, 20, tzinfo=timezone.utc)
         store.load.side_effect = [(p, updated) for p in self.profiles]
         result = self.results()
+        result["movies"].extend(dict(result["movies"][0], id=i, title=f"Extra {i}") for i in range(10, 14))
         app_path = Path(__file__).resolve().parents[1] / "dashboard.py"
         with patch("pairing_ui.profile_store", return_value=store), patch("pairing_ui.recommend_pair", return_value=result) as engine, patch.dict("os.environ", {"TMDB_API_KEY": "test-key"}):
             app = AppTest.from_file(str(app_path)).run()

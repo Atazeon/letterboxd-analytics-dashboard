@@ -33,7 +33,7 @@ Personal recommendations and Movie Night use every rating that matches a TMDB fi
 
 Choose a **Mood** in personal recommendations or Movie Night to narrow the picks to feel-good, suspenseful, emotional, or mind-bending films. Mood is estimated from TMDB genres and keywords. Leave it on **Any mood** to see the full range.
 
-You can set a maximum age rating, include or exclude watchlist films, and allow rewatches. Recommendations come in groups of four when possible, or two when the filters leave fewer varied picks. **More recommendations** adds another group without repeating titles.
+You can set a maximum age rating, include or exclude watchlist films, and allow rewatches. Recommendations come in groups of four. The app favors variety and allows overlapping genres when needed to fill a group. **More recommendations** adds another group without repeating titles.
 
 ## Saved profiles
 
