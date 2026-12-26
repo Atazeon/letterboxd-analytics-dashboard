@@ -11,6 +11,7 @@ from streamlit.testing.v1 import AppTest
 from diary_data import normalize_diary
 from export_profile import make_profile, read_profile
 from movie_metadata import MetadataError, MovieNotFound
+from recommendation_ui import movie_card
 from recommendations import franchise_note, movie_age_rating, rank_movies, recommend, recommendation_batch, resolve_movie, watched_movie
 
 
@@ -168,6 +169,11 @@ class RecommendationTests(unittest.TestCase):
         result=recommend(profile,self.fake_catalog())
         self.assertEqual({item['title'] for item in result['movies']},{'Watchlist pick','Other pick'})
         self.assertTrue(all(item['reasons'] for item in result['movies']))
+        for item in result["movies"]:
+            card = movie_card(item, None, None, histories=result["histories"])
+            self.assertIn("Predicted rating", card)
+            self.assertIn("5 / 5 ★", card)
+            self.assertIn("confidence", card)
         result = recommend(profile, self.fake_catalog(), exclude_watchlist=True)
         self.assertEqual([item['title'] for item in result['movies']], ['Other pick'])
 

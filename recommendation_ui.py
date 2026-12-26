@@ -3,9 +3,9 @@ from html import escape
 import requests
 import streamlit as st
 
-from movie_metadata import MetadataError, title_key, tmdb_get
+from movie_metadata import MetadataError, parallel_lookup, rated_movie, title_key, tmdb_get
 from recommendation_feedback import clear_feedback, record_feedback
-from recommendations import AGE_RATINGS, MOODS, confidence, matches_mood, movie_age_rating, random_watchlist_pick, franchise_note, recommend, recommendation_batch, watched_index
+from recommendations import AGE_RATINGS, MOODS, confidence, predict_rating, rating_history, matches_mood, movie_age_rating, random_watchlist_pick, franchise_note, recommend, recommendation_batch, watched_index
 from presentation import poster_html
 from streaming_preferences import remember_streaming
 
@@ -314,6 +314,23 @@ def progress_reporter(slot):
     return report
 
 
+def match_history(ratings, get):
+    def lookup(film):
+        return rated_movie(film["title"], film["year"], get, film.get("tmdb_id"))
+
+    movies = parallel_lookup(lookup, ratings)
+    return rating_history((movie, film["rating"]) for film, movie in zip(ratings, movies))
+
+
+def prediction_history(profile, context, get):
+    cached = st.session_state.get("prediction_history")
+    if not cached or cached[0] != context:
+        with st.spinner("Comparing your ratings…"):
+            cached = (context, match_history(profile["rated"], get))
+            st.session_state["prediction_history"] = cached
+    return cached[1]
+
+
 def watchlist_picker(profile, api_key, settings, dismissed):
     _, age, mood, _, _, region, services, free = settings
 
@@ -344,7 +361,11 @@ def watchlist_picker(profile, api_key, settings, dismissed):
             st.warning(str(error))
     if pick:
         st.subheader("From your watchlist", anchor=False)
-        card = movie_card({**pick, "reasons": []}, None, api_key, region)
+        try:
+            history = prediction_history(profile, settings[0], lambda path, **params: tmdb_get(path, api_key, **params))
+        except MetadataError:
+            history = {}
+        card = movie_card({**pick, "reasons": []}, None, api_key, region, histories={"Predicted rating": history})
         st.html(f'<div class="search-result">{card}</div>')
 
 
@@ -423,16 +444,17 @@ def render_movie_batches(result, batches, watched_films, api_key, context, feedb
     next_batch = recommendation_batch(result["movies"], shown)
 
     watched = watched_index(watched_films) if watched_films is not None else None
+    histories = result.get("histories", {})
     for batch in batches:
         if feedback_key is None:
-            cards = [movie_card(movie, watched, api_key, region) for movie in batch]
+            cards = [movie_card(movie, watched, api_key, region, histories=histories) for movie in batch]
             st.html('<div class="movie-card-grid">' + "".join(cards) + "</div>")
         else:
             for offset in range(0, len(batch), 2):
                 with st.container(key=f"feedback_row_{batch[offset]['id']}"):
                     for column, movie in zip(st.columns(2), batch[offset:offset + 2]):
                         with column:
-                            st.html(movie_card(movie, watched, api_key, region))
+                            st.html(movie_card(movie, watched, api_key, region, histories=histories))
                             actions = st.columns(2)
                             for action, label in zip(actions, ("Not interested", "Seen it")):
                                 action.button(
@@ -449,13 +471,18 @@ def render_movie_batches(result, batches, watched_films, api_key, context, feedb
 
 
 
-def movie_card(movie, watched, api_key, region=None, prediction=None):
+def movie_card(movie, watched, api_key, region=None, prediction=None, histories=None):
     movie_id = int(movie["id"])
     year = (movie.get("release_date") or "")[:4]
     title = escape(movie["title"]) + (f" ({escape(year)})" if year else "")
-    match = ""
+    predictions = {name: predict_rating(movie, history)[0] for name, history in (histories or {}).items()}
     if prediction is not None:
-        match = f'<div class="predicted-rating"><strong>Predicted rating</strong><b>{prediction:g} / 5 ★</b></div>'
+        predictions["Predicted rating"] = prediction
+    match = ""
+    for name, value in predictions.items():
+        label = f"{name} · Predicted rating" if len(predictions) > 1 else "Predicted rating"
+        stars = f"{value:g} / 5 ★" if value is not None else "Not enough data"
+        match += f'<div class="predicted-rating"><strong>{escape(label)}</strong><b>{stars}</b></div>'
     poster = movie.get("poster_path")
     image = poster_html(f"https://image.tmdb.org/t/p/w500{poster}" if poster else None, "movie-poster")
     runtime = f"{movie['runtime']} min" if movie.get("runtime") else "Runtime unavailable"
@@ -467,7 +494,7 @@ def movie_card(movie, watched, api_key, region=None, prediction=None):
         noun = "film" if count == 1 else "films"
         qualifier = "at least " if watched is None else ""
         suffix = " each" if watched is None else ""
-        match = f'<p class="movie-meta">{confidence(count)} confidence · {qualifier}{count} related {noun}{suffix}</p>'
+        match += f'<p class="movie-meta">{confidence(count)} confidence · {qualifier}{count} related {noun}{suffix}</p>'
     collection = movie.get("belongs_to_collection") or {}
     if watched is not None and collection.get("id"):
         try:

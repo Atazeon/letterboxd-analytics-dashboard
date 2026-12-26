@@ -4,7 +4,7 @@ from unittest.mock import Mock, patch
 from streamlit.testing.v1 import AppTest
 
 import movie_metadata as tmdb
-from movie_search import match_history
+from recommendation_ui import match_history
 from recommendations import watched_index, watched_movie
 from pairing import compare_ratings
 from test_recommendations import film, movie

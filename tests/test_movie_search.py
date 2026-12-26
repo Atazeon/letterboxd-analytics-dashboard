@@ -5,7 +5,8 @@ from unittest.mock import Mock, patch
 from streamlit.testing.v1 import AppTest
 
 from movie_metadata import find_movie, rated_movie
-from movie_search import search_movies, predict_rating, traits
+from movie_search import search_movies
+from recommendations import predict_rating, traits
 from test_recommendations import movie
 
 
@@ -108,7 +109,7 @@ class MovieSearchTests(TestCase):
             return films[int(path.split("/")[1]) - 1]
 
         history = {3: ("Another film", 5, traits(movie(3, "Another film")), None)}
-        with patch("movie_search.tmdb_get", side_effect=get), patch("movie_search.match_history", return_value=history) as load, \
+        with patch("movie_search.tmdb_get", side_effect=get), patch("recommendation_ui.match_history", return_value=history) as load, \
                 patch("recommendation_ui.tmdb_get", return_value={}), patch.dict("os.environ", {"TMDB_API_KEY": "test"}):
             app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "dashboard.py")).run()
             next(b for b in app.button if b.label == "Try Atazeon’s example").click().run()

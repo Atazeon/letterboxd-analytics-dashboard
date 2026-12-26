@@ -5,6 +5,87 @@ from datetime import date
 from movie_metadata import MetadataError, MovieNotFound, find_movie, movie_names, parallel_lookup, rated_movie, title_key
 
 
+def traits(movie):
+    groups = {group: dict(values) for group, values in features(movie).items()
+              if group in ("directors", "cast", "genres")}
+    groups["keywords"] = {k["id"] for k in movie.get("keywords", {}).get("keywords", [])}
+    return groups
+
+
+def community_rating(movie):
+    score = movie.get("vote_average")
+    if (movie.get("vote_count") or 0) >= 50 and score and 0 < score <= 10:
+        return score / 2
+    return None
+
+
+def rating_history(rated_movies):
+    history = {}
+    for movie, rating in rated_movies:
+        if movie:
+            history.setdefault(movie["id"], (movie["title"], rating, traits(movie), community_rating(movie)))
+    return history
+
+
+def predict_rating(movie, history):
+    target = traits(movie)
+    total = weighted_ratings = 0
+    count = 0
+    ratings = []
+    differences = []
+    theme_weight = theme_difference = 0
+    closest = None
+    reasons = []
+    for identifier, (title, rating, other, community) in history.items():
+        if identifier == movie["id"]:
+            reasons.append(f"You rated this film {rating:g} ★. That rating is excluded from the prediction.")
+            continue
+        ratings.append(rating)
+        shared = {group: target[group].keys() & other[group].keys() for group in ("directors", "cast", "genres")}
+        genres = target["genres"].keys() | other["genres"].keys()
+        genre_overlap = len(shared["genres"]) / max(1, len(genres))
+        if community is not None:
+            difference = rating - community
+            differences.append(difference)
+            common = target["keywords"] & other["keywords"]
+            if common:
+                overlap = len(common) / len(target["keywords"] | other["keywords"])
+                weight = 4 * overlap * (1 + genre_overlap)
+                theme_difference += weight * difference
+                theme_weight += weight
+        if not any(shared.values()):
+            continue
+        weight = genre_overlap ** 2
+        weight += 3 * bool(shared["directors"]) + 1.5 * len(shared["cast"])
+        count += 1
+        total += weight
+        weighted_ratings += weight * rating
+        if closest is None or weight > closest[0]:
+            group = next(key for key in ("directors", "cast", "genres") if shared[key])
+            names = ", ".join(sorted(target[group][key] for key in shared[group]))
+            link = {"directors": "Directed by", "cast": "Featuring", "genres": "Shared genres"}[group]
+            closest = weight, f"{link} {names} · You rated {title} {rating:g} ★."
+    if not count:
+        if not history:
+            return None, ["No ratings matched TMDB yet. A prediction needs ratings for other films."]
+        return None, reasons + ["No other rated films share a director, lead cast member or genre with this film yet."]
+    average = sum(ratings) / len(ratings)
+    estimate = (weighted_ratings + 2 * average) / (total + 2)
+    community = community_rating(movie)
+    usual_gap = sum(differences) / len(differences) if differences else 0
+    if community is not None and len(differences) >= 5:
+        adjusted = community + usual_gap
+        estimate = 0.2 * estimate + 0.8 * min(5, max(0.5, adjusted))
+        reasons.append("Uses TMDB’s average adjusted for how you usually rate films.")
+    if theme_weight:
+        estimate += (theme_difference - theme_weight * usual_gap) / (theme_weight + 5)
+    prediction = int(min(5, max(0.5, estimate)) * 2 + 0.5) / 2
+    noun = "film" if count == 1 else "films"
+    reasons.append(closest[1])
+    reasons.append(f"{confidence(count)} confidence based on {count} related {noun}.")
+    return prediction, reasons
+
+
 def resolve_movie(film, get):
     return find_movie(film["title"], film["year"], get, film.get("tmdb_id"))
 
@@ -437,7 +518,7 @@ def recommend(profile, get, watchlist_only=False, allow_rewatches=False, progres
     notes.insert(0, f"Matched {len(rated_movies)} of {len(ratings)} rated {film_label} on TMDB.")
     if not movies:
         notes.append("No matches with these settings. Try changing the mood, age rating or watchlist filter, or allow rewatches.")
-    return {"movies": movies, "notes": notes}
+    return {"movies": movies, "notes": notes, "histories": {"Predicted rating": rating_history(rated_movies)}}
 
 
 
@@ -517,7 +598,7 @@ def random_watchlist_pick(profile, get, eligible, dismissed, previous=None):
             match = resolve_movie(film, get)
             if not match or match["id"] in dismissed:
                 continue
-            movie = get(f"movie/{match['id']}", append_to_response="alternative_titles,keywords,release_dates,watch/providers")
+            movie = get(f"movie/{match['id']}", append_to_response="credits,alternative_titles,keywords,release_dates,watch/providers")
             release = movie.get("release_date") or ""
             if not release or release > date.today().isoformat() or movie.get("adult") or watched_movie(movie, seen):
                 continue

@@ -6,6 +6,7 @@ from unittest.mock import MagicMock, patch
 from streamlit.testing.v1 import AppTest
 
 from pairing import recommend_pair
+from recommendation_ui import movie_card
 from test_recommendations import film, movie
 
 
@@ -45,6 +46,11 @@ class PairingTests(unittest.TestCase):
     def test_shared_watchlist_and_both_recommendation_reasons(self):
         result = self.results()
         pick = result["movies"][0]
+        card = movie_card(pick, None, None, histories=result["histories"])
+        self.assertIn("alex · Predicted rating", card)
+        self.assertIn("sam · Predicted rating", card)
+        self.assertEqual(card.count("/ 5 ★"), 2)
+        self.assertIn("confidence", card)
         self.assertEqual(pick["title"], "Shared watchlist")
         self.assertEqual(pick["reasons"][0], "On both watchlists.")
         self.assertTrue(pick["reasons"][1].startswith("alex · "))

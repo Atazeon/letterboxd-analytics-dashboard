@@ -1,5 +1,5 @@
 from movie_metadata import title_key
-from recommendations import rank_movies, recommend, watched_index, watched_movie
+from recommendations import rating_history, rank_movies, recommend, watched_index, watched_movie
 
 
 def compatible(left, right):
@@ -100,4 +100,5 @@ def recommend_pair(names, profiles, get, max_age_rating=None, allow_rewatch=Fals
         )})
     shared.sort(key=lambda movie: movie["pair_order"], reverse=True)
     notes = [] if shared else ["No films matched both profiles with these settings. Try a broader age rating or allow one rewatch."]
-    return {"movies": shared, "notes": notes}
+    histories = {name: rating_history(pool["ratings"]) for name, pool in zip(names, pools)}
+    return {"movies": shared, "notes": notes, "histories": histories}
