@@ -480,6 +480,6 @@ def render_evolution(diary):
     default = "Year" if dates.dt.year.nunique() >= 4 else "Quarter" if "Quarter" in periods else "Month"
     st.subheader("Taste over time", anchor=False)
     if len(periods) > 1:
-        default = st.segmented_control("Group viewings by", periods, default=default, required=True,
+        default = st.segmented_control("Group viewings by", periods, default=default, required=True, key="taste_period",
                                        label_visibility="collapsed")
     st.html(taste_timeline(taste_periods(diary, options[default])))

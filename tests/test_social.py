@@ -52,19 +52,18 @@ class SocialTests(TestCase):
         click("Create a Story")
         self.assertTrue(app.get("download_button"))
         self.assertFalse(app.checkbox(key="story_username_Atazeon").value)
-        self.enterContext(patch("movie_metadata.fetch_movie_metadata", return_value={"Actors": '{"1":"Alex"}', "Keywords": "[]"}))
-        app.session_state["dashboard_tabs"] = "Your taste"
-        app.run()
-        click("Find my franchises")
-        click("Abandon")
-        app.get("button_group")[-1].set_value("Abandoned").run()
-        click("Resume")
-
         self.enterContext(patch("recommendation_ui.tmdb_get", return_value={}))
         card = self.enterContext(patch("franchise_tracker.predicted_card", return_value=("<p>Next film</p>", 4)))
         app.session_state["dashboard_tabs"] = "Discover"
         app.run()
-        self.assertFalse(app.exception)
+        card.assert_not_called()
+        next(c for c in app.get("button_group") if c.key == "discover_view").set_value("Franchises").run()
+        click("Find my franchises")
+        card.assert_called_once()
+        click("Abandon")
+        app.get("button_group")[-1].set_value("Abandoned").run()
+        card.reset_mock()
+        click("Resume")
         card.assert_called_once()
         self.assertEqual(card.call_args.args[0], 22)
         self.assertEqual(card.call_args.kwargs["series"], "First")
@@ -72,11 +71,9 @@ class SocialTests(TestCase):
     def test_continue_watching_skips_hidden_and_abandoned_series(self):
         def render():
             from franchise_tracker import render_continue_watching
-            render_continue_watching({"watched": [1]}, "example", "test", "example", {21})
+            rows = [(1, "Abandoned", 2, [11]), (2, "Hidden", 3, [21, 22]), (3, "Active", 3, [31, 32])]
+            render_continue_watching({"watched": [1]}, "example", "test", rows, {1}, {21})
 
-        rows = [(1, "Abandoned", 2, [11]), (2, "Hidden", 3, [21, 22]), (3, "Active", 3, [31, 32])]
-        self.enterContext(patch("franchise_tracker.load_franchises", return_value=rows))
-        self.enterContext(patch("franchise_tracker.read_feedback", return_value={1}))
         card = self.enterContext(patch("franchise_tracker.predicted_card", return_value=("<p>Film</p>", 4)))
         app = AppTest.from_function(render).run()
         self.assertFalse(app.exception)

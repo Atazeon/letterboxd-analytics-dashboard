@@ -39,7 +39,7 @@ class NavigationTests(TestCase):
         app.session_state["dashboard_tabs"] = "Your taste"
         app.run()
         self.assertEqual([h.value for h in app.tabs[1].subheader],
-                         ["Cinema Personality", "Taste over time", "Rating Personality", "Hidden gems", "World cinema", "Franchise tracker"])
+                         ["Cinema Personality", "Taste over time", "Rating Personality", "Hidden gems", "World cinema"])
         self.assertFalse(app.tabs[1].expander)
         next(control for control in app.get("button_group") if control.label == "Credits").set_value("Actors").run()
         self.assertFalse(app.exception)
@@ -53,6 +53,10 @@ class NavigationTests(TestCase):
             self.assertEqual(timeline.count('class="taste-period"'), expected)
         app.session_state["dashboard_tabs"] = "Movie Night"
         app.run()
+        self.assertTrue(any(b.label == "Load both profiles" for b in app.tabs[3].button))
+        app.button(key="search_shortcut").click().run()
+        self.assertTrue(any(t.label == "Movie title" for t in app.text_input))
+        app.button(key="search_shortcut").click().run()
         self.assertTrue(any(b.label == "Load both profiles" for b in app.tabs[3].button))
         app.session_state["dashboard_tabs"] = "Discover"
         app.run()

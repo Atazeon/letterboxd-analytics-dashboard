@@ -97,14 +97,11 @@ def render_franchises(profile, context, api_key, profile_key):
                 action.button("Resume" if restore else "Abandon", key=f"status_{identifier}",
                               on_click=record_feedback, args=(key, identifier, None if restore else "abandoned"))
 
+    render_continue_watching(profile, context, api_key, rows, abandoned, read_feedback(profile_key))
 
-def render_continue_watching(profile, context, api_key, profile_key, dismissed):
+
+def render_continue_watching(profile, context, api_key, rows, abandoned, dismissed):
     st.subheader("Continue watching", anchor=False)
-    st.caption("Manage your series in Your taste.")
-    rows = load_franchises(profile, context, api_key)
-    if not rows:
-        return
-    abandoned = read_feedback("series-" + profile_key)
     picks = [(name, remaining[0]) for identifier, name, _, remaining in rows
              if remaining and identifier not in abandoned and remaining[0] not in dismissed]
     if not picks:

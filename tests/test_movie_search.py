@@ -113,8 +113,9 @@ class MovieSearchTests(TestCase):
                 patch("recommendation_ui.tmdb_get", return_value={}), patch.dict("os.environ", {"TMDB_API_KEY": "test"}):
             app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "dashboard.py")).run()
             next(b for b in app.button if b.label == "Try Atazeon’s example").click().run()
-            app.session_state["dashboard_tabs"] = "Discover"
-            app.run()
+            app.button(key="search_shortcut").click().run()
+            self.assertEqual(app.session_state["discover_view"], "Search")
+            self.assertFalse(any(b.label == "Find recommendations" for b in app.button))
             def search(value):
                 next(box for box in app.text_input if box.label == "Movie title").set_value(value)
                 next(b for b in app.button if b.label == "Search").click().run()
@@ -126,13 +127,15 @@ class MovieSearchTests(TestCase):
             next(box for box in app.selectbox if box.label == "Search results").select(2).run()
             self.assertFalse(app.exception)
             self.assertTrue(any("Dune (1984)" in h.value for h in app.get("html")))
-            next(t for t in app.toggle if t.label == "Find similar films").set_value(True).run()
+            next(b for b in app.button if b.label == "Find similar films").click().run()
             self.assertTrue(any(h.value == "Films like Dune (1984)" for h in app.subheader))
             self.assertFalse(any(c.label == "Allow rewatches" for c in app.checkbox))
             with patch("recommendation_ui.recommend", return_value={"movies": [], "notes": []}) as picks:
                 next(b for b in app.button if b.label == "Show similar films").click().run()
                 self.assertEqual(picks.call_args.kwargs["similar"], (2, "Dune (1984)"))
             load.assert_called_once()
+            app.button(key="search_shortcut").click().run()
+            self.assertTrue(any("Dune (1984)" in h.value for h in app.get("html")))
             search("Missing")
             self.assertTrue(any("No films found" in m.value for m in app.info))
             self.assertFalse(any("Predicted rating" in h.value for h in app.get("html")))

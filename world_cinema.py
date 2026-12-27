@@ -83,8 +83,8 @@ def render_world_cinema(films, profile, context, api_key, feedback_key):
     if not countries.empty:
         country_map(countries)
     order, credits = st.columns(2)
-    sort = order.segmented_control("Rank by", ["Films watched", "Average rating"], default="Films watched", required=True)
-    role = credits.segmented_control("Credits", ["Directors", "Actors"], default="Directors", required=True)
+    sort = order.segmented_control("Rank by", ["Films watched", "Average rating"], default="Films watched", key="taste_sort", required=True)
+    role = credits.segmented_control("Credits", ["Directors", "Actors"], default="Directors", key="taste_role", required=True)
     if sort == "Average rating":
         st.caption("At least three rated films per country, director or actor.")
     for column, stats, label in zip(st.columns(2), (countries, actors if role == "Actors" else directors), ("Country", role[:-1])):

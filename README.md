@@ -12,12 +12,14 @@ Explore your viewing history, find your next film, or pick something to watch wi
 
 ## Explore the dashboard
 
+Use **Search** beside the title from any tab. Select **Back** to return to your previous view.
+
 - **Overview** shows your stats, movie records, charts, calendar, five-star favorites and diary. Tap a rating under a most-watched film to see its viewing date. Select a year for diary-only statistics, or **All time** to include the full library.
-- **Your taste** compares average ratings and favorite genres by month, quarter or year and shows your taste profile, hidden gems and biggest rating differences with TMDB. Track franchise progress here and abandon or resume a series.
-- **Discover** lets you search for a movie or select **Find recommendations**. **Continue watching** shows the next unseen release in each active series, with predicted ratings when available and viewing options for your selected country. Use **Not interested** or **Seen it** to hide picks in this browser.
+- **Your taste** compares average ratings and favorite genres by month, quarter or year and shows your taste profile, hidden gems and biggest rating differences with TMDB.
+- **Discover** opens on **Recommendations**. Switch to **Search**, **Watchlist** or **Franchises** to look up movies, rank your list or manage series. **Continue watching** shows the next unseen release in each active series, with predicted ratings when available and viewing options for your selected country. Use **Not interested** or **Seen it** to hide picks in this browser.
 - **Movie Night** compares two saved profiles and recommends films for both of you.
 
-In **Discover**, turn on **Rank my full watchlist** to sort every watchlist film by predicted stars, independent of your recommendation filters. Films without predictions stay visible at the bottom. The first lookup may take a while for large lists.
+In **Discover → Watchlist**, turn on **Rank my full watchlist** to sort every watchlist film by predicted stars, independent of your recommendation filters. Films without predictions stay visible at the bottom. The first lookup may take a while for large lists.
 
 With one to four related ratings, the estimated range extends half a star below and above the prediction, bounded by 0.5 and 5 stars.
 
@@ -31,7 +33,7 @@ Confidence describes how many distinct rated films share a director, cast member
 
 Personal recommendations and Movie Night use every rating that matches a TMDB film. The app checks every eligible watchlist entry before narrowing down the candidates. Diary details load automatically. The first lookup for a large profile can take a while. The app reuses TMDB responses in memory for up to 24 hours. With PostgreSQL configured, up to 2,048 public film detail responses are also stored for up to seven days across restarts.
 
-Search for a movie and turn on **Find similar films**. Adjust the filters and select **Show similar films** to see unseen picks ranked by predicted rating. Films without a prediction come last.
+Search for a movie and select **Find similar films**. Adjust the filters and select **Show similar films** to see unseen picks ranked by predicted rating. Films without a prediction come last.
 
 Choose a **Mood** in personal recommendations or Movie Night to narrow the picks to comforting, feel-good, suspenseful, emotional, or mind-bending films. Mood is estimated from TMDB genres and keywords. Leave it on **Any mood** to see the full range.
 
@@ -53,8 +55,8 @@ Choose a country in the recommendation or Movie Night filters, then open **Where
 
 1. Save a profile for each person.
 2. Open **Movie Night** from the start page or the tabs, enter both Letterboxd usernames, and select **Load both profiles**. If your saved diary is already open, **Use my loaded profile** fills your side of the pair.
-3. Check **Genre preferences** to compare average ratings and film counts across shared genres. Every rated film is checked. The breakdown shows how many films had genre data for each person.
-4. Check the last updated dates and film counts, then select **Find movie-night picks**.
+3. In **Compatibility**, check **Genre preferences** to compare average ratings and film counts across shared genres. Every rated film is checked. The breakdown shows how many films had genre data for each person.
+4. Open **Find a movie** to see your shared watchlist, adjust filters and select **Find movie-night picks**.
 
 Download a square PNG card with both usernames, your score and up to three shared favorites.
 

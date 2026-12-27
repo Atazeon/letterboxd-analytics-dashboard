@@ -367,8 +367,6 @@ def watchlist_picker(profile, api_key, settings, dismissed):
 
 def render_recommendations(profile, context, api_key, feedback_key, dismissed, similar=None):
     st.subheader(f"Films like {similar[1]}" if similar else "Find your next movie", anchor=False)
-    if not context.startswith("saved-"):
-        st.caption(f"Rated films: {len(profile['rated'])} · Watched films: {len(profile['watched'])} · Watchlist: {len(profile['watchlist'])}")
     if dismissed:
         st.button(
             "Clear hidden picks", key=f"clear_feedback_{feedback_key}",

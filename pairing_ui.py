@@ -139,15 +139,16 @@ def render_pairing(api_key, loaded_username=None):
         if use_loaded:
             first_name = loaded_username
             st.caption(f"Pairing as {loaded_username}")
-            second_name = st.text_input("Friend’s saved username")
+            second_name = st.text_input("Friend’s saved username", key="pair_input_0")
         else:
             first, second = st.columns(2)
             with first:
-                first_name = st.text_input("First saved username")
+                first_name = st.text_input("First saved username", key="pair_input_1")
             with second:
-                second_name = st.text_input("Second saved username")
+                second_name = st.text_input("Second saved username", key="pair_input_2")
         loaded = st.form_submit_button("Load both profiles", width="stretch")
     if loaded:
+        st.session_state.pop("night_view", None)
         st.session_state.pop("movie_pair", None)
         try:
             names = (username_key(first_name), username_key(second_name))
@@ -181,25 +182,23 @@ def render_pairing(api_key, loaded_username=None):
             with column:
                 render_profile_summary(name, *record)
     profiles = [record[0] for record in records]
-    render_compatibility(profiles, names)
-    shared_films = shared_unwatched(profiles)
-    with st.container(key="pair_insights"):
-        genre_panel, shared_panel = st.columns(2)
-        with genre_panel.container(border=True):
-            st.markdown("**Genre preferences**")
-            render_genres(profiles, names, api_key, pair.setdefault("genres", {}))
-        with shared_panel.container(border=True):
-            st.markdown(f"**Shared watchlist · {len(shared_films)} unwatched**")
-            if shared_films:
-                st.caption("Films neither of you has seen get priority in your picks.")
-                st.dataframe(
-                    pd.DataFrame([(film["title"], film["year"]) for film in shared_films], columns=["Film", "Year"]),
-                    hide_index=True,
-                )
-            else:
-                st.caption("No unwatched films on both watchlists yet.")
+    view = st.segmented_control("Movie Night view", ["Compatibility", "Find a movie"],
+                                default="Compatibility", required=True, key="night_view",
+                                label_visibility="collapsed", width="stretch")
+    if view == "Compatibility":
+        render_compatibility(profiles, names)
+        st.markdown("**Genre preferences**")
+        render_genres(profiles, names, api_key, pair.setdefault("genres", {}))
+        return
 
-    st.subheader("Find a film together", anchor=False)
+    shared_films = shared_unwatched(profiles)
+    if shared_films:
+        st.markdown(f"**Shared watchlist · {len(shared_films)} unwatched**")
+        st.dataframe(pd.DataFrame([(film["title"], film["year"]) for film in shared_films],
+                                  columns=["Film", "Year"]), hide_index=True, width="stretch")
+    else:
+        st.caption("No unwatched films on both watchlists yet.")
+
     context = "-".join(names)
     with st.container(border=True, key=f"pair_options_{context}"):
         rating = st.selectbox("Maximum age rating for movie night", ["Any rating", *AGE_RATINGS], key=f"filter_pair_age_{context}")

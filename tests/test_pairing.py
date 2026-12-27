@@ -94,6 +94,8 @@ class PairingTests(unittest.TestCase):
             self.assertFalse(app.exception)
             self.assertEqual(sum(c.value.startswith("Last updated") for c in app.caption), 2)
             engine.assert_not_called()
+            self.assertFalse(any(b.label == "Find movie-night picks" for b in app.button))
+            next(c for c in app.get("button_group") if c.key == "night_view").set_value("Find a movie").run()
             next(b for b in app.button if b.label == "Find movie-night picks").click().run()
             self.assertFalse(app.exception)
             engine.assert_called_once()

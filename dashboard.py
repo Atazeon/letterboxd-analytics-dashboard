@@ -10,7 +10,7 @@ from app_settings import setting
 from diary_data import diary_films, METADATA_COLUMNS, add_known_metadata, film_library, normalize_diary, read_export
 from diary_insights import viewing_chart, render_movie_records, render_calendar, render_posters, render_profile_insights
 from export_profile import read_profile
-from franchise_tracker import render_continue_watching, render_franchises
+from franchise_tracker import render_franchises
 from recommendation_feedback import read_feedback
 from film_wrapped import render_film_wrapped
 from world_cinema import render_world_cinema
@@ -28,15 +28,51 @@ load_dotenv(Path(__file__).with_name(".env"))
 
 st.set_page_config(page_title="Letterboxd Analytics", layout="wide")
 st.html(Path(__file__).with_name("dashboard.css"))
-st.title("Letterboxd Analytics")
+
+
+def search_shortcut():
+    state = st.session_state
+    if searching:
+        state["dashboard_tabs"], state["discover_view"] = state.pop("search_origin", ("Discover", "Recommendations"))
+    else:
+        state["search_origin"] = (state.get("dashboard_tabs", "Overview"), state.get("discover_view", "Recommendations"))
+        state["dashboard_tabs"], state["discover_view"] = "Discover", "Search"
+
+
+def similar_picks(seed):
+    st.session_state["similar_seed"] = seed
+    st.session_state["discover_view"] = "Recommendations"
+
+
+PROFILE_WIDGETS = ("filter_", "pair_use_loaded_", "watchlist_filter_", "recommendation_mood_", "pair_mood_",
+                   "result_", "search_title_", "overview_", "rank_", "series_", "world_", "wrapped_period_",
+                   "wrapped_dates_", "taste_", "pair_input_")
+VIEW_KEYS = ("discover_view", "night_view")
+PROFILE_RESULTS = ("parsed_export", "favorite_details", "diary_metadata", "prediction_history", "watchlist_ranking",
+                   "movie_pair", "recommendations", "random_pick", "movie_query", "franchise_progress", "world_picks",
+                   "similar_seed", "search_origin", "match_results")
+
+
+def reset_views():
+    for key in list(st.session_state):
+        if key in PROFILE_RESULTS + VIEW_KEYS or key.startswith(PROFILE_WIDGETS):
+            st.session_state.pop(key)
+
+
+opened = "diary_source" in st.session_state
+searching = st.session_state.get("dashboard_tabs") == "Discover" and st.session_state.get("discover_view") == "Search"
+with st.container(horizontal=True, vertical_alignment="center", key="app_header"):
+    st.title("Letterboxd Analytics")
+    if opened:
+        st.button("Back" if searching else "Search", key="search_shortcut", on_click=search_shortcut,
+                  icon=":material/arrow_back:" if searching else ":material/search:")
+
 if notice := st.session_state.pop("profile_notice", None):
     st.success(notice)
 if st.session_state.get("matcher_version") != 5:
-    for key in ("parsed_export", "favorite_details", "diary_metadata", "prediction_history", "watchlist_ranking", "movie_pair", "recommendations", "random_pick"):
-        st.session_state.pop(key, None)
+    reset_views()
     st.session_state["matcher_version"] = 5
 
-opened = "diary_source" in st.session_state
 if not opened:
     st.caption("Explore your diary and find your next film.")
 sync_streaming_preferences()
@@ -134,14 +170,12 @@ if try_example or submitted:
         st.info("Upload a Letterboxd export ZIP or enter a saved Letterboxd username.")
         st.stop()
     if selection != st.session_state.get("diary_source"):
-        st.session_state.pop("movie_pair", None)
+        reset_views()
         st.session_state.pop("dashboard_tabs", None)
-        st.session_state.pop("parsed_export", None)
         st.session_state.pop("match_edits", None)
         st.session_state.pop("challenge", None)
     st.session_state["diary_source"] = selection
-    st.session_state.pop("recommendations", None)
-    if not opened:
+    if not opened or searching:
         st.rerun()
 
 st.session_state.pop("export_location", None)
@@ -221,7 +255,7 @@ elif df.empty:
     st.info("This export has no diary entries yet.")
 
 for key in list(st.session_state):
-    if key.startswith(("filter_", "pair_use_loaded_", "watchlist_filter_", "recommendation_mood_", "pair_mood_", "result_", "search_title_", "overview_")):
+    if key in VIEW_KEYS or key.startswith(PROFILE_WIDGETS):
         st.session_state[key] = st.session_state[key]
 
 matches = profile.get("matches", {}).copy()
@@ -337,15 +371,29 @@ if taste.open:
     with taste:
         render_profile_insights(profile, df, films, context, api_key)
         render_world_cinema(films, profile, context, api_key, feedback_key)
-        render_franchises(profile, context, api_key, feedback_key)
 
 if discover.open:
     with discover:
-        similar = render_movie_search(profile, context, api_key)
-        dismissed = read_feedback(feedback_key)
-        render_recommendations(profile, context, api_key, feedback_key, dismissed, similar)
-        render_watchlist_ranking(profile, context, api_key)
-        render_continue_watching(profile, context, api_key, feedback_key, dismissed)
+        view = st.segmented_control("Discover view", ["Recommendations", "Search", "Watchlist", "Franchises"],
+                                    default="Recommendations", required=True, key="discover_view",
+                                    label_visibility="collapsed", width="stretch")
+        if view == "Search":
+            seed = render_movie_search(profile, context, api_key)
+            if seed:
+                st.button("Find similar films", on_click=similar_picks, args=(seed,), width="stretch")
+        elif view == "Franchises":
+            render_franchises(profile, context, api_key, feedback_key)
+        elif view == "Watchlist":
+            render_watchlist_ranking(profile, context, api_key)
+            if not profile["watchlist"]:
+                st.info("Your watchlist is empty.")
+            elif not api_key:
+                st.info("Watchlist ranking needs a TMDB connection.")
+        else:
+            similar = st.session_state.get("similar_seed")
+            if similar:
+                st.button("Back to regular picks", on_click=similar_picks, args=(None,))
+            render_recommendations(profile, context, api_key, feedback_key, read_feedback(feedback_key), similar)
 
 if night.open:
     with night:
