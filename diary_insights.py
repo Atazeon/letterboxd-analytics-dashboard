@@ -337,13 +337,34 @@ def taste_dna(films):
                 examples[theme].append(row.Name)
     if covered < 10 or favorites < 3:
         return []
+    def lift(theme):
+        return len(examples[theme]) / favorites - totals[theme] / covered
+
     patterns = []
-    for theme, titles in examples.items():
-        share = len(titles) / favorites
-        baseline = totals[theme] / covered
-        if len(titles) >= 3 and share - baseline >= .05:
-            patterns.append((theme, share, baseline, titles[:2]))
-    return sorted(patterns, key=lambda p: (p[2] - p[1], p[0]))[:3]
+    selected = []
+    used = set()
+    for theme in sorted(examples, key=lambda term: (-lift(term), term)):
+        titles = examples[theme]
+        if len(titles) < 3 or lift(theme) < .05:
+            continue
+        names = set(titles)
+        if any(2 * len(names & other) >= min(len(names), len(other)) for other in selected):
+            continue
+        picks = {}
+        for title in titles:
+            series = title_key(title.split(": ", 1)[0])
+            if series not in used:
+                picks.setdefault(series, title)
+            if len(picks) == 2:
+                break
+        if len(picks) < 2:
+            continue
+        used.update(picks)
+        selected.append(names)
+        patterns.append((theme, len(titles), totals[theme], list(picks.values())))
+        if len(patterns) == 3:
+            break
+    return patterns
 
 
 def render_cinema_personality(films):
@@ -361,9 +382,10 @@ def render_cinema_personality(films):
     patterns = taste_dna(films)
     if patterns:
         st.markdown("**Taste DNA**")
-        cards = (f"<section><strong>{escape(theme.capitalize())}</strong>"
-                 f"<b>{share:.0%}</b> of favorites · {baseline:.0%} overall<div>{escape(' · '.join(titles))}</div></section>"
-                 for theme, share, baseline, titles in patterns)
+        cards = (f"<section><strong>{escape(theme.title())}</strong>"
+                 f"You gave <b>{count} of {total}</b> films with this theme 4 stars or more."
+                 f"<div>{escape(titles[0])}<br>{escape(titles[1])}</div></section>"
+                 for theme, count, total, titles in patterns)
         st.html(summary_cards(cards, "personality"))
 
 

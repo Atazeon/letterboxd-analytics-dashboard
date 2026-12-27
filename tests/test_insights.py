@@ -22,8 +22,20 @@ class InsightTests(unittest.TestCase):
     def test_dna_counts_each_film_once_and_ignores_missing_keywords(self):
         films = pd.DataFrame({"Name": list("ABCDEFGHIJK"), "Rating": [5] * 3 + [4] + [2] * 6 + [None],
                               "Keywords": ['["space","space","city"]'] * 3 + ['["city"]'] * 7 + [None]})
-        self.assertEqual(taste_dna(films), [("space", .75, .3, ["A", "B"])])
+        self.assertEqual(taste_dna(films), [("space", 3, 3, ["A", "B"])])
         self.assertEqual(taste_dna(films.iloc[:5]), [])
+
+    def test_dna_skips_overlapping_themes_and_repeated_examples(self):
+        films = pd.DataFrame({
+            "Name": ["Spider-Man: A", "Spider-Man: B", "Other", "Third", "Fourth", "Fifth"] + list("abcdef"),
+            "Rating": [5] * 6 + [2] * 6,
+            "Keywords": ['["hero","mask","city"]', '["hero","mask"]', '["hero","mask"]',
+                         '["hero"]', '["city"]', '["city"]'] + ['["drama"]'] * 6,
+        })
+        self.assertEqual(taste_dna(films), [
+            ("hero", 4, 4, ["Spider-Man: A", "Other"]),
+            ("city", 3, 3, ["Fourth", "Fifth"]),
+        ])
 
     def test_rating_gaps_use_latest_rated_viewing_and_skip_missing_scores(self):
         frame = pd.DataFrame({

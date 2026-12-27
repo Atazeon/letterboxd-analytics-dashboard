@@ -74,7 +74,7 @@ Use **Film Wrapped** to select a period, preview your favorite films and stats, 
 
 **Movie records** lists the longest and oldest films in the selected period. Busiest days and consecutive-day streaks use dated diary entries. All ties are included.
 
-**Taste DNA** compares how often themes appear in films rated 4 stars or higher against all watched films with keyword data. It highlights up to three themes with at least three favorites each.
+**Taste DNA** compares how often themes appear in films rated 4 stars or higher against all watched films with keyword data. It highlights up to three distinct themes with at least three favorites each. Each card shows how many films with that theme earned 4 stars or more, with two examples that appear only once.
 
 Use **Viewing calendar** in **Overview** to see daily watch counts by year. **Biggest rating differences with TMDB** compares your current rating per film with the TMDB average on a five-star scale.
 
