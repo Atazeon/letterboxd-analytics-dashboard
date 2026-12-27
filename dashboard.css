@@ -490,18 +490,6 @@
 .milestones progress { display: block; margin: .6rem 0; width: 100%; accent-color: #68d7b0; height: .6rem; }
 .personality section { overflow-wrap: anywhere; }
 
-@media (max-width: 960px) {
-    .poster-strip {
-        grid-template-columns: none;
-        grid-auto-flow: column;
-        grid-auto-columns: clamp(8rem, 39%, 11rem);
-        overflow-x: auto;
-        scroll-snap-type: x proximity;
-        padding-bottom: .5rem;
-    }
-    .poster-strip > div { scroll-snap-align: start; }
-}
-
 [data-testid="stMainBlockContainer"] :is(a, button, summary, [tabindex="0"]):focus-visible {
     outline: 3px solid #82b6f4;
     outline-offset: 2px;

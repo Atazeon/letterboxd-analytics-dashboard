@@ -7,7 +7,7 @@ import psycopg
 import streamlit as st
 
 from compatibility_card import compatibility_card
-from presentation import poster_grid, poster_tile
+from presentation import poster_grid, poster_limit, poster_tile
 from movie_metadata import rated_movie, tmdb_get, MetadataError, RATED_FIELDS, find_movie, parallel_lookup
 from pairing import compare_ratings, recommend_pair, shared_unwatched
 from recommendation_ui import lookup_button, lookup_failed, mood_filter, progress_reporter, render_movie_batches, streaming_filters
@@ -150,7 +150,7 @@ def shared_posters(films, api_key):
             details = {}
         return poster_tile(f"{film['title']} ({film['year']})", details.get("poster_path"))
 
-    st.html(poster_grid(list(parallel_lookup(tile, films)), row=True))
+    st.html(poster_grid(list(parallel_lookup(tile, films))))
 
 
 def render_pairing(api_key, loaded_username=None):
@@ -223,8 +223,9 @@ def render_pairing(api_key, loaded_username=None):
     if shared_films:
         st.markdown(f"**Shared watchlist · {len(shared_films)} unwatched**")
         if api_key:
-            shared_posters(shared_films[:5], api_key)
-            shared_films = shared_films[5:]
+            limit = poster_limit("shared_columns")
+            shared_posters(shared_films[:limit], api_key)
+            shared_films = shared_films[limit:]
         if shared_films:
             st.dataframe(pd.DataFrame([(film["title"], film["year"]) for film in shared_films],
                                       columns=["Film", "Year"]), hide_index=True, width="stretch")

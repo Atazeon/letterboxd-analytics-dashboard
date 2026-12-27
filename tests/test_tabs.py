@@ -27,11 +27,16 @@ class NavigationTests(TestCase):
             self.assertFalse(app.exception)
             if view == "Watchlist":
                 self.assertEqual(app.dataframe[0].value["Film"].tolist(), ["Film 5", "Film 6"])
-                strip = next(h.value for h in app.get("html") if "poster-strip" in h.value)
+                strip = next(h.value for h in app.get("html") if "poster-grid" in h.value)
                 self.assertEqual(strip.count("rewatch-title"), 5)
                 self.assertNotIn("Film 5", strip)
                 self.assertTrue(any("Random unwatched" in b.label for b in app.button))
                 self.assertEqual(next(c for c in app.selectbox if c.label == "Mood").value, "Comforting")
+        with patch("recommendation_ui.poster_limit", return_value=2):
+            app.run()
+            self.assertEqual(app.dataframe[0].value["Film"].tolist(), [f"Film {i}" for i in range(2, 7)])
+            strip = next(h.value for h in app.get("html") if "poster-grid" in h.value and "Film 0" in h.value)
+            self.assertEqual(strip.count("rewatch-title"), 2)
         rank.assert_called_once()
 
     def test_tabs_show_history_and_keep_discover_results(self):

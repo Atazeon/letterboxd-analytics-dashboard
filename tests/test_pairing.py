@@ -268,11 +268,12 @@ class PairingTests(unittest.TestCase):
             st.session_state["movie_pair"] = {"names": ("a", "b", "c"), "records": [(profile, None)] * 3}
             render_pairing("test")
 
+        self.enterContext(patch("pairing_ui.poster_limit", return_value=3))
         with patch("pairing_ui.rated_movie", return_value={"poster_path": "/film.jpg"}) as lookup:
             app = AppTest.from_function(render).run()
             self.assertFalse(app.exception)
-            self.assertEqual(lookup.call_count, 5)
-            self.assertEqual(app.dataframe[0].value["Film"].tolist(), ["Film 5", "Film 6"])
-            strip = next(h.value for h in app.get("html") if "poster-strip" in h.value)
-            self.assertEqual(strip.count("w342/film.jpg"), 5)
+            self.assertEqual(lookup.call_count, 3)
+            self.assertEqual(app.dataframe[0].value["Film"].tolist(), ["Film 3", "Film 4", "Film 5", "Film 6"])
+            strip = next(h.value for h in app.get("html") if "poster-grid" in h.value)
+            self.assertEqual(strip.count("w342/film.jpg"), 3)
             self.assertNotIn("Film 5", strip)

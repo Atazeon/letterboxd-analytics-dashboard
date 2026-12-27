@@ -1,6 +1,7 @@
 from html import escape
 from io import BytesIO
 
+import streamlit as st
 from PIL import Image, ImageDraw, ImageFont
 
 
@@ -18,9 +19,28 @@ def poster_tile(title, poster, details=""):
             f'<div class="rewatch-title">{escape(title)}</div>{details}</div>')
 
 
-def poster_grid(cards, *, row=False):
-    layout = 'class="poster-grid poster-strip" tabindex="0" role="region" aria-label="Watchlist posters"' if row and len(cards) > 2 else 'class="poster-grid"'
-    return f'<div {layout}>{"".join(cards)}</div>'
+_poster_columns = st.components.v2.component(
+    "poster_columns",
+    js="""
+    export default function ({setStateValue}) {
+        const sizes = [570, 760, 960].map(px => matchMedia(`(max-width: ${px}px)`));
+        function update() {
+            setStateValue("columns", 5 - sizes.filter(size => size.matches).length);
+        }
+        sizes.forEach(size => size.addEventListener("change", update));
+        update();
+        return () => sizes.forEach(size => size.removeEventListener("change", update));
+    }
+    """,
+)
+
+
+def poster_limit(key):
+    return _poster_columns(key=key, default={"columns": 5}, on_columns_change=lambda: None).get("columns") or 5
+
+
+def poster_grid(cards):
+    return f'<div class="poster-grid">{"".join(cards)}</div>'
 
 
 def summary_cards(cards, css_class=""):
