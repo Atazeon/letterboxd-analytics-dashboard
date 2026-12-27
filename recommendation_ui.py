@@ -30,7 +30,7 @@ FREE_ONLY_SERVICES = {
 }
 
 
-@st.cache_data(ttl=86400, max_entries=150, show_spinner=False)
+@st.cache_data(ttl=3600, max_entries=150, show_spinner=False)
 def provider_plans(region):
     try:
         response = requests.get(
@@ -57,6 +57,9 @@ def is_free_service(name):
 
 
 SERVICE_NAMES = {
+    "primevideo": "Amazon Prime Video",
+    "primevideowithads": "Amazon Prime Video",
+    "max": "HBO Max",
     "amazonprimevideowithads": "Amazon Prime Video",
     "appletv": "Apple TV",
     "appletvplus": "Apple TV",
@@ -95,7 +98,7 @@ def group_services(providers, subscription_plans=None):
     labels = {}
     for provider in providers:
         name = provider.get("provider_name")
-        if not name:
+        if not name or (subscription_plans is not None and not provider.get("provider_id")):
             continue
         name = " ".join(name.split())
         if subscription_plans is not None:
@@ -268,6 +271,18 @@ def mood_filter(key):
     return None if choice == "Any mood" else choice
 
 
+def lookup_button(label, cache, settings):
+    if cache.get("failed") == settings:
+        st.warning(cache["error"])
+        label = "Retry failed lookups"
+    return st.button(label, type="primary", width="stretch")
+
+
+def lookup_failed(cache, settings, error):
+    cache.update(failed=settings, error=str(error))
+    st.rerun()
+
+
 def progress_reporter(slot, group=False):
     def report(stage, done=0, total=0):
         if total:
@@ -313,6 +328,7 @@ def render_watchlist_ranking(profile, context, api_key):
                 st.session_state["watchlist_ranking"] = saved
         except MetadataError:
             st.warning("Couldn’t load your ratings. Try again in a moment.")
+            st.button("Retry watchlist lookup")
             return
     rows = saved[1]
     table = []
@@ -325,9 +341,11 @@ def render_watchlist_ranking(profile, context, api_key):
         st.caption("Ranges are rough estimates for films with fewer than five related ratings.")
     if rows[-1]["Predicted rating"] is None:
         st.caption("Films without a match or enough related ratings appear last.")
-        if st.button("Retry watchlist lookup"):
-            del st.session_state["watchlist_ranking"]
-            st.rerun()
+    failed = [row["retry"] for row in rows if row.get("retry")]
+    if failed and st.button("Retry watchlist lookup"):
+        history = prediction_history(profile, context, get)
+        st.session_state["watchlist_ranking"] = (context, rank_watchlist(failed, history, get, rows))
+        st.rerun()
 
 
 def discovery_filters(context, api_key):
@@ -396,11 +414,11 @@ def render_recommendations(profile, context, api_key, feedback_key, dismissed, s
         watchlist_only = bool(profile["watchlist"]) and watchlist_filter == "Watchlist only"
         exclude_watchlist = bool(profile["watchlist"]) and watchlist_filter == "Exclude watchlist films"
         allow_rewatches = not similar and st.checkbox("Allow rewatches", key=f"filter_rewatch_{context}")
-        submitted = st.button("Show similar films" if similar else "Find recommendations", type="primary", width="stretch")
-    settings = (context, age_rating, mood, watchlist_filter, allow_rewatches, region, services, include_free, similar)
+        settings = (context, age_rating, mood, watchlist_filter, allow_rewatches, region, services, include_free, similar)
+        cache = st.session_state.setdefault("recommendation_cache", {})
+        submitted = lookup_button("Show similar films" if similar else "Find recommendations", cache, settings)
     result_key = "similar_results" if similar else "recommendations"
     if submitted:
-        st.session_state.pop(result_key, None)
         if not api_key:
             st.warning("Recommendations aren't available right now because the app's movie service isn't configured. Your diary is still available.")
             return
@@ -410,16 +428,15 @@ def render_recommendations(profile, context, api_key, feedback_key, dismissed, s
                 profile,
                 lambda path, **params: tmdb_get(path, api_key, **params),
                 max_age_rating=None if age_rating == "Any rating" else age_rating, watchlist_only=watchlist_only, allow_rewatches=allow_rewatches,
-                cache=st.session_state.setdefault("recommendation_cache", {}),
+                cache=cache,
                 progress=progress_reporter(progress), exclude_watchlist=exclude_watchlist, candidate_pool=True, dismissed_ids=dismissed,
                 streaming_region=region if services or include_free else None, mood=mood, similar=similar,
             )
         except MetadataError as error:
-            st.warning(str(error))
-            st.info("Your upload is unchanged. Try Find recommendations again in a moment.")
-            return
+            lookup_failed(cache, settings, error)
         finally:
             progress.empty()
+        cache.pop("failed", None)
         history = result.get("histories", {}).get("Predicted rating")
         if history:
             st.session_state["prediction_history"] = (context, history)

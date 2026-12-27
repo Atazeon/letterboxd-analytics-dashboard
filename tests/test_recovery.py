@@ -144,3 +144,14 @@ class ProfileUpdateTests(unittest.TestCase):
             ).fetchone()
         self.assertEqual(updated, version)
         self.assertNotIn("_predictions", current)
+
+    def test_startup_cleans_expired_devices_and_limits_only(self):
+        self.store.save(self.name, {}, verified_email=self.email)
+        with self.store.connect() as db:
+            db.execute("INSERT INTO profile_devices VALUES (%s, 'old', now()), (%s, 'valid', now()+interval '1 day')",
+                       (self.name, self.name))
+            db.execute("INSERT INTO profile_mail_limits VALUES (%s, now()-interval '2 hours')", (self.name,))
+        self.store.initialize()
+        with self.store.connect() as db:
+            self.assertEqual(db.execute("SELECT digest FROM profile_devices WHERE username=%s", (self.name,)).fetchall(), [("valid",)])
+            self.assertIsNone(db.execute("SELECT 1 FROM profile_mail_limits WHERE recipient=%s", (self.name,)).fetchone())

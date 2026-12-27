@@ -18,6 +18,7 @@ class MovieCache:
                     fetched timestamptz NOT NULL DEFAULT now()
                 )
             """)
+            db.execute("DELETE FROM tmdb_movies WHERE fetched <= now() - interval '7 days'")
             rows = db.execute("""
                 SELECT id, payload, fetched + interval '7 days' FROM tmdb_movies
                 WHERE fetched > now() - interval '7 days'

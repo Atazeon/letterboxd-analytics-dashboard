@@ -204,6 +204,11 @@ class MovieSearchTests(TestCase):
         self.assertIsNone(rows[-1]["Predicted rating"])
         self.assertTrue(rows[0]["Estimated range"])
         self.assertEqual(len(rank_watchlist(films, {}, get)), 30)
+        retry = Mock(return_value=movie(1, "1"))
+        recovered = rank_watchlist([row["retry"] for row in rows if row["retry"]], history, retry, rows)
+        retry.assert_called_once()
+        self.assertEqual(len(recovered), 30)
+        self.assertFalse(any(row["retry"] for row in recovered))
 
     def test_watchlist_table_opens_directly_and_reuses_results(self):
         def render():

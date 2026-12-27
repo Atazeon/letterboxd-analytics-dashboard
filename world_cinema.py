@@ -7,7 +7,7 @@ import streamlit as st
 
 from movie_metadata import MetadataError, tmdb_get
 from recommendation_feedback import read_feedback
-from recommendation_ui import progress_reporter, render_movie_batches
+from recommendation_ui import lookup_button, lookup_failed, progress_reporter, render_movie_batches
 from recommendations import recommend
 
 
@@ -105,16 +105,17 @@ def render_world_cinema(films, profile, context, api_key, feedback_key):
         return
     key = f"world_{context}_{country}"
     dismissed = read_feedback(feedback_key)
-    if st.button(f"Find films from {COUNTRIES[country]}"):
+    cache = st.session_state.setdefault("world_cache", {})
+    if lookup_button(f"Find films from {COUNTRIES[country]}", cache, key):
         progress = st.progress(0, text="Finding films…")
         try:
             result = recommend(profile, lambda path, **kw: tmdb_get(path, api_key, **kw),
-                               candidate_pool=True, country=country, dismissed_ids=dismissed,
+                               cache=cache, candidate_pool=True, country=country, dismissed_ids=dismissed,
                                progress=progress_reporter(progress))
+            cache.pop("failed", None)
             st.session_state["world_picks"] = {"key": key, "result": result}
         except MetadataError as error:
-            st.warning(str(error))
-            return
+            lookup_failed(cache, key, error)
         finally:
             progress.empty()
     saved = st.session_state.get("world_picks", {})

@@ -146,6 +146,9 @@ class ProfileStore:
                 )
             """)
 
+            db.execute("DELETE FROM profile_devices WHERE expires <= now()")
+            db.execute("DELETE FROM profile_mail_limits WHERE sent_at < now() - interval '1 hour'")
+
     def owner(self, username):
         with self.connect() as db:
             row = db.execute("SELECT owner_email FROM letterboxd_profiles WHERE username = %s",

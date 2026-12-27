@@ -373,9 +373,27 @@ class RecommendationTests(unittest.TestCase):
         duplicates = [dict(items[0], id=20), dict(items[1], title="Alias")]
         self.assertEqual(recommendation_batch(items[:7] + duplicates, first), [])
 
+    def test_previous_themes_and_collections_are_deprioritized(self):
+        def themed(i):
+            return dict(movie(i, str(i), collection=10), keywords={"keywords": [{"id": 11, "name": "superhero"}]})
+        items = [themed(2), dict(themed(3), belongs_to_collection=None)] + [movie(i, str(i)) for i in range(4, 8)]
+        self.assertEqual(recommendation_batch(items, [themed(1)]), items[2:])
+
+    def test_low_ratings_can_still_use_watchlist(self):
+        profile = {"rated": [film("Favorite", rating=2)], "watchlist": [film("Watchlist pick", 2003)], "watched": []}
+        result = recommend(profile, self.fake_catalog())
+        self.assertEqual([m["id"] for m in result["movies"]], [3])
+        self.assertFalse(recommend(profile, self.fake_catalog(), exclude_watchlist=True)["movies"])
+
+    def test_streaming_aliases_keep_add_ons_separate(self):
+        from recommendation_ui import group_services
+        providers = [{"provider_id": i, "provider_name": name} for i, name in enumerate(
+            ("Prime Video", "Amazon Prime Video", "Max", "HBO Max", "Max Amazon Channel"), 1)]
+        self.assertEqual(group_services(providers, {}), {"Amazon Prime Video": {1, 2}, "HBO Max": {3, 4}, "Max Amazon Channel": {5}})
+
     def test_ui_api_failure_is_retryable(self):
         script=str(Path(__file__).resolve().parents[1]/'dashboard.py')
-        with patch.dict('os.environ',{'TMDB_API_KEY':'test-key'}), patch('recommendation_ui.recommend',side_effect=MetadataError('Temporarily unavailable')):
+        with patch.dict('os.environ',{'TMDB_API_KEY':'test-key'}), patch('recommendation_ui.recommend',side_effect=[MetadataError('Temporarily unavailable'), {'movies': [], 'notes': ['Retry successful']}]):
             app=AppTest.from_file(script).run()
             next(button for button in app.button if button.label == "Try Atazeon’s example").click().run()
             app.session_state["dashboard_tabs"] = "Discover"
@@ -383,6 +401,9 @@ class RecommendationTests(unittest.TestCase):
             next(button for button in app.button if button.label=='Find recommendations').click().run()
             self.assertFalse(app.exception)
             self.assertTrue(app.warning)
+            next(button for button in app.button if button.label == "Retry failed lookups").click().run()
+            self.assertFalse(app.exception)
+            self.assertTrue(any(info.value == "Retry successful" for info in app.info))
 
 
 if __name__=='__main__':

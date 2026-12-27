@@ -224,3 +224,31 @@ class PairingTests(unittest.TestCase):
         self.assertEqual(set(self.results(cache=cache)["histories"]["alex"]), {2})
         self.profiles[0]["watched"].append(film("Shared watchlist", 2005))
         self.assertNotIn(5, {m["id"] for m in self.results(cache=cache)["movies"]})
+
+    def test_equal_floor_picks_balance_viewers_over_two_batches(self):
+        from recommendations import recommendation_batch
+        candidates = [dict(movie(i, str(i)), group_floor=4, favored=(name,))
+                      for i, name in enumerate("aaaaaaaabbbbcccc")]
+        first = recommendation_batch(candidates, [])
+        both = first + recommendation_batch(candidates, first)
+        for name in "abc":
+            self.assertIn(sum(name in m["favored"] for m in both), (2, 3))
+
+    def test_retry_resumes_failed_movie_lookups(self):
+        from movie_metadata import MetadataError
+        from collections import Counter
+        calls = Counter()
+        def get(path, **kwargs):
+            calls[path] += 1
+            if path == "movie/5" and calls[path] == 1:
+                raise MetadataError("Temporary outage")
+            return self.get(path, **kwargs)
+        cache = {}
+        with self.assertRaises(MetadataError):
+            recommend_pair(("a", "b"), self.profiles, get, cache=cache)
+        result = recommend_pair(("a", "b"), self.profiles, get, cache=cache)
+        self.assertEqual(result["movies"][0]["id"], 5)
+        self.assertEqual(calls["movie/5"], 2)
+        self.assertEqual(calls["movie/4"], 1)
+        self.assertEqual(calls["movie/1"], 1)
+        self.assertNotIn("responses", cache)

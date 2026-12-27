@@ -96,6 +96,7 @@ def recommend_pair(names, profiles, get, max_age_rating=None, allow_rewatch=Fals
         if everyone_saved:
             reasons.insert(0, "On both watchlists." if len(names) == 2 else "On everyone’s watchlist.")
         scores = [match["score"] for match in matches]
+        preferences = scores
         order = (shared_unseen, min(scores), everyone_saved, sum(scores), movie_id)
         if len(names) > 2:
             predictions = movie["predictions"]
@@ -103,8 +104,13 @@ def recommend_pair(names, profiles, get, max_age_rating=None, allow_rewatch=Fals
                 if name not in predictions:
                     predictions[name] = predict_rating(movie, history)
             stars = [predictions[name].stars or 0 for name in names]
+            preferences = stars
             order = (shared_unseen, min(stars), sum(stars), min(scores), movie_id)
-        shared.append({**movie, "support_count": min(m["support_count"] for m in matches),
+        best = max(preferences)
+        favored = tuple(name for name, value in zip(names, preferences) if value == best)
+        shared.append({**movie, "favored": favored if len(favored) < len(names) else (),
+                       "group_floor": min(preferences) if len(names) > 2 else 0,
+                       "support_count": min(m["support_count"] for m in matches),
                        "reasons": reasons, "shared_unseen": shared_unseen, "pair_order": order})
     shared.sort(key=lambda movie: movie["pair_order"], reverse=True)
     report("Ranking films for everyone", len(profiles) + 1, len(profiles) + 1)

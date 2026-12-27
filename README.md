@@ -57,7 +57,7 @@ Search for a movie and select **Find similar films**. Adjust the filters and sel
 
 Choose a **Mood** in personal recommendations or Movie Night to narrow the picks to comforting, feel-good, suspenseful, emotional, or mind-bending films. Mood is estimated from TMDB genres and keywords. Leave it on **Any mood** to see the full range.
 
-You can set a maximum age rating, include or exclude watchlist films, and allow rewatches. Recommendations come in groups of four. The app favors variety and allows overlapping genres when needed to fill a group. **More recommendations** adds another group without repeating titles.
+You can set a maximum age rating, include or exclude watchlist films, and allow rewatches. Recommendations come in groups of four. The app favors variety across batches, including themes, franchises, directors and lead actors. With fewer than five matched ratings, community scores carry more weight in ranking. **More recommendations** adds another group without repeating titles. If a lookup fails, select **Retry failed lookups** to reuse successful requests in the same session.
 
 ### Where to watch
 
@@ -69,7 +69,7 @@ Open your ZIP and select **Save this profile → Save profile**. Enter the six-d
 
 Anyone who knows the username can open the saved diary, ratings, watched films and watchlist or use Movie Night. The email stays private. To update the profile, upload a new ZIP with the same username and review the changes. Codes go to the original verified address even when the new ZIP lists a different email. Older exports require confirmation. You can undo the latest update in the same session.
 
-Saving or opening a saved profile, including through Movie Night, automatically records predictions for unwatched, unrated watchlist films in the background. Each saved estimate includes the TMDB film ID, time and model version. Later verified saves can add the first rating dated after the prediction day. The original prediction stays fixed. These records are private and are removed with the profile. The example and unsaved uploads are excluded.
+Saving or opening a saved profile, including through Movie Night, automatically records predictions for unwatched, unrated watchlist films in the background. Each saved estimate includes the TMDB film ID, time and model version. Later verified saves can add the first rating dated after the prediction day. The original prediction stays fixed. After a model change, the app can drop unscored estimates for films no longer on the watchlist or in the ratings once both lists fully match. These records are private and are removed with the profile. The example and unsaved uploads are excluded.
 
 Opening or saving a profile remembers its username in this browser. On your next visit the app checks that the profile is available before opening it. Use **Switch profile** to change profiles or **Forget this device** to return to the opening screen and clear the username and local update credentials. Remembering a username gives view access only.
 
@@ -84,7 +84,7 @@ On a personal device, **Remember this browser** allows updates for 30 days. Load
 
 Compatibility measures rating agreement across films you both rated. A match scores 100% and a 4½-star gap scores 0%, averaged across shared films. Below the score you’ll see shared favorites (both rated at least four stars) and the five biggest rating differences among the remaining films.
 
-Films everyone saved and nobody has watched come first. Group ranking favors the highest minimum predicted rating, then the highest combined prediction. Each card shows individual estimates when available. By default, films anyone has seen are excluded. Allowing a rewatch admits films seen by just one person. Everyone must have seen a series opener before its sequels can appear.
+Films everyone saved and nobody has watched come first. Group ranking favors the highest minimum predicted rating, then the highest combined prediction. Among similarly ranked picks, the app favors viewers whose preferences have appeared less often in earlier batches. Each card shows individual estimates when available. By default, films anyone has seen are excluded. Allowing a rewatch admits films seen by just one person. Everyone must have seen a series opener before its sequels can appear.
 
 ## Data and movie details
 
@@ -92,7 +92,7 @@ ZIP uploads stay in the current session unless you choose to save a profile. Sav
 
 In **Evolution**, choose month, quarter or year above the timeline. **Hidden gems** includes favorites released at least six months ago with 1–999 TMDB votes and a TMDB popularity score below 10. Films on either of TMDB’s daily and weekly top 20 trending lists are excluded.
 
-Film matching checks the title, original title and alternate names within one year of the Letterboxd year. When titles overlap, the app weighs the exact year, vote count, popularity and feature length. This helps when a festival premiere and wider release fall in different years. Search with a year to see nearby matches.
+Film matching checks the title, original title and alternate names within one year of the Letterboxd year. When titles overlap, a feature matching the exact year takes priority. Vote count, popularity and runtime help resolve ties. The app flags unusually long runtimes for review and only searches TMDB’s film catalog. This helps when a festival premiere and wider release fall in different years. Search with a year to see nearby matches.
 
 **Movie records** lists the longest and oldest films in the selected period. Busiest days and consecutive-day streaks use dated diary entries. All ties are included.
 

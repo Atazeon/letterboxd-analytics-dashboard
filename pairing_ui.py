@@ -9,7 +9,7 @@ import streamlit as st
 from compatibility_card import compatibility_card
 from movie_metadata import tmdb_get, MetadataError, RATED_FIELDS, find_movie, parallel_lookup
 from pairing import compare_ratings, recommend_pair, shared_unwatched
-from recommendation_ui import mood_filter, progress_reporter, render_movie_batches, streaming_filters
+from recommendation_ui import lookup_button, lookup_failed, mood_filter, progress_reporter, render_movie_batches, streaming_filters
 from recommendations import AGE_RATINGS
 from saved_profile_ui import profile_store, render_profile_summary
 from saved_profiles import username_key
@@ -217,10 +217,10 @@ def render_pairing(api_key, loaded_username=None):
         mood = mood_filter(f"pair_mood_{context}")
         region, services, include_free = streaming_filters(api_key, "pair_watch_region")
         rewatch = st.checkbox("Allow a rewatch for one person", key=f"filter_pair_rewatch_{context}")
-        submitted = st.button("Find movie-night picks", type="primary", width="stretch")
-    settings = (rating, mood, rewatch, region, services, include_free)
+        settings = (rating, mood, rewatch, region, services, include_free)
+        cache = pair.setdefault("cache", {})
+        submitted = lookup_button("Find movie-night picks", cache, settings)
     if submitted:
-        pair.pop("picks", None)
         if not api_key:
             st.warning("The movie service is unavailable right now.")
             return
@@ -230,14 +230,14 @@ def render_pairing(api_key, loaded_username=None):
                 names, profiles,
                 lambda path, **params: tmdb_get(path, api_key, **params),
                 max_age_rating=None if rating == "Any rating" else rating,
-                allow_rewatch=rewatch, progress=progress_reporter(progress, group=True), cache=pair.setdefault("cache", {}),
+                allow_rewatch=rewatch, progress=progress_reporter(progress, group=True), cache=cache,
                 streaming_region=region if services or include_free else None, mood=mood,
             )
         except MetadataError as error:
-            st.warning(str(error))
-            return
+            lookup_failed(cache, settings, error)
         finally:
             progress.empty()
+        cache.pop("failed", None)
         pair["picks"] = {"result": result, "settings": settings, "services": services, "include_free": include_free}
     picks = pair.get("picks")
     if picks and picks.get("settings") == settings:

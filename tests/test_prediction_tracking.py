@@ -53,3 +53,9 @@ class PredictionTests(TestCase):
     def test_report_denominator(self):
         self.assertIn("3 films · MAE 0.500 ★ · within 0.5 ★ 66.7%", report("Current", [0, 0.5, 1]))
         self.assertIn("0 films", report("Future", []))
+
+    def test_retired_predictions_keep_scored_and_active_films(self):
+        old = {"stars": 4, "model": "old", "at": "2025-01-01"}
+        saved = {"2": old, "6": dict(old, actual=5), "7": old, "8": dict(old, model=MODEL)}
+        result = snapshot(library(), saved, catalog)
+        self.assertEqual(set(result), {"2", "6", "8"})

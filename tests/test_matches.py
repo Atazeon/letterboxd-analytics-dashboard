@@ -94,3 +94,22 @@ class MatchTests(TestCase):
                 for i, (path, params) in enumerate(lookups):
                     self.assertEqual(tmdb.tmdb_get(path, key, **params), {"version": i})
             self.assertEqual(request.call_count, 3)
+
+    def test_exact_feature_beats_adjacent_remake_and_ignores_tv(self):
+        feature = dict(movie(1, "Echo", 2022), vote_count=10)
+        remake = dict(movie(2, "Echo", 2023), vote_count=100000, popularity=9000)
+        series = dict(remake, id=3, media_type="tv", release_date="2022-01-01")
+        self.assertEqual(tmdb.matching_movies("Echo", 2022, [remake, series, feature], Mock()), [feature, remake])
+        long = movie(4, "Echo", 2022, runtime=360)
+        get = Mock(side_effect=[{"results": [long]}, long])
+        self.assertIn("series", tmdb.rated_movie("Echo", 2022, get)["review_reason"])
+
+    def test_streaming_lookups_refresh_without_expiring_film_metadata(self):
+        with patch("movie_metadata.time.time", return_value=3600) as clock, patch(
+            "requests.Session.get", return_value=Mock(status_code=200, json=lambda: {"results": []})
+        ) as request:
+            for hour in (1, 1, 2):
+                clock.return_value = hour * 3600
+                tmdb.tmdb_get("watch/providers/movie", "refresh", watch_region="CA")
+                tmdb.tmdb_get("movie/17", "refresh")
+            self.assertEqual(request.call_count, 3)

@@ -115,20 +115,25 @@ def predict_rating(movie, history):
     return Prediction(prediction, reasons, count)
 
 
-def rank_watchlist(watchlist, history, get):
+def rank_watchlist(watchlist, history, get, previous=()):
     def score(film):
+        failed = False
         try:
             movie = rated_movie(film["title"], film["year"], get, film.get("tmdb_id")) if history else None
         except MetadataError:
+            failed = True
             movie = None
         prediction = predict_rating(movie, history) if movie else None
         return {
+            "retry": film if failed else None,
             "Film": f"{film['title']} ({film['year']})",
             "Predicted rating": prediction.stars if prediction else None,
             "Estimated range": prediction.estimated_range if prediction else "",
         }
 
-    return sorted(parallel_lookup(score, watchlist), key=lambda row: row["Predicted rating"] or 0, reverse=True)
+    rows = [row for row in previous if not row.get("retry")]
+    rows.extend(parallel_lookup(score, watchlist))
+    return sorted(rows, key=lambda row: row["Predicted rating"] or 0, reverse=True)
 
 
 def resolve_movie(film, get):
@@ -321,7 +326,8 @@ def rank_movies(candidates, rated_movies, mean_rating, source_links, watchlist_i
                 rating, favorite = max(evidence["genres"][genre_id])
                 reasons.append(f"Another {genre.lower()} film like {favorite}, which you rated {rating:g} stars.")
                 break
-        score += (community_quality(movie) - 6.5) * 0.5
+        quality = community_quality(movie) - 6.5
+        score += quality * (1 if len(rated_movies) < 5 else 0.5)
         if not reasons and movie.get("similar_to"):
             reasons.append(f"Similar to {movie['similar_to']}.")
         if not reasons:
@@ -419,7 +425,7 @@ def prepare_pool(profile, get, taste, report, *, watchlist_only=False, allow_rew
         return {"movies": [], "notes": ["Rate a film on Letterboxd and upload a fresh export to get recommendations."]}
     mean_rating = sum(film["rating"] for film in ratings) / len(ratings)
     positive_threshold = max(3, mean_rating)
-    if not similar and not any(film["rating"] >= positive_threshold for film in ratings):
+    if not similar and (exclude_watchlist or not profile["watchlist"]) and not any(film["rating"] >= positive_threshold for film in ratings):
         return {"movies": [], "notes": ["Your export needs at least one film rated 3 stars or higher for recommendations."]}
 
     if not taste:
@@ -450,7 +456,7 @@ def prepare_pool(profile, get, taste, report, *, watchlist_only=False, allow_rew
         seed = get(f"movie/{similar[0]}", append_to_response="similar,recommendations")
         candidate_ids = {entry["id"]: entry for group in ("similar", "recommendations")
                          for entry in seed.get(group, {}).get("results", []) if entry.get("id") != similar[0]}
-    elif not matched_positive_ids:
+    elif not matched_positive_ids and not watchlist_ids:
         return {"movies": [], "notes": ["Your highest-rated films couldn’t be matched on TMDB. A newer export with more ratings may help."]}
     genre_affinity = Counter()
     for movie, rating in rated_movies:
@@ -478,8 +484,8 @@ def prepare_pool(profile, get, taste, report, *, watchlist_only=False, allow_rew
             try:
                 results = get("discover/movie", **query, sort_by="vote_average.desc",
                               **{"vote_count.gte": 10 if country else 150}).get("results", [])
-            except MetadataError:
-                break
+            except MovieNotFound:
+                continue
             discovery_groups.append({movie["id"] for movie in results})
             for movie in results:
                 candidate_ids.setdefault(movie["id"], movie)
@@ -575,8 +581,9 @@ def candidate_pools(profiles, get, report, cache, streaming_region, **filters):
     if cache.get("key") == key:
         return cache["pools"]
 
-    if len(profiles) > 1:
-        get = cached({}, condition=Condition())(get)
+    if cache.get("pending") != key:
+        cache.update(pending=key, responses={})
+    get = cached(cache["responses"], condition=Condition())(get)
 
     def prepare(index):
         return prepare_pool(profiles[index], get, cache["tastes"][index], lambda *_: None, **filters)
@@ -590,6 +597,8 @@ def candidate_pools(profiles, get, report, cache, streaming_region, **filters):
             pools.append(pool)
             report("Comparing profiles", len(pools), len(profiles))
     if any("notes" in pool for pool in pools):
+        cache.pop("responses")
+        cache.pop("pending")
         return pools
 
     shortlist = list(dict.fromkeys(mid for pool in pools for mid in pool["shortlist"]))
@@ -609,7 +618,7 @@ def candidate_pools(profiles, get, report, cache, streaming_region, **filters):
     def find_opener(collection):
         try:
             return first_installment(get(f"collection/{collection}").get("parts", []))
-        except MetadataError:
+        except MovieNotFound:
             return None
 
     details_by_id = {}
@@ -626,6 +635,8 @@ def candidate_pools(profiles, get, report, cache, streaming_region, **filters):
     for pool in pools:
         pool["candidates"] = resolve_pool(pool, details_by_id, series_openers, **options)
         del pool["shortlist"]
+    cache.pop("responses")
+    cache.pop("pending")
     cache.update(key=key, pools=pools)
     return pools
 
@@ -664,14 +675,20 @@ def recommendation_batch(candidates, shown, ranked=False):
     def variety(movie):
         info = movie.get("features", {})
         keys = {("director", key) for key, _ in info.get("directors", [])}
+        keys.update(("actor", key) for key, _ in info.get("cast", [])[:2])
+        keys.update(("genre", key) for key, _ in info.get("genres", []))
+        keys.update(("keyword", k["id"]) for k in movie.get("keywords", {}).get("keywords", []) if k.get("id"))
         collection = (movie.get("belongs_to_collection") or {}).get("id")
         if collection:
             keys.add(("collection", collection))
+        if is_superhero_movie(movie):
+            keys.add(("theme", "superhero"))
         return keys
 
     ids = {movie["id"] for movie in shown}
     titles = {title_key(movie["title"]) for movie in shown}
-    previous = set().union(*(variety(movie) for movie in shown))
+    previous = Counter(key for movie in shown for key in variety(movie))
+    favored = Counter(name for movie in shown for name in movie.get("favored", ()))
     options = []
     for movie in candidates:
         title = title_key(movie["title"])
@@ -679,30 +696,32 @@ def recommendation_batch(candidates, shown, ranked=False):
             continue
         ids.add(movie["id"])
         titles.add(title)
-        keys = variety(movie)
-        repeats = len(keys & previous)
-        keys.update(("genre", key) for key, _ in movie.get("features", {}).get("genres", []))
-        if is_superhero_movie(movie):
-            keys.add(("theme", "superhero"))
-        options.append((movie, keys, repeats))
-
+        options.append((movie, variety(movie)))
     if len(options) < 4:
         return []
 
-    if ranked:
-        return [movie for movie, _, _ in options[:4]]
     batch = []
     used = set()
     for _ in range(4):
         def overlap(option):
-            movie, keys, repeats = option
+            movie, keys = option
             shared = keys & used
-            return (not movie.get("shared_unseen"), any(kind in ("theme", "collection") for kind, _ in shared), len(shared), repeats)
+            strong = {key for key in keys if key[0] in ("theme", "collection")}
+            repeat = sum(previous[key] for key in keys if key[0] != "genre")
+            leaders = movie.get("favored", ())
+            balance = sum(favored[name] for name in leaders) / len(leaders) if leaders else 0
+            floor = movie.get("group_floor", 0)
+            if ranked:
+                prediction = movie.get("predictions", {}).get("Predicted rating")
+                floor = (prediction.stars or 0) if prediction else 0
+            return (not movie.get("shared_unseen"), -floor, bool(strong & used),
+                    len(shared), any(previous[key] for key in strong), balance, repeat)
 
         pick = min(options, key=overlap)
         options.remove(pick)
         batch.append(pick[0])
         used.update(pick[1])
+        favored.update(pick[0].get("favored", ()))
     return batch
 
 

@@ -62,11 +62,13 @@ def title_key(title):
 
 
 def tmdb_get(path, api_key, **params):
-    return json.loads(zlib.decompress(_cached_response(path, api_key, **params)))
+    listings = path.startswith("watch/providers/") or path.endswith("/watch/providers") or "watch/providers" in params.get("append_to_response", "")
+    hour = int(time.time() // 3600) if listings else None
+    return json.loads(zlib.decompress(_cached_response(path, api_key, hour, **params)))
 
 
 @cached(TTLCache(maxsize=64 * 1024 * 1024, ttl=86400, getsizeof=len), condition=Condition())
-def _cached_response(path, api_key, **params):
+def _cached_response(path, api_key, hour, **params):
     global _retry_at
     kind, _, identifier = path.partition("/")
     cache_id = None
@@ -139,7 +141,7 @@ def movie_names(movie):
 
 
 def matching_movies(title, year, results, get):
-    nearby = [m for m in results if (m.get("release_date") or "")[:4].isdigit()
+    nearby = [m for m in results if m.get("media_type", "movie") == "movie" and (m.get("release_date") or "")[:4].isdigit()
               and abs(int(m["release_date"][:4]) - year) <= 1]
     nearby.sort(key=lambda m: abs(int(m["release_date"][:4]) - year))
     name = title_key(title)
@@ -168,7 +170,7 @@ def matching_movies(title, year, results, get):
         popularity = log10(1 + (movie.get("popularity") or 0))
         feature = (movie.get("runtime") or 0) >= 40
         score = 2 * exact + votes + 0.5 * popularity + 0.5 * feature
-        ranked.append((score, movie))
+        ranked.append(((exact and feature, score), movie))
     return [movie for _, movie in sorted(ranked, key=lambda pair: pair[0], reverse=True)]
 
 
@@ -216,6 +218,8 @@ def rated_movie(title, year, get, movie_id=None):
         reason = best.get("review_reason", "")
         if not movie_id and 0 < (details.get("runtime") or 0) < 40:
             reason = reason or "Short film"
+        if not movie_id and (details.get("runtime") or 0) >= 240:
+            reason = reason or "Long runtime · check for a series"
         return {**details, "review_reason": reason}
     except MovieNotFound:
         return {}
