@@ -1,23 +1,41 @@
 # Letterboxd Analytics
 
-Explore your viewing history, find your next film, or pick something to watch with a friend.
+Explore your viewing history, find your next film, or pick something to watch together.
 
 [Open the dashboard](https://letterboxdanalytics.streamlit.app/)
 
 ## Get started
 
-1. Download your ZIP from Letterboxd under [Settings → Data → Export your data](https://letterboxd.com/settings/data/).
-2. Upload the ZIP and select **Open diary**. To try Atazeon’s example, select **Try Atazeon’s example**.
-3. Use **Switch profile** above the tabs to open a different diary.
+- **New here?** Download your ZIP from Letterboxd under [Settings → Data → Export your data](https://letterboxd.com/settings/data/). Upload it and select **Open diary**, or select **Try Atazeon’s example** to explore without an export.
+- **Already saved a profile?** Enter your saved username and select **Open diary**. The browser reopens your last saved profile when available. Use **Switch profile** to change diaries or [**Forget this device**](#saved-profiles) to clear local access.
+- **Watching together?** Open [**Movie Night**](#movie-night) directly from the opening screen or from the tabs above your diary.
 
 ## Explore the dashboard
 
-Use **Search** beside the title from any tab. Select **Back** to return to your previous view.
+| Tab | What you’ll find |
+| --- | --- |
+| **Overview** | **Watching habits**, **Viewing achievements**, favorites, most-watched films, **Film Wrapped** and your diary entries. |
+| **Your taste** | **Personality** shows your rating habits and Taste DNA. **Preferences** covers genres, decades and [World Cinema](#world-cinema). **Evolution** compares viewing periods, highlights rating differences with TMDB and lists hidden gems. |
+| **Discover** | Get **Recommendations**, **Search** for films and people, rank your **Watchlist** or see what’s next in **Franchises**. |
+| **Movie Night** | Pairs start in **Compatibility**. Switch to **Find a movie** for shared watchlists and picks. Groups go straight to **Find a movie**. |
 
-- **Overview** groups charts, your most active weekday and the calendar under **Watching habits**. **Viewing achievements** brings milestones and records together above your favorites and most-watched films. Tap a rating under a most-watched film to see its viewing date. Select a year for diary-only statistics, or **All time** to include the full library.
-- **Your taste** opens on **Personality** for your rating habits and Taste DNA. **Preferences** shows favorite genres and decades, World Cinema and leaderboards. **Evolution** compares viewing periods, highlights rating differences with TMDB and lists hidden gems.
-- **Discover** opens on **Recommendations**. Switch to **Search**, **Watchlist** or **Franchises** to look up movies, rank your list or manage series. **Continue watching** shows the next unseen release in each active series, with predicted ratings when available and viewing options for your selected country. Use **Not interested** or **Seen it** to hide picks in this browser.
-- **Movie Night** compares two saved profiles or finds films for a group.
+Use **Search** beside the title to look up a film from any tab. Select **Back** to return to the view you came from.
+
+### Overview
+
+Choose **All time** for your full library or select a year for dated diary entries. Tap a rating under a most-watched film to see its viewing date. Under **All diary entries**, turn on **Interactive view** to search, sort or download the table.
+
+For a shareable recap, choose a period under **Film Wrapped** and select **Create a Story**. Its dates are independent of the Overview filter.
+
+### World cinema
+
+Open **Your taste → Preferences** to explore production countries, directors and actors. **Favorites only** limits both leaderboards to films you rated at least 4 stars. The map and country discovery always use your full watched library. Each distinct film counts once for each country, director and actor. The tables include the number of ratings behind each average. Ranking by average requires three rated films per country, director or actor.
+
+Choose a country outside the matched library for personalized recommendations. Missing country credits can affect which countries appear unexplored. The map uses [World Atlas](https://github.com/topojson/world-atlas) boundaries from Natural Earth. The tables include smaller territories omitted from the map.
+
+## Discover
+
+**Recommendations** opens by default. Select **Not interested** or **Seen it** to hide a pick in this browser. In **Franchises**, **Continue watching** shows the next unseen release in each active series, with predicted ratings when available and viewing options for your selected country.
 
 **Discover → Watchlist** automatically ranks your entire watchlist by predicted stars, regardless of recommendation filters. Films without predictions stay visible at the bottom. The first lookup may take a while for large lists.
 
@@ -35,11 +53,15 @@ Confidence describes how many distinct rated films share a director, cast member
 
 Personal recommendations and Movie Night use every rating that matches a TMDB film. The app checks every eligible watchlist entry before narrowing down the candidates. Diary details load automatically. The first lookup for a large profile can take a while. The app reuses TMDB responses in memory for up to 24 hours. With PostgreSQL configured, up to 2,048 public film detail responses are also stored for up to seven days across restarts.
 
-Search for a movie and select **Find similar films**. Adjust the filters and select **Show similar films** to see unseen picks ranked by predicted rating. Films without a prediction come last.
+Search for a movie and select **Find similar films**. Adjust the filters and select **Show similar films** to see unseen picks ranked by predicted rating. Films without a prediction come last. Select **Back to regular picks** to return to your usual recommendations.
 
 Choose a **Mood** in personal recommendations or Movie Night to narrow the picks to comforting, feel-good, suspenseful, emotional, or mind-bending films. Mood is estimated from TMDB genres and keywords. Leave it on **Any mood** to see the full range.
 
 You can set a maximum age rating, include or exclude watchlist films, and allow rewatches. Recommendations come in groups of four. The app favors variety and allows overlapping genres when needed to fill a group. **More recommendations** adds another group without repeating titles.
+
+### Where to watch
+
+Choose a country in the recommendation or Movie Night filters, then open **Where to watch** on each card for JustWatch listings. Select **My streaming services** to limit picks to those services. Select **Show free and free with ads movies** to include free viewing options. If there aren’t enough matches, select **Include rentals**. The app remembers your country and services in the same browser. JustWatch supplies regional plan information. If it’s unavailable, the service list uses built-in exclusions.
 
 ## Saved profiles
 
@@ -53,9 +75,7 @@ Opening or saving a profile remembers its username in this browser. On your next
 
 On a personal device, **Remember this browser** allows updates for 30 days. Load a saved username and open **Manage profile** to delete the saved profile or change its email. Both require fresh verification. Changing email verifies both inboxes and revokes remembered browsers. Deleting a profile removes its saved data, backup and remembered browsers. The separate Neon Auth account and browser preferences are not deleted.
 
-Choose a country in the recommendation or Movie Night filters, then open **Where to watch** on each card for JustWatch listings. Select **My streaming services** to limit picks to those services. Select **Show free and free with ads movies** to include free viewing options. If there aren’t enough matches, select **Include rentals**. The app remembers your country and services in the same browser. JustWatch supplies regional plan information. If it’s unavailable, the service list uses built-in exclusions.
-
-## Movie night
+## Movie Night
 
 1. Save a profile for each person.
 2. Open **Movie Night**. Enter your username or select **Use my loaded profile**. Enter one friend’s username for a pair, or separate several with commas for a group. Select **Load profiles**.
@@ -74,13 +94,11 @@ In **Evolution**, choose month, quarter or year above the timeline. **Hidden gem
 
 Film matching checks the title, original title and alternate names within one year of the Letterboxd year. When titles overlap, the app weighs the exact year, vote count, popularity and feature length. This helps when a festival premiere and wider release fall in different years. Search with a year to see nearby matches.
 
-Use **Film Wrapped** to select a period, preview your favorite films and stats, and download a Story. **Rating Personality** compares your overall ratings with TMDB and shows the films with the biggest differences.
-
 **Movie records** lists the longest and oldest films in the selected period. Busiest days and consecutive-day streaks use dated diary entries. All ties are included.
 
 **Taste DNA** compares how often themes appear in films rated 4 stars or higher against all watched films with keyword data. It highlights up to three distinct themes with at least three favorites each. Each card shows how many films with that theme earned 4 stars or more, with two examples that appear only once.
 
-Select a highlighted date in **Viewing calendar** to see the films you logged. Film Wrapped uses its own date range, and match corrections apply across your library. **Biggest rating differences with TMDB** compares your current rating per film with the TMDB average on a five-star scale.
+Select a highlighted date in **Viewing calendar** to see the films you logged. **Biggest rating differences with TMDB** compares your current rating per film with the TMDB average on a five-star scale.
 
 Average rating, rating distribution, five-star favorites and TMDB comparisons use one current rating per film from ratings.csv. If the ratings file is missing, the latest rated diary entry for each film is used.
 
@@ -122,13 +140,6 @@ python -m unittest discover -s tests -v
 ```
 
 This product uses the TMDB API but is not endorsed or certified by TMDB.
-
-### World cinema
-
-Open **Your taste → Preferences** to explore production countries, directors and actors. **Favorites only** limits both leaderboards to films you rated at least 4 stars. The map and country discovery always use your full watched library. Each distinct film counts once for each country, director and actor. The tables include the number of ratings behind each average. Ranking by average requires three rated films per country, director or actor.
-
-Choose a country outside the matched library for personalized recommendations. Missing country credits can affect which countries appear unexplored. The map uses [World Atlas](https://github.com/topojson/world-atlas) boundaries from Natural Earth. The tables include smaller territories omitted from the map.
-
 
 ## Developer prediction checks
 
