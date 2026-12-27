@@ -223,7 +223,10 @@ class MovieSearchTests(TestCase):
             app = AppTest.from_function(render).run()
             self.assertFalse(app.toggle)
             self.assertFalse(app.exception)
-            self.assertEqual(list(app.dataframe[0].value.columns), ["Film", "Predicted rating"])
-            self.assertEqual(app.dataframe[0].value.iloc[0].tolist(), ["Dune (2021)", "4.5–5 ★"])
+            self.assertFalse(app.dataframe)
+            card = app.get("html")[0].value
+            self.assertIn("Dune (2021)", card)
+            self.assertIn("4.5–5 ★", card)
+            self.assertIn("No poster available", card)
             app.run()
             get.assert_called_once()

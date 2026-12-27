@@ -7,7 +7,8 @@ import psycopg
 import streamlit as st
 
 from compatibility_card import compatibility_card
-from movie_metadata import tmdb_get, MetadataError, RATED_FIELDS, find_movie, parallel_lookup
+from presentation import poster_grid, poster_tile
+from movie_metadata import rated_movie, tmdb_get, MetadataError, RATED_FIELDS, find_movie, parallel_lookup
 from pairing import compare_ratings, recommend_pair, shared_unwatched
 from recommendation_ui import lookup_button, lookup_failed, mood_filter, progress_reporter, render_movie_batches, streaming_filters
 from recommendations import AGE_RATINGS
@@ -137,6 +138,21 @@ def render_genres(profiles, names, api_key, known):
         <tbody>{rows}</tbody></table></div>""")
 
 
+@st.fragment(parallel=True)
+def shared_posters(films, api_key):
+    def get(path, **params):
+        return tmdb_get(path, api_key, **params)
+
+    def tile(film):
+        try:
+            details = rated_movie(film["title"], film["year"], get, film.get("tmdb_id"))
+        except MetadataError:
+            details = {}
+        return poster_tile(f"{film['title']} ({film['year']})", details.get("poster_path"))
+
+    st.html(poster_grid(list(parallel_lookup(tile, films)), row=True))
+
+
 def render_pairing(api_key, loaded_username=None):
     st.subheader("Who’s watching?", anchor=False)
     st.caption("Use saved profiles. For a group, separate friends’ usernames with commas.")
@@ -206,8 +222,12 @@ def render_pairing(api_key, loaded_username=None):
     shared_films = shared_unwatched(profiles)
     if shared_films:
         st.markdown(f"**Shared watchlist · {len(shared_films)} unwatched**")
-        st.dataframe(pd.DataFrame([(film["title"], film["year"]) for film in shared_films],
-                                  columns=["Film", "Year"]), hide_index=True, width="stretch")
+        if api_key:
+            shared_posters(shared_films[:5], api_key)
+            shared_films = shared_films[5:]
+        if shared_films:
+            st.dataframe(pd.DataFrame([(film["title"], film["year"]) for film in shared_films],
+                                      columns=["Film", "Year"]), hide_index=True, width="stretch")
     else:
         st.caption("No unseen films on everyone’s watchlist yet.")
 

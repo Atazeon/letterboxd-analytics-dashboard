@@ -11,6 +11,18 @@ def poster_html(url, css_class=""):
     return f'<div class="{placeholder}">No poster available</div>'
 
 
+def poster_tile(title, poster, details=""):
+    if poster and poster.startswith("/"):
+        poster = f"https://image.tmdb.org/t/p/w342{poster}"
+    return (f'<div class="rewatch-details">{poster_html(poster)}'
+            f'<div class="rewatch-title">{escape(title)}</div>{details}</div>')
+
+
+def poster_grid(cards, *, row=False):
+    layout = 'class="poster-grid poster-strip" tabindex="0"' if row and len(cards) > 2 else 'class="poster-grid"'
+    return f'<div {layout}>{"".join(cards)}</div>'
+
+
 def summary_cards(cards, css_class=""):
     return f'<div class="taste-summary {css_class}">{"".join(cards)}</div>'
 

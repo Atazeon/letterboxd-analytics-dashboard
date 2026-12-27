@@ -6,7 +6,7 @@ import streamlit as st
 from movie_metadata import MetadataError, parallel_lookup, title_key, tmdb_get
 from recommendation_feedback import clear_feedback, record_feedback
 from recommendations import AGE_RATINGS, MOODS, confidence, matched_films, predict_rating, rank_watchlist, rating_history, matches_mood, movie_age_rating, random_watchlist_pick, franchise_note, recommend, recommendation_batch, watched_index
-from presentation import poster_html
+from presentation import poster_grid, poster_html, poster_tile
 from streaming_preferences import remember_streaming
 
 
@@ -331,12 +331,20 @@ def render_watchlist_ranking(profile, context, api_key):
             st.button("Retry watchlist lookup")
             return
     rows = saved[1]
+    cards = []
     table = []
     for row in rows:
         stars = row["Predicted rating"]
         rating = row["Estimated range"] or (f"{stars:g} ★" if stars is not None else "—")
-        table.append({"Film": row["Film"], "Predicted rating": rating})
-    st.dataframe(table, hide_index=True, width="stretch")
+        if stars is not None and len(cards) < 5:
+            details = f'<div class="poster-stats"><span>Predicted rating</span><b>{escape(rating)}</b></div>'
+            cards.append(poster_tile(row["Film"], row.get("poster"), details))
+        else:
+            table.append({"Film": row["Film"], "Predicted rating": rating})
+    if cards:
+        st.html(poster_grid(cards, row=True))
+    if table:
+        st.dataframe(table, hide_index=True, width="stretch")
     if any(row["Estimated range"] for row in rows):
         st.caption("Ranges are rough estimates for films with fewer than five related ratings.")
     if rows[-1]["Predicted rating"] is None:

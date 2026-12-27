@@ -3,13 +3,27 @@ from unittest.mock import patch
 
 import pandas as pd
 
-from diary_insights import calendar_html, movie_records, rating_gaps, render_top_weekday, taste_dna, viewing_chart
+from diary_insights import calendar_html, movie_records, rating_gaps, render_gaps, render_gems, render_top_weekday, taste_dna, viewing_chart
 from pairing_ui import genre_averages, render_genres
 from saved_profile_ui import profile_changes
 from test_recommendations import film
 
 
 class InsightTests(unittest.TestCase):
+    @patch("diary_insights.st.html")
+    def test_poster_stats_preserve_ratings_and_escape_titles(self, html):
+        render_gaps(pd.DataFrame([dict(Name="A & B", Year=2001, Rating=3, Average=4.25, Gap=-1.25)]))
+        card = html.call_args.args[0]
+        for value in ("A &amp; B (2001)", "3 ★", "TMDB 4.25 / 5", "-1.25 ★", "No poster available"):
+            self.assertIn(value, card)
+        film = dict(title="<Film>", year=2001, id=2, popularity=1, rating=4.5,
+                    release_date="2001-10-01", votes=1, poster="/movie.jpg")
+        with patch("diary_insights.tmdb_get", return_value={"results": []}):
+            render_gems([film], "test")
+        card = html.call_args.args[0]
+        for value in ("&lt;Film&gt; (2001)", "4.5 ★", "1 TMDB vote", "w342/movie.jpg"):
+            self.assertIn(value, card)
+
     @patch("diary_insights.st.html")
     def test_weekday_card_highlights_top_days_and_ignores_missing_dates(self, html):
         diary = pd.DataFrame({"Watched Date": pd.to_datetime(["2026-01-05", "2026-01-06", None, "2026-01-12"])})

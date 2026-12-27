@@ -191,8 +191,15 @@
     color: #fff;
     z-index: 2;
 }
-.rewatch-title { overflow-wrap: anywhere; text-wrap: balance; }
-.rewatch-title:has(+ .rewatch-count) { flex: 1; }
+.rewatch-title { flex: 1; overflow-wrap: anywhere; text-wrap: balance; }
+.poster-stats {
+    display: grid;
+    gap: .22rem;
+    font-variant-numeric: tabular-nums;
+    color: #b8c6d4;
+}
+.poster-stats b { color: #e6bc83; }
+.poster-stats strong { color: #68d7b0; }
 .rewatch-details:has(.rewatch-count):not(:has(.rewatch-ratings))::after { content: ""; height: 44px; }
 .rewatch-poster-placeholder {
     display: grid;
@@ -294,7 +301,7 @@
     padding-left: 0;
     width: 54%;
 }
-.match-lists td:not(:first-child), .diary-table:not(.gaps) td:nth-child(3), .gaps td:nth-child(2) { white-space: nowrap; color: #e6bc83; }
+.match-lists td:not(:first-child), .diary-table td:nth-child(3) { white-space: nowrap; color: #e6bc83; }
 .film-table th { color: #c1ceda; }
 .match-lists section, .compatibility-heading span { min-width: 0; overflow-wrap: anywhere; }
 .diary-table {
@@ -483,3 +490,15 @@
 .wrapped-banner b { display: block; color: #83e5c2; font-size: clamp(1.25rem, 4vw, 2rem); }
 .milestones progress { display: block; margin: .6rem 0; width: 100%; accent-color: #68d7b0; height: .6rem; }
 .personality section { overflow-wrap: anywhere; }
+
+@media (max-width: 960px) {
+    .poster-strip {
+        grid-template-columns: none;
+        grid-auto-flow: column;
+        grid-auto-columns: clamp(8rem, 39%, 11rem);
+        overflow-x: auto;
+        scroll-snap-type: x proximity;
+        padding-bottom: .5rem;
+    }
+    .poster-strip > div { scroll-snap-align: start; }
+}

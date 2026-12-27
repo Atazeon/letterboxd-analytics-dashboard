@@ -37,7 +37,7 @@ Choose a country outside the matched library for personalized recommendations. M
 
 **Recommendations** opens by default. Select **Not interested** or **Seen it** to hide a pick in this browser. In **Franchises**, **Continue watching** shows the next unseen release in each active series, with predicted ratings when available and viewing options for your selected country.
 
-**Discover → Watchlist** automatically ranks your entire watchlist by predicted stars, regardless of recommendation filters. Films without predictions stay visible at the bottom. The first lookup may take a while for large lists.
+**Discover → Watchlist** automatically ranks your entire watchlist by predicted stars, regardless of recommendation filters. The five highest-ranked films with predictions appear as posters. The remaining films follow in a table, with unscored titles at the bottom. The first lookup may take a while for large lists.
 
 With one to four related ratings, the estimated range extends half a star below and above the prediction, bounded by 0.5 and 5 stars.
 
@@ -80,7 +80,7 @@ On a personal device, **Remember this browser** allows updates for 30 days. Load
 1. Save a profile for each person.
 2. Open **Movie Night**. Enter your username or select **Use my loaded profile**. Enter one friend’s username for a pair, or separate several with commas for a group. Select **Load profiles**.
 3. Pairs open on **Compatibility** with shared favorites, rating differences and genre comparisons. Select **Create compatibility card** to preview a Story (1080 × 1920) or square PNG. Usernames are hidden unless you select **Show usernames**. The download matches the preview.
-4. Open **Find a movie** to review the shared watchlist, adjust filters and select **Find movie-night picks**. Groups go straight to this view. Scores and compatibility cards are for pairs only.
+4. Open **Find a movie** to review the shared watchlist, adjust filters and select **Find movie-night picks**. The shared watchlist shows up to five posters, followed by a table of the remaining titles. Groups go straight to this view. Scores and compatibility cards are for pairs only.
 
 Compatibility measures rating agreement across films you both rated. A match scores 100% and a 4½-star gap scores 0%, averaged across shared films. Below the score you’ll see shared favorites (both rated at least four stars) and the five biggest rating differences among the remaining films.
 
@@ -98,7 +98,7 @@ Film matching checks the title, original title and alternate names within one ye
 
 **Taste DNA** compares how often themes appear in films rated 4 stars or higher against all watched films with keyword data. It highlights up to three distinct themes with at least three favorites each. Each card shows how many films with that theme earned 4 stars or more, with two examples that appear only once.
 
-Select a highlighted date in **Viewing calendar** to see the films you logged. **Biggest rating differences with TMDB** compares your current rating per film with the TMDB average on a five-star scale.
+Select a highlighted date in **Viewing calendar** to see the films you logged. **Biggest rating differences with TMDB** shows your rating, the TMDB average on a five-star scale and the difference below each poster. A positive gap means you rated the film higher.
 
 Average rating, rating distribution, five-star favorites and TMDB comparisons use one current rating per film from ratings.csv. If the ratings file is missing, the latest rated diary entry for each film is used.
 

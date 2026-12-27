@@ -252,3 +252,21 @@ class PairingTests(unittest.TestCase):
         self.assertEqual(calls["movie/4"], 1)
         self.assertEqual(calls["movie/1"], 1)
         self.assertNotIn("responses", cache)
+
+    def test_shared_posters_leave_remaining_titles_in_table(self):
+        def render():
+            import streamlit as st
+            from pairing_ui import render_pairing
+            films = [dict(title=f"Film {i}", year=2020) for i in range(7)]
+            profile = {"watched": [], "watchlist": films}
+            st.session_state["movie_pair"] = {"names": ("a", "b", "c"), "records": [(profile, None)] * 3}
+            render_pairing("test")
+
+        with patch("pairing_ui.rated_movie", return_value={"poster_path": "/film.jpg"}) as lookup:
+            app = AppTest.from_function(render).run()
+            self.assertFalse(app.exception)
+            self.assertEqual(lookup.call_count, 5)
+            self.assertEqual(app.dataframe[0].value["Film"].tolist(), ["Film 5", "Film 6"])
+            strip = next(h.value for h in app.get("html") if "poster-strip" in h.value)
+            self.assertEqual(strip.count("w342/film.jpg"), 5)
+            self.assertNotIn("Film 5", strip)

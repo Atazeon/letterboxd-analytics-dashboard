@@ -13,7 +13,7 @@ class NavigationTests(TestCase):
         self.enterContext(patch.dict("os.environ", {"TMDB_API_KEY": "test"}))
         self.enterContext(patch("recommendation_ui.tmdb_get", return_value={}))
         self.enterContext(patch("recommendation_ui.match_history", return_value={}))
-        rows = [{"Film": "Arrival", "Predicted rating": 4, "Estimated range": None}]
+        rows = [{"Film": f"Film {i}", "Predicted rating": 4, "Estimated range": None} for i in range(7)]
         rank = self.enterContext(patch("recommendation_ui.rank_watchlist", return_value=rows))
         app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "dashboard.py")).run()
         next(b for b in app.button if b.label == "Try Atazeon’s example").click().run()
@@ -26,7 +26,10 @@ class NavigationTests(TestCase):
             next(c for c in app.get("button_group") if c.key == "discover_view").set_value(view).run()
             self.assertFalse(app.exception)
             if view == "Watchlist":
-                self.assertEqual(app.dataframe[0].value["Film"].tolist(), ["Arrival"])
+                self.assertEqual(app.dataframe[0].value["Film"].tolist(), ["Film 5", "Film 6"])
+                strip = next(h.value for h in app.get("html") if "poster-strip" in h.value)
+                self.assertEqual(strip.count("rewatch-title"), 5)
+                self.assertNotIn("Film 5", strip)
                 self.assertTrue(any("Random unwatched" in b.label for b in app.button))
                 self.assertEqual(next(c for c in app.selectbox if c.label == "Mood").value, "Comforting")
         rank.assert_called_once()
