@@ -249,7 +249,7 @@ def favorite_details(rated, api_key):
     return results
 
 
-def render_taste(favorites, diary):
+def render_taste(favorites):
     st.caption("Your favorites among films rated 4 stars or higher")
     cards = []
     for label, counts in taste_summary(favorites).items():
@@ -259,14 +259,24 @@ def render_taste(favorites, diary):
         )
         cards.append(f"<section><strong>{label}</strong>{lines or 'No matches yet'}</section>")
     st.html(summary_cards(cards))
-    if diary is not None:
-        days = diary["Watched Date"].dropna().dt.day_name().value_counts()
-        if not days.empty:
-            top = days[days == days.max()]
-            if len(top) == 1:
-                st.caption(f"You watch most often on {top.index[0]}s ({top.iloc[0]} of {days.sum()} dated entries).")
-            elif len(top) < 7:
-                st.caption(f"Most active days · {', '.join(top.index)} ({top.iloc[0]} each)")
+
+
+def render_top_weekday(diary):
+    if diary is None or diary.empty:
+        return
+    days = diary["Watched Date"].dropna().dt.day_name().value_counts()
+    top = days[days == days.max()]
+    if top.empty or len(top) == 7:
+        return
+    names = [f"{day}s" for day in top.index]
+    label = " and ".join(names) if len(names) <= 2 else ", ".join(names[:-1]) + " and " + names[-1]
+    total = days.sum()
+    count = f"{top.iloc[0]} of {total} dated {'entries' if total != 1 else 'entry'}"
+    if len(top) > 1:
+        count += " on each day"
+    st.html(summary_cards([
+        f"<section><strong>You watch most often on <b>{label}</b></strong>{count}</section>"
+    ], "top-weekday"))
 
 
 def render_gems(favorites, api_key):
@@ -412,7 +422,8 @@ def render_profile_insights(profile, diary, films, context, api_key):
     render_cinema_personality(films)
     favorites = load_favorites(profile, context, api_key)
     if favorites:
-        render_taste(favorites, diary)
+        render_taste(favorites)
+    render_top_weekday(diary)
     render_evolution(diary)
     ratings = compare_ratings(films)
     render_rating_personality(ratings)

@@ -3,13 +3,21 @@ from unittest.mock import patch
 
 import pandas as pd
 
-from diary_insights import calendar_html, movie_records, rating_gaps, taste_dna, viewing_chart
+from diary_insights import calendar_html, movie_records, rating_gaps, render_top_weekday, taste_dna, viewing_chart
 from pairing_ui import genre_averages, render_genres
 from saved_profile_ui import profile_changes
 from test_recommendations import film
 
 
 class InsightTests(unittest.TestCase):
+    @patch("diary_insights.st.html")
+    def test_weekday_card_highlights_top_days_and_ignores_missing_dates(self, html):
+        diary = pd.DataFrame({"Watched Date": pd.to_datetime(["2026-01-05", "2026-01-06", None, "2026-01-12"])})
+        render_top_weekday(diary)
+        self.assertIn("<b>Mondays</b></strong>2 of 3 dated entries", html.call_args.args[0])
+        render_top_weekday(diary.iloc[:3])
+        self.assertIn("Mondays and Tuesdays", html.call_args.args[0])
+
     def test_movie_records_keep_ties_and_use_only_dated_entries_for_streaks(self):
         films = pd.DataFrame({"Name": ["A", "B", "C"], "Year": [1960, 1960, 2024], "Runtime": [120, None, 120]})
         diary = pd.DataFrame({"Watched Date": pd.to_datetime([
