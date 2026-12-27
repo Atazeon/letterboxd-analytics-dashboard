@@ -19,11 +19,13 @@ class TasteTests(unittest.TestCase):
 
         with patch("diary_insights.rated_movie", side_effect=details):
             favorites = favorite_details(rated, "test")
-        groups = taste_summary(favorites)
-        self.assertEqual(groups["Decades"], {"1990s": 4})
-        self.assertEqual(groups["Genres"], {"Drama": 4})
-        self.assertEqual(sum(groups["Directors"].values()), 4)
         self.assertEqual([f["title"] for f in hidden_gems(favorites)], ["1", "2"])
+
+    def test_preferences_count_favorite_films_once_without_duplicate_directors(self):
+        import pandas as pd
+        films = pd.DataFrame({"Rating": [5, 4, 3, None], "Year": [1990, 1999, 2001, 2002],
+                              "Genres": ["Drama, Comedy", "Drama", "Horror", "Comedy"], "Views": [3, 1, 1, 2]})
+        self.assertEqual(taste_summary(films), {"Genres": {"Drama": 2, "Comedy": 1}, "Decades": {"1990s": 2}})
 
     def test_recency_popularity_and_trending(self):
         base = dict(id=1, rating=4, votes=123, popularity=9, release_date="2024-02-29", title="Quiet")
@@ -109,6 +111,9 @@ class TasteTests(unittest.TestCase):
         self.assertIn("Film 0 (5 ★)", observations["You rate horror higher"])
         self.assertIn("5.00 stars across 5 horror films", observations["You rate horror higher"])
         self.assertNotIn("Films you return to", observations)
+        distinct = dict(cinema_personality(films, {"Film 0", "Film 1"}))
+        self.assertNotIn("Film 0", distinct["You rate horror higher"])
+        self.assertIn("Film 2", distinct["You rate horror higher"])
 
     def test_rating_personality_uses_only_films_with_both_ratings(self):
         import pandas as pd

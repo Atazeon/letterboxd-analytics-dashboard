@@ -12,22 +12,23 @@
 }
 .st-key-app_header h1 { padding-block: .5rem; }
 .st-key-search_shortcut button { white-space: nowrap; }
-:is(.st-key-discover_view, .st-key-night_view) [role="radiogroup"] {
+:is(.st-key-discover_view, .st-key-night_view, .st-key-taste_view) [role="radiogroup"] {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: .4rem;
 }
-:is(.st-key-discover_view, .st-key-night_view) button[role="radio"] {
+:is(.st-key-discover_view, .st-key-night_view, .st-key-taste_view) button[role="radio"] {
     min-height: 44px;
     margin: 0;
     border-radius: .65rem;
 }
+.st-key-taste_view [role="radiogroup"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @media (min-width: 681px) {
     .st-key-discover_view [role="radiogroup"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
-@media (max-width: 380px) {
-    .st-key-discover_view button[role="radio"] { padding-inline: .15rem; }
-    .st-key-discover_view button p { font-size: .8rem; }
+@media (max-width: 420px) {
+    :is(.st-key-discover_view, .st-key-taste_view) button[role="radio"] { padding-inline: .15rem; }
+    :is(.st-key-discover_view, .st-key-taste_view) button p { font-size: .8rem; }
 }
 [data-testid="stBaseButton-primary"], [data-testid="stBaseButton-primaryFormSubmit"] {
     color: #10151c;

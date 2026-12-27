@@ -75,21 +75,25 @@ def country_map(stats):
 def render_world_cinema(films, profile, context, api_key, feedback_key):
     if films.empty:
         return
-    st.subheader("World cinema", anchor=False)
+    st.markdown("**World cinema**")
     countries = rankings(films, "Countries")
-    directors = rankings(films, "Directors")
-    actors = rankings(films, "Actors")
-    st.caption(f"{len(countries)} countries · {len(directors)} directors · {len(actors)} actors")
     if not countries.empty:
         country_map(countries)
+    st.markdown("**Leaderboards**")
     order, credits = st.columns(2)
-    sort = order.segmented_control("Rank by", ["Films watched", "Average rating"], default="Films watched", key="taste_sort", required=True)
-    role = credits.segmented_control("Credits", ["Directors", "Actors"], default="Directors", key="taste_role", required=True)
+    st.session_state.setdefault("taste_sort", "Films watched")
+    st.session_state.setdefault("taste_role", "Directors")
+    sort = order.segmented_control("Rank by", ["Films watched", "Average rating"], key="taste_sort", required=True)
+    role = credits.segmented_control("Credits", ["Directors", "Actors"], key="taste_role", required=True)
+    favorites = st.checkbox("Favorites only · 4 stars and up", key="taste_favorites")
+    selected = films[films["Rating"].ge(4)] if favorites else films
     if sort == "Average rating":
-        st.caption("At least three rated films per country, director or actor.")
-    for column, stats, label in zip(st.columns(2), (countries, actors if role == "Actors" else directors), ("Country", role[:-1])):
-        with column:
-            leaderboard(stats, label, sort == "Average rating")
+        st.caption("At least three rated films per country, director or actor in this selection.")
+    country_table, people_table = st.columns(2)
+    with country_table:
+        leaderboard(rankings(selected, "Countries") if favorites else countries, "Country", sort == "Average rating")
+    with people_table:
+        leaderboard(rankings(selected, role), role[:-1], sort == "Average rating")
     if not api_key or countries.empty or not profile["rated"]:
         return
     options = sorted(COUNTRIES.keys() - set(countries.index), key=COUNTRIES.get)

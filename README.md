@@ -15,7 +15,7 @@ Explore your viewing history, find your next film, or pick something to watch wi
 Use **Search** beside the title from any tab. Select **Back** to return to your previous view.
 
 - **Overview** groups charts, your most active weekday and the calendar under **Watching habits**. **Viewing achievements** brings milestones and records together above your favorites and most-watched films. Tap a rating under a most-watched film to see its viewing date. Select a year for diary-only statistics, or **All time** to include the full library.
-- **Your taste** compares average ratings and favorite genres by month, quarter or year and shows your taste profile, hidden gems and biggest rating differences with TMDB.
+- **Your taste** opens on **Personality** for your rating habits and Taste DNA. **Preferences** shows favorite genres and decades, World Cinema and leaderboards. **Evolution** compares viewing periods, highlights rating differences with TMDB and lists hidden gems.
 - **Discover** opens on **Recommendations**. Switch to **Search**, **Watchlist** or **Franchises** to look up movies, rank your list or manage series. **Continue watching** shows the next unseen release in each active series, with predicted ratings when available and viewing options for your selected country. Use **Not interested** or **Seen it** to hide picks in this browser.
 - **Movie Night** compares two saved profiles and recommends films for both of you.
 
@@ -68,7 +68,7 @@ Picks are ranked by how well they fit both people, and each card gives a reason 
 
 ZIP uploads stay in the current session unless you choose to save a profile. Saved profiles store the film data and diary dates needed by the app. The database stores no raw ZIPs, reviews, or unrelated account details.
 
-Under **Your taste**, **Cinema Personality** shows the genres, directors, and decades that appear most often among your films rated at least 4 stars, along with your busiest viewing days. **Hidden gems** includes favorites released at least six months ago with 1–999 TMDB votes and a TMDB popularity score below 10. Films on either of TMDB’s daily and weekly top 20 trending lists are excluded.
+In **Evolution**, choose month, quarter or year above the timeline. **Hidden gems** includes favorites released at least six months ago with 1–999 TMDB votes and a TMDB popularity score below 10. Films on either of TMDB’s daily and weekly top 20 trending lists are excluded.
 
 Film matching checks the title, original title and alternate names within one year of the Letterboxd year. When titles overlap, the app weighs the exact year, vote count, popularity and feature length. This helps when a festival premiere and wider release fall in different years. Search with a year to see nearby matches.
 
@@ -123,7 +123,7 @@ This product uses the TMDB API but is not endorsed or certified by TMDB.
 
 ### World cinema
 
-Open **Your taste** to explore production countries and director and actor credits across your watched library. Each distinct film counts once for each country, director and actor. The tables include the number of ratings behind each average. Ranking by average requires three rated films per country, director or actor.
+Open **Your taste → Preferences** to explore production countries, directors and actors. **Favorites only** limits both leaderboards to films you rated at least 4 stars. The map and country discovery always use your full watched library. Each distinct film counts once for each country, director and actor. The tables include the number of ratings behind each average. Ranking by average requires three rated films per country, director or actor.
 
 Choose a country outside the matched library for personalized recommendations. Missing country credits can affect which countries appear unexplored. The map uses [World Atlas](https://github.com/topojson/world-atlas) boundaries from Natural Earth. The tables include smaller territories omitted from the map.
 

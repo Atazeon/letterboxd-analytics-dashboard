@@ -40,16 +40,6 @@ def rating_personality(rated):
     return count, len(rated), gap, label
 
 
-def render_rating_personality(films):
-    st.subheader("Rating Personality", anchor=False)
-    matched, total, gap, label = rating_personality(films)
-    if label is None:
-        st.caption(f"At least 10 films need both ratings. {matched} of your {total} rated films have a TMDB average.")
-        return
-    st.html(f'<div class="taste-summary"><section><strong>{label}</strong>'
-            f'<b>{gap:+.2f} stars</b> compared with TMDB across {matched} of your {total} rated films.</section></div>')
-
-
 def render_gaps(frame):
     films = rating_gaps(frame)
     if films.empty:
@@ -207,13 +197,11 @@ def render_calendar(frame):
     st.html(calendar_html(frame, int(year)))
 
 
-def taste_summary(favorites):
-    groups = {"Genres": Counter(), "Directors": Counter(), "Decades": Counter()}
-    for film in favorites:
-        groups["Genres"].update(film["genres"])
-        groups["Directors"].update(film["directors"])
-        groups["Decades"][f"{film['year'] // 10 * 10}s"] += 1
-    return groups
+def taste_summary(films):
+    favorites = films[films["Rating"].ge(4)]
+    genres = favorites["Genres"].dropna().str.split(", ").explode().dropna()
+    decades = (favorites["Year"].dropna() // 10 * 10).astype(int).astype(str) + "s"
+    return {"Genres": Counter(genres), "Decades": Counter(decades)}
 
 
 def hidden_gems(favorites, trending=(), today=None):
@@ -239,8 +227,6 @@ def favorite_details(rated, api_key):
     for film, data in zip(favorites, parallel_lookup(lookup, favorites)):
         results.append({
             **film,
-            "genres": {g["name"] for g in data.get("genres", [])},
-            "directors": {p["name"] for p in data.get("credits", {}).get("crew", []) if p["job"] == "Director"},
             "id": data.get("id"),
             "release_date": data.get("release_date"),
             "popularity": data.get("popularity"),
@@ -249,10 +235,12 @@ def favorite_details(rated, api_key):
     return results
 
 
-def render_taste(favorites):
-    st.caption("Your favorites among films rated 4 stars or higher")
+def render_taste(films):
+    if not films["Rating"].ge(4).any():
+        return
+    st.markdown("**Favorites · 4 stars and up**")
     cards = []
-    for label, counts in taste_summary(favorites).items():
+    for label, counts in taste_summary(films).items():
         lines = "".join(
             f"<div><span>{escape(name)}</span><b>{count}</b></div>"
             for name, count in sorted(counts.items(), key=lambda pair: (-pair[1], pair[0]))[:3]
@@ -280,7 +268,6 @@ def render_top_weekday(diary):
 
 
 def render_gems(favorites, api_key):
-    st.caption("Lesser-known films you rated 4 stars or higher.")
     try:
         trending = {m["id"] for period in ("day", "week")
                     for m in tmdb_get(f"trending/movie/{period}", api_key)["results"]}
@@ -300,7 +287,7 @@ def render_gems(favorites, api_key):
         <tbody>{rows}</tbody></table></div>""")
 
 
-def cinema_personality(films):
+def cinema_personality(films, excluded=()):
     rated = films.dropna(subset=["Rating"])
     if len(rated) < 10:
         return []
@@ -308,10 +295,8 @@ def cinema_personality(films):
     highlights = rated[rated["Rating"].ge(4)]
     observations = []
     if not highlights.empty:
-        examples = highlights.sort_values("Rating", ascending=False, kind="stable").head(3)
-        titles = ", ".join(f"{row.Name} ({row.Rating:g} ★)" for row in examples.itertuples())
         observations.append(("Films you rated highly",
-                             f"You gave {len(highlights)} of {len(rated)} films at least 4 stars. Examples include {titles}."))
+                             f"You gave {len(highlights)} of {len(rated)} films 4 stars or more."))
 
     genres = rated.assign(Genre=rated["Genres"].str.split(", ")).explode("Genre").dropna(subset=["Genre"])
     if genres["Genre"].nunique() >= 2:
@@ -321,11 +306,12 @@ def cinema_personality(films):
             other = rated.loc[~rated.index.isin(genres.index[genres["Genre"].eq(genre)]) & rated["Genres"].notna()]
             if len(other) < 5 or row["mean"] - other["Rating"].mean() < 0.5:
                 continue
-            examples = genres[genres["Genre"].eq(genre)].sort_values("Rating", ascending=False, kind="stable").head(2)
+            examples = genres[genres["Genre"].eq(genre) & ~genres["Name"].isin(excluded)].sort_values("Rating", ascending=False, kind="stable").head(2)
             titles = ", ".join(f"{film.Name} ({film.Rating:g} ★)" for film in examples.itertuples())
+            detail = f" Examples include {titles}." if titles else ""
             observations.append((f"You rate {genre.lower()} higher",
                                  f"You averaged {row['mean']:.2f} stars across {int(row['size'])} {genre.lower()} films "
-                                 f"and {other['Rating'].mean():.2f} across {len(other)} films outside that genre. Examples include {titles}."))
+                                 f"and {other['Rating'].mean():.2f} across {len(other)} films outside that genre.{detail}"))
             break
 
     return observations
@@ -378,18 +364,22 @@ def taste_dna(films):
 
 
 def render_cinema_personality(films):
-    st.subheader("Cinema Personality", anchor=False)
+    st.subheader("Your cinema personality", anchor=False)
     if films["Rating"].count() < 10:
         st.caption("Rate at least 10 different films to see patterns in your ratings.")
         return
-    observations = cinema_personality(films)
-    if not observations:
-        st.caption("There’s no clear pattern in your highest ratings or genres yet.")
-        return
-    cards = (f"<section><strong>{escape(heading)}</strong>{escape(description)}</section>"
-                    for heading, description in observations)
-    st.html(summary_cards(cards, "personality"))
     patterns = taste_dna(films)
+    used = {title for _, _, _, titles in patterns for title in titles}
+    observations = cinema_personality(films, used)
+    matched, _, gap, label = rating_personality(compare_ratings(films))
+    if label:
+        observations.append((f"Rating personality · {label}", f"{gap:+.2f} stars compared with TMDB across {matched} films."))
+    if observations:
+        cards = (f"<section><strong>{escape(heading)}</strong>{escape(description)}</section>"
+                 for heading, description in observations)
+        st.html(summary_cards(cards, "personality"))
+    if not label:
+        st.caption(f"Rating personality needs 10 films with TMDB averages. You have {matched}.")
     if patterns:
         st.markdown("**Taste DNA**")
         cards = (f"<section><strong>{escape(theme.title())}</strong>"
@@ -413,23 +403,19 @@ def load_favorites(profile, context, api_key):
             st.warning(str(error))
             return
     if not saved[1]:
-        st.caption("Rate a film at least 4 stars to see favorite genres, directors and hidden gems.")
+        st.caption("Rate a film at least 4 stars to see hidden gems.")
         return
     return saved[1]
 
 
-def render_profile_insights(profile, diary, films, context, api_key):
-    render_cinema_personality(films)
+def render_evolution(diary, films, profile, context, api_key):
+    st.subheader("Your evolution", anchor=False)
+    render_timeline(diary)
+    st.markdown("**Biggest rating differences with TMDB**")
+    render_gaps(compare_ratings(films))
+    st.markdown("**Hidden gems**")
     favorites = load_favorites(profile, context, api_key)
     if favorites:
-        render_taste(favorites)
-    render_evolution(diary)
-    ratings = compare_ratings(films)
-    render_rating_personality(ratings)
-    st.markdown("**Biggest rating differences with TMDB**")
-    render_gaps(ratings)
-    if favorites:
-        st.subheader("Hidden gems", anchor=False)
         render_gems(favorites, api_key)
 
 
@@ -470,15 +456,17 @@ def taste_timeline(rows):
     return f'<div class="taste-timeline">{"".join(cards)}</div>'
 
 
-def render_evolution(diary):
+def render_timeline(diary):
     dates = diary["Watched Date"].dropna()
+    st.markdown("**Taste over time**")
     if dates.dt.to_period("M").nunique() < 2:
+        st.caption("Log films in two different months to see your timeline.")
         return
     options = {"Month": "M", "Quarter": "Q", "Year": "Y"}
     periods = [name for name, freq in options.items() if dates.dt.to_period(freq).nunique() >= 2]
     default = "Year" if dates.dt.year.nunique() >= 4 else "Quarter" if "Quarter" in periods else "Month"
-    st.subheader("Taste over time", anchor=False)
     if len(periods) > 1:
-        default = st.segmented_control("Group viewings by", periods, default=default, required=True, key="taste_period",
+        st.session_state.setdefault("taste_period", default)
+        default = st.segmented_control("Group viewings by", periods, required=True, key="taste_period",
                                        label_visibility="collapsed")
     st.html(taste_timeline(taste_periods(diary, options[default])))

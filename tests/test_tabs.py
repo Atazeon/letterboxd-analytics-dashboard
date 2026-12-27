@@ -56,19 +56,31 @@ class NavigationTests(TestCase):
         self.enterContext(patch("movie_metadata.fetch_movie_metadata", return_value={"Actors": '{"1":"Alex"}', "Keywords": "[]"}))
         app.session_state["dashboard_tabs"] = "Your taste"
         app.run()
-        self.assertEqual([h.value for h in app.tabs[1].subheader],
-                         ["Cinema Personality", "Taste over time", "Rating Personality", "Hidden gems", "World cinema"])
+        def control(key):
+            return next(c for c in app.get("button_group") if c.key == key)
+
+        self.assertEqual([h.value for h in app.tabs[1].subheader], ["Your cinema personality"])
         self.assertFalse(app.tabs[1].expander)
-        next(control for control in app.get("button_group") if control.label == "Credits").set_value("Actors").run()
+        self.assertFalse(app.dataframe)
+        control("taste_view").set_value("Preferences").run()
+        control("taste_role").set_value("Actors").run()
         self.assertFalse(app.exception)
-        self.assertTrue(any("Actor" in table.value.columns for table in app.dataframe))
-        self.assertEqual(app.get("button_group")[0].value, "Quarter")
+        actors = next(table.value for table in app.dataframe if "Actor" in table.value.columns)
+        app.checkbox(key="taste_favorites").check().run()
+        favorites_table = next(table.value for table in app.dataframe if "Actor" in table.value.columns)
+        self.assertLess(favorites_table.iloc[0]["Films"], actors.iloc[0]["Films"])
+        details.assert_not_called()
+        control("taste_view").set_value("Evolution").run()
+        self.assertEqual(control("taste_period").value, "Quarter")
         dates = pd.to_datetime(pd.read_csv(Path(__file__).resolve().parents[1] / "diary.csv")["Watched Date"])
         for period, frequency in [("Month", "M"), ("Year", "Y"), ("Quarter", "Q")]:
             expected = dates.dt.to_period(frequency).nunique()
-            app.get("button_group")[0].set_value(period).run()
+            control("taste_period").set_value(period).run()
             timeline = next(block.value for block in app.get("html") if 'class="taste-timeline"' in block.value)
             self.assertEqual(timeline.count('class="taste-period"'), expected)
+        control("taste_view").set_value("Preferences").run()
+        self.assertTrue(app.checkbox(key="taste_favorites").value)
+        self.assertEqual(control("taste_role").value, "Actors")
         app.session_state["dashboard_tabs"] = "Movie Night"
         app.run()
         self.assertTrue(any(b.label == "Load both profiles" for b in app.tabs[3].button))

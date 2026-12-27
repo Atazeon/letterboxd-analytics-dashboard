@@ -8,7 +8,7 @@ from dotenv import load_dotenv
 
 from app_settings import setting
 from diary_data import diary_films, METADATA_COLUMNS, add_known_metadata, film_library, normalize_diary, read_export
-from diary_insights import viewing_chart, render_movie_records, render_calendar, render_top_weekday, render_posters, render_profile_insights
+from diary_insights import viewing_chart, render_movie_records, render_calendar, render_top_weekday, render_posters, render_cinema_personality, render_taste, render_evolution
 from export_profile import read_profile
 from franchise_tracker import render_franchises
 from recommendation_feedback import read_feedback
@@ -369,8 +369,17 @@ if overview.open:
 
 if taste.open:
     with taste:
-        render_profile_insights(profile, df, films, context, api_key)
-        render_world_cinema(films, profile, context, api_key, feedback_key)
+        st.session_state.setdefault("taste_view", "Personality")
+        view = st.segmented_control("Your taste view", ["Personality", "Preferences", "Evolution"],
+                                    required=True, key="taste_view", label_visibility="collapsed", width="stretch")
+        if view == "Personality":
+            render_cinema_personality(films)
+        elif view == "Preferences":
+            st.subheader("Your preferences", anchor=False)
+            render_taste(films)
+            render_world_cinema(films, profile, context, api_key, feedback_key)
+        else:
+            render_evolution(diary=df, films=films, profile=profile, context=context, api_key=api_key)
 
 if discover.open:
     with discover:
