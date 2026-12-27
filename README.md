@@ -23,7 +23,7 @@ Use **Search** beside the title to look up a film from any tab. Select **Back** 
 
 ### Overview
 
-Choose **All time** for your full library or select a year for dated diary entries. Tap a rating under a most-watched film to see its viewing date. Under **All diary entries**, turn on **Interactive view** to search, sort or download the table.
+Choose **All time** for your full library or select a year for dated diary entries. Tap a rating under a most-watched film to see its viewing date. **All diary entries** shows each viewing in the selected period.
 
 For a shareable recap, choose a period under **Film Wrapped** and select **Create a Story**. Its dates are independent of the Overview filter.
 

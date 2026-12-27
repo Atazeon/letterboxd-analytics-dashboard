@@ -364,16 +364,12 @@ if overview.open:
         if not df.empty:
             st.subheader("All diary entries", anchor=False)
             st.caption("1 diary entry" if len(df) == 1 else f"{len(df):,} diary entries")
-            entries = df[["Name", "Year", "Rating", "Watched Date"]]
-            if st.toggle("Interactive view", key="overview_interactive", help="Search, sort, download or open the diary in full screen."):
-                st.dataframe(entries, hide_index=True, width="stretch")
-            else:
-                display = entries.copy()
-                display["Year"] = entries["Year"].astype("string")
-                display["Rating"] = entries["Rating"].map(lambda value: f"{value:g} ★", na_action="ignore")
-                display["Watched Date"] = entries["Watched Date"].dt.strftime("%Y-%m-%d")
-                table = display.fillna("—").to_html(index=False, border=0, classes="film-table")
-                st.html(f'<div class="diary-table">{table}</div>')
+            display = df[["Name", "Year", "Rating", "Watched Date"]].copy()
+            display["Year"] = display["Year"].astype("string")
+            display["Rating"] = display["Rating"].map(lambda value: f"{value:g} ★", na_action="ignore")
+            display["Watched Date"] = display["Watched Date"].dt.strftime("%Y-%m-%d")
+            table = display.fillna("—").to_html(index=False, border=0, classes="film-table")
+            st.html(f'<div class="diary-table">{table}</div>')
 
         if source != "example" and api_key:
             review_matches(library, profile, api_key, context, store,

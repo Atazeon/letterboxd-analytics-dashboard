@@ -80,5 +80,5 @@ class MatchTests(TestCase):
         self.assertTrue(any("Wednesdays and Thursdays" in block and "1 of 2" in block for block in blocks))
         self.assertTrue(any("4.0 of 50" in block and "1 of 50" in block for block in blocks))
         self.assertTrue(any("Longest streak" in block and "2 days" in block for block in blocks))
-        next(t for t in app.toggle if t.label == "Interactive view").set_value(True).run()
-        self.assertEqual(len(app.dataframe[0].value), 2)
+        table = next(block for block in blocks if 'class="diary-table"' in block)
+        self.assertEqual(table.split("<tbody>")[1].count("<tr>"), 2)
