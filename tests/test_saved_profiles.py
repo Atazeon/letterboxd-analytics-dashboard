@@ -149,3 +149,42 @@ class SavedProfileTests(unittest.TestCase):
             app.session_state["dashboard_tabs"] = "Discover"
             app.run()
             self.assertTrue(any(button.label == "Find recommendations" for button in app.button))
+
+    def test_returning_viewer_can_forget_without_owner_access(self):
+        from datetime import datetime, timezone
+        from streamlit.testing.v1 import AppTest
+
+        store = MagicMock()
+        store.load.return_value = ({"rated": [], "watched": [], "watchlist": []}, datetime.now(timezone.utc))
+        with patch("saved_profile_ui.profile_store", return_value=store), patch(
+            "saved_profile_ui.profile_memory", return_value={"username": "Alex"}
+        ) as memory:
+            app = AppTest.from_file("../dashboard.py").run()
+            self.assertFalse(app.exception)
+            self.assertEqual(app.session_state["diary_source"], ("saved", "alex"))
+            self.assertNotIn("browser_alex", app.session_state)
+            app.session_state["browser_sam"] = "old credential"
+            next(b for b in app.button if b.label == "Forget this device").click().run()
+            self.assertFalse(app.exception)
+            self.assertNotIn("diary_source", app.session_state)
+            self.assertNotIn("browser_sam", app.session_state)
+            self.assertEqual(memory.call_args.kwargs["data"]["action"], "forget")
+            app.run()
+            self.assertNotIn("diary_source", app.session_state)
+            store.load.assert_called_once()
+
+    def test_unavailable_remembered_profile_returns_to_opening_screen(self):
+        import psycopg
+        from streamlit.testing.v1 import AppTest
+
+        store = MagicMock()
+        store.load.side_effect = [None, psycopg.Error("private details")]
+        with patch("saved_profile_ui.profile_store", return_value=store), patch(
+            "saved_profile_ui.profile_memory", return_value={"username": "alex"}
+        ) as memory:
+            for _ in range(2):
+                app = AppTest.from_file("../dashboard.py").run()
+                self.assertFalse(app.exception)
+                self.assertNotIn("diary_source", app.session_state)
+                self.assertTrue(any(h.value == "Open your diary" for h in app.subheader))
+                self.assertEqual(memory.call_args.kwargs["data"]["action"], "clear")

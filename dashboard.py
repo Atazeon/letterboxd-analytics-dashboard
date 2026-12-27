@@ -22,7 +22,7 @@ from pairing_ui import render_pairing
 from recommendation_ui import render_recommendations, render_watchlist_ranking, watchlist_picker
 from saved_profiles import export_identity
 from streaming_preferences import sync_streaming_preferences
-from saved_profile_ui import manage_profile, offer_save_profile, profile_store, render_profile_summary
+from saved_profile_ui import clear_last_profile, forget_device, profile_memory, sync_profile_memory, manage_profile, offer_save_profile, profile_store, render_profile_summary
 
 load_dotenv(Path(__file__).with_name(".env"))
 
@@ -59,6 +59,7 @@ def reset_views():
             st.session_state.pop(key)
 
 
+sync_profile_memory()
 opened = "diary_source" in st.session_state
 searching = st.session_state.get("dashboard_tabs") == "Discover" and st.session_state.get("discover_view") == "Search"
 with st.container(horizontal=True, vertical_alignment="center", key="app_header"):
@@ -67,6 +68,8 @@ with st.container(horizontal=True, vertical_alignment="center", key="app_header"
         st.button("Back" if searching else "Search", key="search_shortcut", on_click=search_shortcut,
                   icon=":material/arrow_back:" if searching else ":material/search:")
 
+if error := st.session_state.pop("profile_error", None):
+    st.warning(error)
 if notice := st.session_state.pop("profile_notice", None):
     st.success(notice)
 if st.session_state.get("matcher_version") != 5:
@@ -180,6 +183,10 @@ if try_example or submitted:
 
 st.session_state.pop("export_location", None)
 selection = st.session_state.get("diary_source")
+if st.session_state.get("last_profile") or (selection and selection[0] == "saved"):
+    st.button("Forget this device", type="tertiary", on_click=forget_device,
+              help="Clear the last username and verified update access in this browser.")
+
 api_key = setting("TMDB_API_KEY")
 if selection is None:
     with st.expander("Movie Night · Find a film together"):
@@ -209,14 +216,12 @@ try:
         st.caption("Example profile · Atazeon")
     elif source == "saved":
         if store is None:
-            st.error("Saved profiles are unavailable right now.")
-            st.stop()
+            raise ValueError("Saved profiles are unavailable right now.")
         username = selection[1]
         feedback_key = "profile-" + username.lower()
         saved = store.load(username, get=lookup)
         if saved is None:
-            st.info("No saved profile for that username.")
-            st.stop()
+            raise ValueError("No saved profile for that username.")
         profile, updated = saved
         context = f"saved-{username.lower()}-{updated.isoformat()}"
         diary = profile.get("diary")
@@ -227,6 +232,9 @@ try:
             st.caption("Showing Atazeon’s example diary alongside the saved profile.")
         else:
             st.info("This older profile has recommendations. Upload a fresh ZIP and save it to add diary charts.")
+        if username.lower() != st.session_state.get("last_profile"):
+            st.session_state["last_profile"] = username.lower()
+            profile_memory(data={"action": "save", "username": username.lower()}, key="profile_load")
         render_profile_summary(username, profile, updated)
         manage_profile(store, username, updated)
     else:
@@ -242,11 +250,15 @@ try:
         st.session_state["export_location"] = identity.location
         feedback_key = "profile-" + identity.username if identity.username else "upload-" + context
         offer_save_profile(store, identity, profile, df, context, filename, get=lookup)
-except ValueError as error:
-    st.error(str(error))
-    st.stop()
-except psycopg.Error:
-    st.error("Could not load the saved profile. Try again shortly.")
+except (ValueError, psycopg.Error) as error:
+    message = str(error) if isinstance(error, ValueError) else "Could not load the saved profile. Try again shortly."
+    if source == "saved":
+        st.session_state["profile_error"] = message
+        if selection[1].lower() == st.session_state.get("last_profile"):
+            clear_last_profile()
+        st.session_state.pop("diary_source", None)
+        st.rerun()
+    st.error(message)
     st.stop()
 
 if df is None:

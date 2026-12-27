@@ -10,6 +10,59 @@ from movie_metadata import title_key, use_movie_cache
 from saved_profiles import ProfileStore, export_timestamp, older_export_warning, username_key
 
 
+profile_memory = st.components.v2.component(
+    "last_profile",
+    js="""
+    export default function ({data, setStateValue}) {
+        const key = "letterboxd-analytics:last-profile";
+        try {
+            if (data.action === "read") {
+                const name = localStorage.getItem(key);
+                if (name) setStateValue("username", name);
+            } else if (data.action === "save") {
+                localStorage.setItem(key, data.username);
+            } else {
+                localStorage.removeItem(key);
+                if (data.action === "forget") {
+                    for (const item of Object.keys(localStorage)) {
+                        if (item.startsWith("letterboxd-analytics:device:")) localStorage.removeItem(item);
+                    }
+                }
+            }
+        } catch {}
+    }
+    """,
+)
+
+
+def sync_profile_memory():
+    state = st.session_state
+    action = state.pop("profile_memory_action", None)
+    if action:
+        profile_memory(data={"action": action, "username": state.get("last_profile")}, key="profile_write")
+    elif "diary_source" not in state and "last_profile" not in state:
+        name = profile_memory(data={"action": "read"}, key="profile_read", on_username_change=lambda: None).get("username")
+        if isinstance(name, str) and name:
+            try:
+                state["last_profile"] = username_key(name)
+                state["diary_source"] = ("saved", state["last_profile"])
+            except ValueError:
+                clear_last_profile()
+
+
+def clear_last_profile():
+    st.session_state["last_profile"] = None
+    st.session_state["profile_memory_action"] = "clear"
+    st.session_state.pop("diary_source", None)
+    st.rerun()
+
+
+def forget_device():
+    st.session_state.clear()
+    st.session_state["last_profile"] = None
+    st.session_state["profile_memory_action"] = "forget"
+
+
 @st.cache_resource
 def open_verified_store(url):
     store = ProfileStore(url)
@@ -135,6 +188,8 @@ def offer_save_profile(store, account, profile, diary, context, filename, get=No
             )
             if username in st.session_state.get("movie_pair", {}).get("names", ()):
                 st.session_state.pop("movie_pair")
+            st.session_state["last_profile"] = username
+            st.session_state["profile_memory_action"] = "save"
             st.session_state["undo_profile_save"] = (username, updated, context)
             st.session_state["can_undo"] = previous is not None
             st.rerun()
@@ -184,6 +239,8 @@ def manage_profile(store, username, version):
             st.session_state.pop("movie_pair", None)
             st.session_state.pop("undo_profile_save", None)
             if not new:
+                st.session_state["last_profile"] = None
+                st.session_state["profile_memory_action"] = "clear"
                 st.session_state.pop("diary_source", None)
                 st.session_state.pop("recommendations", None)
                 st.session_state.pop("prediction_history", None)
