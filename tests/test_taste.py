@@ -31,6 +31,32 @@ class TasteTests(unittest.TestCase):
                    dict(base, release_date=None), dict(base, popularity=None), dict(base, rating=3.5)]
         self.assertEqual(hidden_gems(entries, {2}, date(2024, 8, 31)), [base])
 
+    def test_comforting_is_quieter_than_feel_good(self):
+        comedy = movie(1, "Comedy", genre=35)
+        self.assertFalse(matches_mood(comedy, "Comforting"))
+        comedy["keywords"] = {"keywords": [{"name": "slice of life"}]}
+        self.assertTrue(matches_mood(comedy, "Comforting"))
+        comedy["genres"].append({"id": 28})
+        self.assertFalse(matches_mood(comedy, "Comforting"))
+
+    def test_similar_picks_use_only_unseen_related_titles_in_prediction_order(self):
+        films = {i: movie(i, str(i), genre=i % 2 + 1, director=i % 2 + 1) for i in range(1, 11)}
+        profile = {"rated": [film("1", rating=5), film("2", rating=1)],
+                   "watched": [film("4")], "watchlist": []}
+
+        def get(path, **params):
+            if path == "movie/3":
+                return {"similar": {"results": list(films.values())[:8]},
+                        "recommendations": {"results": [films[8], films[9]]}}
+            return films[int(path.split("/")[1])]
+
+        with patch("recommendations.rated_movie", side_effect=lambda title, *_: films[int(title)]):
+            result = recommend(profile, get, similar=(3, "Seed"), candidate_pool=True,
+                               dismissed_ids={5}, allow_rewatches=True)
+        ids = [m["id"] for m in result["movies"]]
+        self.assertEqual(set(ids), {6, 7, 8, 9})
+        self.assertEqual(set(ids[:2]), {7, 9})
+
     def test_mood_uses_genres_exclusions_and_keywords(self):
         self.assertTrue(matches_mood(movie(1, "A", genre=35), "Feel-good"))
         self.assertTrue(matches_mood(movie(1, "A", genre=53), "Suspenseful"))

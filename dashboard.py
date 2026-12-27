@@ -339,9 +339,9 @@ if taste.open:
 
 if discover.open:
     with discover:
-        render_movie_search(profile, context, api_key)
+        similar = render_movie_search(profile, context, api_key)
         dismissed = read_feedback(feedback_key)
-        render_recommendations(profile, context, api_key, feedback_key, dismissed)
+        render_recommendations(profile, context, api_key, feedback_key, dismissed, similar)
         render_watchlist_ranking(profile, context, api_key)
         render_continue_watching(profile, context, api_key, feedback_key, dismissed)
 

@@ -126,6 +126,12 @@ class MovieSearchTests(TestCase):
             next(box for box in app.selectbox if box.label == "Search results").select(2).run()
             self.assertFalse(app.exception)
             self.assertTrue(any("Dune (1984)" in h.value for h in app.get("html")))
+            next(t for t in app.toggle if t.label == "Find similar films").set_value(True).run()
+            self.assertTrue(any(h.value == "Films like Dune (1984)" for h in app.subheader))
+            self.assertFalse(any(c.label == "Allow rewatches" for c in app.checkbox))
+            with patch("recommendation_ui.recommend", return_value={"movies": [], "notes": []}) as picks:
+                next(b for b in app.button if b.label == "Show similar films").click().run()
+                self.assertEqual(picks.call_args.kwargs["similar"], (2, "Dune (1984)"))
             load.assert_called_once()
             search("Missing")
             self.assertTrue(any("No films found" in m.value for m in app.info))

@@ -365,8 +365,8 @@ def watchlist_picker(profile, api_key, settings, dismissed):
         st.html(f'<div class="search-result">{card}</div>')
 
 
-def render_recommendations(profile, context, api_key, feedback_key, dismissed):
-    st.subheader("Find your next movie", anchor=False)
+def render_recommendations(profile, context, api_key, feedback_key, dismissed, similar=None):
+    st.subheader(f"Films like {similar[1]}" if similar else "Find your next movie", anchor=False)
     if not context.startswith("saved-"):
         st.caption(f"Rated films: {len(profile['rated'])} · Watched films: {len(profile['watched'])} · Watchlist: {len(profile['watchlist'])}")
     if dismissed:
@@ -388,11 +388,12 @@ def render_recommendations(profile, context, api_key, feedback_key, dismissed):
         watchlist_only = bool(profile["watchlist"]) and watchlist_filter == "Watchlist only"
         exclude_watchlist = bool(profile["watchlist"]) and watchlist_filter == "Exclude watchlist films"
         region, services, include_free = streaming_filters(api_key, "recommendation_watch_region")
-        allow_rewatches = st.checkbox("Allow rewatches", key=f"filter_rewatch_{context}")
-        submitted = st.button("Find recommendations", type="primary", width="stretch")
+        allow_rewatches = not similar and st.checkbox("Allow rewatches", key=f"filter_rewatch_{context}")
+        submitted = st.button("Show similar films" if similar else "Find recommendations", type="primary", width="stretch")
     settings = (context, age_rating, mood, watchlist_filter, allow_rewatches, region, services, include_free)
-    if profile["watchlist"] and not exclude_watchlist:
+    if not similar and profile["watchlist"] and not exclude_watchlist:
         watchlist_picker(profile, api_key, settings, dismissed)
+    settings += (similar,)
     if submitted:
         st.session_state.pop("recommendations", None)
         if not api_key:
@@ -405,7 +406,7 @@ def render_recommendations(profile, context, api_key, feedback_key, dismissed):
                 lambda path, **params: tmdb_get(path, api_key, **params),
                 max_age_rating=None if age_rating == "Any rating" else age_rating, watchlist_only=watchlist_only, allow_rewatches=allow_rewatches,
                 progress=progress_reporter(progress), exclude_watchlist=exclude_watchlist, candidate_pool=True, dismissed_ids=dismissed,
-                streaming_region=region if services or include_free else None, mood=mood,
+                streaming_region=region if services or include_free else None, mood=mood, similar=similar,
             )
         except MetadataError as error:
             st.warning(str(error))
@@ -417,7 +418,7 @@ def render_recommendations(profile, context, api_key, feedback_key, dismissed):
         if history:
             st.session_state["prediction_history"] = (context, history)
         st.session_state["recommendations"] = {
-            "settings": settings, "result": result, "services": services, "include_free": include_free,
+            "settings": settings, "result": result, "similar": similar, "services": services, "include_free": include_free,
         }
     saved = st.session_state.get("recommendations", {})
     if saved.get("settings") != settings:
@@ -446,7 +447,7 @@ def render_movie_batches(saved, watched_films, api_key, context, feedback_key=No
         shown = []
         batches = []
         for _ in range(max(1, len(saved.get("batches", [])))):
-            batch = recommendation_batch(movies, shown)
+            batch = recommendation_batch(movies, shown, ranked=bool(saved.get("similar")))
             if not batch:
                 break
             batches.append(batch)
@@ -463,7 +464,7 @@ def render_movie_batches(saved, watched_films, api_key, context, feedback_key=No
     if rentals:
         st.caption("Rental options are included in these picks.")
     shown = [movie for batch in batches for movie in batch]
-    next_batch = recommendation_batch(movies, shown)
+    next_batch = recommendation_batch(movies, shown, ranked=bool(saved.get("similar")))
 
     watched = watched_index(watched_films) if watched_films is not None else None
     histories = result.get("histories", {})

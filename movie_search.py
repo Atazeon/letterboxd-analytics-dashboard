@@ -43,7 +43,6 @@ def predicted_card(movie_id, profile, context, api_key, get, series=None):
     return movie_card(movie, None, api_key, region, prediction=prediction), prediction.stars
 
 
-@st.fragment
 def render_movie_search(profile, context, api_key):
     def get(path, **params):
         return tmdb_get(path, api_key, **params)
@@ -76,5 +75,7 @@ def render_movie_search(profile, context, api_key):
             movie_id = st.selectbox("Search results", list(options), format_func=options.get, key=f"result_{context}_{query}")
         card, _ = predicted_card(movie_id, profile, context, api_key, get)
         st.html(f'<div class="search-result">{card}</div>')
+        if st.toggle("Find similar films", key=f"similar_{context}_{movie_id}"):
+            return movie_id, re.sub(r" · \d+ min$", "", options[movie_id])
     except MetadataError as error:
         st.warning(str(error))

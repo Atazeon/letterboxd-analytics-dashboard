@@ -177,6 +177,8 @@ def is_superhero_movie(movie):
 
 
 MOODS = {
+    "Comforting": ({10751, 10749, 16}, {27, 28, 53, 80, 10752, 9648, 12},
+                   {"slice of life", "cozy", "heartwarming", "small town", "baking", "cooking", "gentle"}),
     "Feel-good": ({35, 10751, 10402}, {27, 28, 53, 80, 10752, 9648}, {"feel-good", "uplifting", "heartwarming"}),
     "Suspenseful": ({53, 9648, 27}, {35, 10751}, {"suspense", "tension", "psychological thriller"}),
     "Emotional": ({18, 10749}, {28, 27, 53, 80}, {"grief", "loss", "tearjerker", "coming of age"}),
@@ -190,8 +192,12 @@ def matches_mood(movie, mood):
     include, exclude, terms = MOODS[mood]
     genres = {g["id"] for g in movie.get("genres", [])}
     keywords = {k["name"].casefold() for k in movie.get("keywords", {}).get("keywords", [])}
-    if mood == "Feel-good" and (is_superhero_movie(movie) or keywords & {"dark comedy", "black comedy", "tragedy"}):
+    if mood in ("Feel-good", "Comforting") and (is_superhero_movie(movie) or keywords & {"dark comedy", "black comedy", "tragedy"}):
         return False
+    if mood == "Comforting":
+        if genres & exclude or keywords & {"violence", "murder", "death", "grief", "revenge", "bullying"}:
+            return False
+        return bool(terms & keywords or (10751 in genres and genres & {16, 35}))
     return bool(terms & keywords or (genres & include and not genres & exclude))
 
 
@@ -266,7 +272,7 @@ def rank_movies(candidates, rated_movies, mean_rating, source_links, watchlist_i
     for movie in candidates:
         release = movie.get("release_date", "")
         try:
-            release_day = date.fromisoformat(release)
+            release_day = date.fromisoformat(release or "")
         except ValueError:
             continue
         if movie.get("adult") or release_day > today or (not allow_rewatches and watched_movie(movie, watched)):
@@ -309,6 +315,8 @@ def rank_movies(candidates, rated_movies, mean_rating, source_links, watchlist_i
                 reasons.append(f"Another {genre.lower()} film like {favorite}, which you rated {rating:g} stars.")
                 break
         score += (community_quality(movie) - 6.5) * 0.5
+        if not reasons and movie.get("similar_to"):
+            reasons.append(f"Similar to {movie['similar_to']}.")
         if not reasons:
             continue
         matches = set().union(*(related[group, key] for group in ("genres", "directors", "cast")
@@ -359,8 +367,10 @@ def rank_movies(candidates, rated_movies, mean_rating, source_links, watchlist_i
     return selected
 
 
-def recommend(profile, get, watchlist_only=False, allow_rewatches=False, progress=None, exclude_watchlist=False, max_age_rating=None, candidate_pool=False, partner=None, priority_watchlist=None, dismissed_ids=(), streaming_region=None, mood=None, country=None):
+def recommend(profile, get, watchlist_only=False, allow_rewatches=False, progress=None, exclude_watchlist=False, max_age_rating=None, candidate_pool=False, partner=None, priority_watchlist=None, dismissed_ids=(), streaming_region=None, mood=None, country=None, similar=None):
     report = progress or (lambda text, *counts: None)
+    if similar:
+        allow_rewatches = False
     ratings = profile["rated"]
     own_seen = watched_index(profile["watched"])
     partner_seen = watched_index(partner["watched"]) if partner is not None else set()
@@ -369,7 +379,7 @@ def recommend(profile, get, watchlist_only=False, allow_rewatches=False, progres
         return {"movies": [], "notes": ["Rate a film on Letterboxd and upload a fresh export to get recommendations."]}
     mean_rating = sum(film["rating"] for film in ratings) / len(ratings)
     positive_threshold = max(3, mean_rating)
-    if not any(film["rating"] >= positive_threshold for film in ratings):
+    if not similar and not any(film["rating"] >= positive_threshold for film in ratings):
         return {"movies": [], "notes": ["Your export needs at least one film rated 3 stars or higher for recommendations."]}
 
     def rated_details(film):
@@ -394,7 +404,7 @@ def recommend(profile, get, watchlist_only=False, allow_rewatches=False, progres
         if rating < positive_threshold:
             continue
         matched_positive_ids.add(movie["id"])
-        if not watchlist_only:
+        if not similar and not watchlist_only:
             for entry in (movie.get("recommendations", {}).get("results", []) or movie.get("similar", {}).get("results", [])):
                 candidate_ids[entry["id"]] = entry
                 if movie["title"] not in sources[entry["id"]]:
@@ -416,7 +426,11 @@ def recommend(profile, get, watchlist_only=False, allow_rewatches=False, progres
             if (title_key(film["title"]), film["year"]) in priority_watchlist:
                 priority_ids.add(match["id"])
             candidate_ids[match["id"]] = match
-    if not matched_positive_ids:
+    if similar:
+        seed = get(f"movie/{similar[0]}", append_to_response="similar,recommendations")
+        candidate_ids = {entry["id"]: entry for group in ("similar", "recommendations")
+                         for entry in seed.get(group, {}).get("results", []) if entry.get("id") != similar[0]}
+    elif not matched_positive_ids:
         return {"movies": [], "notes": ["Your highest-rated films couldn’t be matched on TMDB. A newer export with more ratings may help."]}
     genre_affinity = Counter()
     for movie, rating in rated_movies:
@@ -424,7 +438,7 @@ def recommend(profile, get, watchlist_only=False, allow_rewatches=False, progres
         for genre in movie.get("genres", []):
             genre_affinity[genre["id"]] += weight
     discovery_groups = []
-    if candidate_pool and not watchlist_only:
+    if candidate_pool and not watchlist_only and not similar:
         report("Finding a wider mix of films you might like")
         favorite_directors = Counter(
             director for movie, _ in rated_movies if movie["id"] in matched_positive_ids
@@ -536,6 +550,10 @@ def recommend(profile, get, watchlist_only=False, allow_rewatches=False, progres
             continue
         if country and not any(c.get("iso_3166_1") == country for c in details.get("production_countries", [])):
             continue
+        if similar:
+            if details["id"] == similar[0] or details["id"] in matched_ids:
+                continue
+            details = {**details, "similar_to": similar[1]}
         existing = candidates.get(details["id"], {})
         if not existing.get("series_starter"):
             candidates[details["id"]] = details
@@ -548,16 +566,19 @@ def recommend(profile, get, watchlist_only=False, allow_rewatches=False, progres
             "watchlist_ids": watchlist_ids,
         }
     movies = rank_movies(candidates.values(), rated_movies, mean_rating, sources, watchlist_ids, seen, allow_rewatches=allow_rewatches,
-                       limit=shortlist_limit if candidate_pool else 12, max_age_rating=max_age_rating, diversify=not candidate_pool)
+                       limit=shortlist_limit if candidate_pool or similar else 12, max_age_rating=max_age_rating, diversify=not (candidate_pool or similar))
+    history = rating_history(rated_movies)
+    if similar:
+        movies.sort(key=lambda movie: predict_rating(movie, history).stars or 0, reverse=True)
     film_label = "film" if len(ratings) == 1 else "films"
     notes.insert(0, f"Matched {len(rated_movies)} of {len(ratings)} rated {film_label} on TMDB.")
     if not movies:
         notes.append("No matches with these settings. Try changing the mood, age rating or watchlist filter, or allow rewatches.")
-    return {"movies": movies, "notes": notes, "histories": {"Predicted rating": rating_history(rated_movies)}}
+    return {"movies": movies, "notes": notes, "histories": {"Predicted rating": history}}
 
 
 
-def recommendation_batch(candidates, shown):
+def recommendation_batch(candidates, shown, ranked=False):
     def variety(movie):
         info = movie.get("features", {})
         keys = {("director", key) for key, _ in info.get("directors", [])}
@@ -586,6 +607,8 @@ def recommendation_batch(candidates, shown):
     if len(options) < 4:
         return []
 
+    if ranked:
+        return [movie for movie, _, _ in options[:4]]
     batch = []
     used = set()
     for _ in range(4):
