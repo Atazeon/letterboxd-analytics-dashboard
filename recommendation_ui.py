@@ -294,9 +294,7 @@ def render_watchlist_ranking(profile, context, api_key):
     watchlist = profile["watchlist"]
     if not watchlist or not api_key:
         return
-    if not st.toggle(f"Rank my full watchlist ({len(watchlist):,})", key=f"rank_{context}",
-                     help="Includes every watchlist film, regardless of recommendation filters."):
-        return
+    st.subheader(f"Watchlist ({len(watchlist):,})", anchor=False)
 
     def get(path, **params):
         return tmdb_get(path, api_key, **params)

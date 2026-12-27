@@ -45,7 +45,7 @@ def similar_picks(seed):
 
 
 PROFILE_WIDGETS = ("filter_", "pair_use_loaded_", "watchlist_filter_", "recommendation_mood_", "pair_mood_",
-                   "result_", "search_title_", "overview_", "rank_", "series_", "world_", "wrapped_period_",
+                   "result_", "search_title_", "overview_", "series_", "world_", "wrapped_period_",
                    "wrapped_dates_", "taste_", "pair_input_")
 VIEW_KEYS = ("discover_view", "night_view")
 PROFILE_RESULTS = ("parsed_export", "favorite_details", "diary_metadata", "prediction_history", "watchlist_ranking",

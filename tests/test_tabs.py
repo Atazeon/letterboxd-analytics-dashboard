@@ -9,6 +9,24 @@ from test_recommendations import movie
 
 
 class NavigationTests(TestCase):
+    def test_watchlist_ranks_on_open_and_reuses_results(self):
+        self.enterContext(patch.dict("os.environ", {"TMDB_API_KEY": "test"}))
+        self.enterContext(patch("recommendation_ui.tmdb_get", return_value={}))
+        self.enterContext(patch("recommendation_ui.match_history", return_value={}))
+        rows = [{"Film": "Arrival", "Predicted rating": 4, "Estimated range": None}]
+        rank = self.enterContext(patch("recommendation_ui.rank_watchlist", return_value=rows))
+        app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "dashboard.py")).run()
+        next(b for b in app.button if b.label == "Try Atazeon’s example").click().run()
+        app.session_state["dashboard_tabs"] = "Discover"
+        app.run()
+        rank.assert_not_called()
+        for view in ("Watchlist", "Search", "Watchlist"):
+            next(c for c in app.get("button_group") if c.key == "discover_view").set_value(view).run()
+            self.assertFalse(app.exception)
+            if view == "Watchlist":
+                self.assertEqual(app.dataframe[0].value["Film"].tolist(), ["Arrival"])
+        rank.assert_called_once()
+
     def test_tabs_show_history_and_keep_discover_results(self):
         favorites = [{"title": "Example", "year": 2001, "genres": ["Drama"],
                       "directors": ["Director"], "rating": 5, "votes": 100}]

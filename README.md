@@ -19,7 +19,7 @@ Use **Search** beside the title from any tab. Select **Back** to return to your 
 - **Discover** opens on **Recommendations**. Switch to **Search**, **Watchlist** or **Franchises** to look up movies, rank your list or manage series. **Continue watching** shows the next unseen release in each active series, with predicted ratings when available and viewing options for your selected country. Use **Not interested** or **Seen it** to hide picks in this browser.
 - **Movie Night** compares two saved profiles and recommends films for both of you.
 
-In **Discover → Watchlist**, turn on **Rank my full watchlist** to sort every watchlist film by predicted stars, independent of your recommendation filters. Films without predictions stay visible at the bottom. The first lookup may take a while for large lists.
+**Discover → Watchlist** automatically ranks your entire watchlist by predicted stars, regardless of recommendation filters. Films without predictions stay visible at the bottom. The first lookup may take a while for large lists.
 
 With one to four related ratings, the estimated range extends half a star below and above the prediction, bounded by 0.5 and 5 stars.
 
