@@ -17,7 +17,7 @@ Use **Search** beside the title from any tab. Select **Back** to return to your 
 - **Overview** groups charts, your most active weekday and the calendar under **Watching habits**. **Viewing achievements** brings milestones and records together above your favorites and most-watched films. Tap a rating under a most-watched film to see its viewing date. Select a year for diary-only statistics, or **All time** to include the full library.
 - **Your taste** opens on **Personality** for your rating habits and Taste DNA. **Preferences** shows favorite genres and decades, World Cinema and leaderboards. **Evolution** compares viewing periods, highlights rating differences with TMDB and lists hidden gems.
 - **Discover** opens on **Recommendations**. Switch to **Search**, **Watchlist** or **Franchises** to look up movies, rank your list or manage series. **Continue watching** shows the next unseen release in each active series, with predicted ratings when available and viewing options for your selected country. Use **Not interested** or **Seen it** to hide picks in this browser.
-- **Movie Night** compares two saved profiles and recommends films for both of you.
+- **Movie Night** compares two saved profiles or finds films for a group.
 
 **Discover → Watchlist** automatically ranks your entire watchlist by predicted stars, regardless of recommendation filters. Films without predictions stay visible at the bottom. The first lookup may take a while for large lists.
 
@@ -31,7 +31,7 @@ Choose **Films** to search for a title like `Dune` and choose the version you wa
 
 In **Watchlist**, **Random unwatched watchlist pick** uses the same mood, age and streaming filters as Recommendations. Changing them leaves the full ranking intact. Choose a country for availability. The picker skips hidden films, upcoming releases and sequels whose first film you haven't seen.
 
-Confidence describes how many distinct rated films share a director, cast member or genre with the pick. Limited means fewer than 5, moderate means 5–19 and high means 20 or more. Movie Night uses the smaller of the two counts. This measures the amount of history available, not the probability you’ll like a film.
+Confidence describes how many distinct rated films share a director, cast member or genre with the pick. Limited means fewer than 5, moderate means 5–19 and high means 20 or more. Movie Night uses the lowest count in the group. This measures the amount of history available, not the probability you’ll like a film.
 
 Personal recommendations and Movie Night use every rating that matches a TMDB film. The app checks every eligible watchlist entry before narrowing down the candidates. Diary details load automatically. The first lookup for a large profile can take a while. The app reuses TMDB responses in memory for up to 24 hours. With PostgreSQL configured, up to 2,048 public film detail responses are also stored for up to seven days across restarts.
 
@@ -56,15 +56,13 @@ Choose a country in the recommendation or Movie Night filters, then open **Where
 ## Movie night
 
 1. Save a profile for each person.
-2. Open **Movie Night** from the start page or the tabs, enter both Letterboxd usernames, and select **Load both profiles**. If your saved diary is already open, **Use my loaded profile** fills your side of the pair.
-3. In **Compatibility**, check **Genre preferences** to compare average ratings and film counts across shared genres. Every rated film is checked. The breakdown shows how many films had genre data for each person.
-4. Open **Find a movie** to see your shared watchlist, adjust filters and select **Find movie-night picks**.
-
-Download a square PNG card with both usernames, your score and up to three shared favorites.
+2. Open **Movie Night**. Enter your username or select **Use my loaded profile**. Enter one friend’s username for a pair, or separate several with commas for a group. Select **Load profiles**.
+3. Pairs open on **Compatibility** with shared favorites, rating differences and genre comparisons. Select **Create compatibility card** to preview a Story (1080 × 1920) or square PNG. Usernames are hidden unless you select **Show usernames**. The download matches the preview.
+4. Open **Find a movie** to review the shared watchlist, adjust filters and select **Find movie-night picks**. Groups go straight to this view. Scores and compatibility cards are for pairs only.
 
 Compatibility measures rating agreement across films you both rated. A match scores 100% and a 4½-star gap scores 0%, averaged across shared films. Below the score you’ll see shared favorites (both rated at least four stars) and the five biggest rating differences among the remaining films.
 
-Picks are ranked by how well they fit both people, and each card gives a reason for each person. The **Shared watchlist** shows films both people saved and neither has watched. Eligible shared films get priority in the picks. By default, picks skip anything either person has seen. The rewatch option allows films one person has already seen. A sequel can appear once both people have watched the first film in its series.
+Films everyone saved and nobody has watched come first. Group ranking favors the highest minimum predicted rating, then the highest combined prediction. Each card shows individual estimates when available. By default, films anyone has seen are excluded. Allowing a rewatch admits films seen by just one person. Everyone must have seen a series opener before its sequels can appear.
 
 ## Data and movie details
 

@@ -5,8 +5,8 @@ import re
 import pandas as pd
 import requests
 import streamlit as st
-from presentation import draw_line, png_bytes
-from PIL import Image, ImageDraw, ImageOps
+from presentation import draw_line, png_bytes, story_canvas
+from PIL import Image, ImageOps
 
 
 @lru_cache(maxsize=64)
@@ -22,15 +22,9 @@ def poster(url):
 
 
 def story_png(period, username, stats, films):
-    image = Image.new("RGB", (1080, 1920), "#101820")
-    draw = ImageDraw.Draw(image)
+    image, draw = story_canvas()
     mint, white, gray = "#79e3bc", "#f3f6fa", "#afc3ce"
-
     line = partial(draw_line, draw)
-
-    draw.ellipse((740, -400, 1490, 350), fill="#18423f")
-    draw.ellipse((845, -295, 1385, 245), fill="#101820")
-    line(80, 195, "LETTERBOXD ANALYTICS", 36, 850, mint)
     if username:
         line(80, 535, username, 38, 910, mint)
     line(76, 340, "Film Wrapped", 126, 930, white)
@@ -60,7 +54,6 @@ def story_png(period, username, stats, films):
             line(x, y + 500, first or title, 30, 295, white, "mm")
             if first and words:
                 line(x, y + 540, " ".join(words), 30, 295, gray, "mm")
-    line(540, 1780, "letterboxdanalytics.streamlit.app", 32, 900, gray, "mm")
     return png_bytes(image)
 
 

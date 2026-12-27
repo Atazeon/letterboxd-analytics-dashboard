@@ -49,10 +49,20 @@ def render_compatibility(profiles, names):
             </div>
         </section>
     """)
+    if st.button("Create compatibility card"):
+        preview_compatibility(names, score, count, favorites)
 
 
-    st.download_button("Download compatibility card", compatibility_card(names, score, count, favorites),
-                       file_name="movie-night.png", mime="image/png", on_click="ignore")
+@st.dialog("Movie Night card", width="large")
+def preview_compatibility(names, score, count, favorites):
+    controls, preview = st.columns([3, 2])
+    with controls:
+        shape = st.segmented_control("Format", ["Story", "Square"], default="Story", required=True)
+        handles = names if st.checkbox("Show usernames", key="card_names_" + "-".join(names)) else ()
+        png = compatibility_card(handles, score, count, favorites, story=shape == "Story")
+        st.download_button("Download PNG", png, file_name="movie-night.png", mime="image/png", on_click="ignore")
+    preview.image(png, width="stretch")
+
 
 def genre_averages(rated, lookup):
     ratings = defaultdict(list)
@@ -128,8 +138,8 @@ def render_genres(profiles, names, api_key, known):
 
 
 def render_pairing(api_key, loaded_username=None):
-    st.subheader("Pair two profiles", anchor=False)
-    st.caption("Both people need a saved profile. To create one, upload your ZIP and select Save this profile.")
+    st.subheader("Who’s watching?", anchor=False)
+    st.caption("Use saved profiles. For a group, separate friends’ usernames with commas.")
     use_loaded = False
     if loaded_username:
         key = f"pair_use_loaded_{loaded_username.lower()}"
@@ -138,22 +148,20 @@ def render_pairing(api_key, loaded_username=None):
     with st.form("pair_profiles"):
         if use_loaded:
             first_name = loaded_username
-            st.caption(f"Pairing as {loaded_username}")
-            second_name = st.text_input("Friend’s saved username", key="pair_input_0")
+            st.caption(f"Watching as {loaded_username}")
+            friends = st.text_input("Friends’ saved usernames", key="pair_input_0", placeholder="sam, alex")
         else:
-            first, second = st.columns(2)
-            with first:
-                first_name = st.text_input("First saved username", key="pair_input_1")
-            with second:
-                second_name = st.text_input("Second saved username", key="pair_input_2")
-        loaded = st.form_submit_button("Load both profiles", width="stretch")
+            first, others = st.columns(2)
+            first_name = first.text_input("First saved username", key="pair_input_1")
+            friends = others.text_input("Friends’ saved usernames", key="pair_input_2", placeholder="sam, alex")
+        loaded = st.form_submit_button("Load profiles", width="stretch")
     if loaded:
         st.session_state.pop("night_view", None)
         st.session_state.pop("movie_pair", None)
         try:
-            names = (username_key(first_name), username_key(second_name))
-            if names[0] == names[1]:
-                st.error("Enter two different saved usernames.")
+            names = tuple(username_key(name) for name in [first_name, *friends.split(",")])
+            if len(set(names)) != len(names):
+                st.error("Enter each username only once.")
                 return
             store = profile_store()
             if store is None:
@@ -177,19 +185,23 @@ def render_pairing(api_key, loaded_username=None):
     if pair is None:
         return
     names, records = pair["names"], pair["records"]
-    with st.container(key="pair_summaries"):
-        for column, name, record in zip(st.columns(2), names, records):
-            with column:
-                render_profile_summary(name, *record)
     profiles = [record[0] for record in records]
-    view = st.segmented_control("Movie Night view", ["Compatibility", "Find a movie"],
-                                default="Compatibility", required=True, key="night_view",
-                                label_visibility="collapsed", width="stretch")
-    if view == "Compatibility":
-        render_compatibility(profiles, names)
-        st.markdown("**Genre preferences**")
-        render_genres(profiles, names, api_key, pair.setdefault("genres", {}))
-        return
+    if len(names) == 2:
+        with st.container(key="pair_summaries"):
+            for column, name, record in zip(st.columns(2), names, records):
+                with column:
+                    render_profile_summary(name, *record)
+        st.session_state.setdefault("night_view", "Compatibility")
+        view = st.segmented_control("Movie Night view", ["Compatibility", "Find a movie"],
+                                    required=True, key="night_view", label_visibility="collapsed", width="stretch")
+        if view == "Compatibility":
+            render_compatibility(profiles, names)
+            st.markdown("**Genre preferences**")
+            render_genres(profiles, names, api_key, pair.setdefault("genres", {}))
+            return
+    else:
+        st.markdown(f"**Find a movie for {len(names)} people**")
+        st.text(" · ".join(names))
 
     shared_films = shared_unwatched(profiles)
     if shared_films:
@@ -197,7 +209,7 @@ def render_pairing(api_key, loaded_username=None):
         st.dataframe(pd.DataFrame([(film["title"], film["year"]) for film in shared_films],
                                   columns=["Film", "Year"]), hide_index=True, width="stretch")
     else:
-        st.caption("No unwatched films on both watchlists yet.")
+        st.caption("No unseen films on everyone’s watchlist yet.")
 
     context = "-".join(names)
     with st.container(border=True, key=f"pair_options_{context}"):

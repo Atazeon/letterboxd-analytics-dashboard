@@ -182,7 +182,7 @@ st.session_state.pop("export_location", None)
 selection = st.session_state.get("diary_source")
 api_key = setting("TMDB_API_KEY")
 if selection is None:
-    with st.expander("Movie Night · Pair two profiles"):
+    with st.expander("Movie Night · Find a film together"):
         render_pairing(api_key)
         flush_movies()
         st.caption("This product uses the TMDB API but is not endorsed or certified by TMDB.")

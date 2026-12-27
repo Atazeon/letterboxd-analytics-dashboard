@@ -87,11 +87,11 @@ class NavigationTests(TestCase):
         self.assertEqual(control("taste_role").value, "Actors")
         app.session_state["dashboard_tabs"] = "Movie Night"
         app.run()
-        self.assertTrue(any(b.label == "Load both profiles" for b in app.tabs[3].button))
+        self.assertTrue(any(b.label == "Load profiles" for b in app.tabs[3].button))
         app.button(key="search_shortcut").click().run()
         self.assertTrue(any(t.label == "Movie title" for t in app.text_input))
         app.button(key="search_shortcut").click().run()
-        self.assertTrue(any(b.label == "Load both profiles" for b in app.tabs[3].button))
+        self.assertTrue(any(b.label == "Load profiles" for b in app.tabs[3].button))
         app.session_state["dashboard_tabs"] = "Discover"
         app.run()
         self.assertFalse(app.exception)

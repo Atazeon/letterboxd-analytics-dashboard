@@ -1,5 +1,5 @@
 from movie_metadata import title_key
-from recommendations import rating_history, rank_movies, recommend, watched_index, watched_movie
+from recommendations import predict_rating, rating_history, rank_movies, recommend, watched_index, watched_movie
 
 
 def compatible(left, right):
@@ -37,19 +37,24 @@ def shared_unwatched(profiles):
         for profile in profiles
     ]
     seen = watched_index([film for profile in profiles for film in profile["watched"]])
-    return [film for key, film in watchlists[0].items() if key in watchlists[1]
-            and compatible(film, watchlists[1][key]) and key not in seen
-            and film.get("tmdb_id") not in seen and watchlists[1][key].get("tmdb_id") not in seen]
+    shared = []
+    for key, film in watchlists[0].items():
+        if key in seen or not all(key in items for items in watchlists):
+            continue
+        ids = {items[key]["tmdb_id"] for items in watchlists if items[key].get("tmdb_id")}
+        if len(ids) <= 1 and not ids.intersection(seen):
+            shared.append(film)
+    return shared
 
 
 def recommend_pair(names, profiles, get, max_age_rating=None, allow_rewatch=False, progress=None, streaming_region=None, mood=None):
     report = progress or (lambda message, *counts: None)
-    shared_keys = watched_index(shared_unwatched(profiles))
+    shared_keys = {(title_key(f["title"]), f["year"]) for f in shared_unwatched(profiles)}
+    seen = [watched_index(profile["watched"]) for profile in profiles]
     pools = []
-    for index, (name, profile) in enumerate(zip(names, profiles)):
-        other = profiles[1 - index]
+    for name, profile in zip(names, profiles):
         pool = recommend(
-            profile, get, candidate_pool=True, partner=other,
+            profile, get, candidate_pool=True, group_seen=seen,
             allow_rewatches=allow_rewatch, max_age_rating=max_age_rating, priority_watchlist=shared_keys,
             streaming_region=streaming_region, mood=mood,
             progress=lambda message, *counts, name=name: report(f"{name} · {message}", *counts),
@@ -58,9 +63,8 @@ def recommend_pair(names, profiles, get, max_age_rating=None, allow_rewatch=Fals
             return {"movies": [], "notes": [f"{name}: {note}" for note in pool["notes"]]}
         pools.append(pool)
 
-    seen = [watched_index(profile["watched"]) for profile in profiles]
     watchlists = [watched_index(profile["watchlist"]) for profile in profiles]
-    combined = {**pools[0]["candidates"], **pools[1]["candidates"]}
+    combined = {key: movie for pool in pools for key, movie in pool["candidates"].items()}
     candidates = [
         movie for movie in combined.values()
         if sum(watched_movie(movie, history) for history in seen) <= int(allow_rewatch)
@@ -78,27 +82,30 @@ def recommend_pair(names, profiles, get, max_age_rating=None, allow_rewatch=Fals
         )
         rankings.append({movie["id"]: movie for movie in ranked})
 
-    shared = []
-    for movie_id in rankings[0].keys() & rankings[1].keys():
-        left, right = (ranked[movie_id] for ranked in rankings)
-        reasons = []
-        for name, movie in zip(names, (left, right)):
-            reason = next((reason for reason in movie["reasons"] if not reason.startswith("Start here.")), None)
-            if reason is None:
-                break
-            reasons.append(f"{name} · {reason}")
-        if len(reasons) != 2:
-            continue
-        both_watchlisted = all(watched_movie(left, watchlist) or movie_id in pool["watchlist_ids"]
-                               for watchlist, pool in zip(watchlists, pools))
-        shared_unseen = both_watchlisted and not any(watched_movie(left, history) for history in seen)
-        if both_watchlisted:
-            reasons.insert(0, "On both watchlists.")
-        shared.append({**left, "support_count": min(left["support_count"], right["support_count"]), "reasons": reasons, "shared_unseen": shared_unseen, "pair_order": (
-            shared_unseen, min(left["score"], right["score"]), both_watchlisted,
-            left["score"] + right["score"], movie_id,
-        )})
-    shared.sort(key=lambda movie: movie["pair_order"], reverse=True)
-    notes = [] if shared else ["No films matched both profiles with these settings. Try a broader age rating or allow one rewatch."]
     histories = {name: rating_history(pool["ratings"]) for name, pool in zip(names, pools)}
+    shared = []
+    for movie_id in set.intersection(*(set(ranked) for ranked in rankings)):
+        matches = [ranked[movie_id] for ranked in rankings]
+        movie = matches[0]
+        reasons = []
+        for name, match in zip(names, matches):
+            reason = next((r for r in match["reasons"] if not r.startswith("Start here.")), None)
+            if reason:
+                reasons.append(f"{name} · {reason}")
+        if len(reasons) != len(names):
+            continue
+        everyone_saved = all(watched_movie(movie, watchlist) or movie_id in pool["watchlist_ids"]
+                             for watchlist, pool in zip(watchlists, pools))
+        shared_unseen = everyone_saved and not any(watched_movie(movie, history) for history in seen)
+        if everyone_saved:
+            reasons.insert(0, "On both watchlists." if len(names) == 2 else "On everyone’s watchlist.")
+        scores = [match["score"] for match in matches]
+        order = (shared_unseen, min(scores), everyone_saved, sum(scores), movie_id)
+        if len(names) > 2:
+            stars = [predict_rating(movie, history).stars or 0 for history in histories.values()]
+            order = (shared_unseen, min(stars), sum(stars), min(scores), movie_id)
+        shared.append({**movie, "support_count": min(m["support_count"] for m in matches),
+                       "reasons": reasons, "shared_unseen": shared_unseen, "pair_order": order})
+    shared.sort(key=lambda movie: movie["pair_order"], reverse=True)
+    notes = [] if shared else ["No films matched everyone. Try a different mood, age rating or rewatch setting."]
     return {"movies": shared, "notes": notes, "histories": histories}

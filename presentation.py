@@ -1,7 +1,7 @@
 from html import escape
 from io import BytesIO
 
-from PIL import ImageFont
+from PIL import Image, ImageDraw, ImageFont
 
 
 def poster_html(url, css_class=""):
@@ -32,3 +32,14 @@ def png_bytes(image):
     output = BytesIO()
     image.save(output, "PNG")
     return output.getvalue()
+
+
+def story_canvas():
+    image = Image.new("RGB", (1080, 1920), "#101820")
+    draw = ImageDraw.Draw(image)
+
+    draw.ellipse((740, -400, 1490, 350), fill="#18423f")
+    draw.ellipse((845, -295, 1385, 245), fill="#101820")
+    draw_line(draw, 80, 195, "LETTERBOXD ANALYTICS", 36, 850, "#79e3bc")
+    draw_line(draw, 540, 1780, "letterboxdanalytics.streamlit.app", 32, 900, "#afc3ce", "mm")
+    return image, draw

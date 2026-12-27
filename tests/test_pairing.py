@@ -5,7 +5,7 @@ from unittest.mock import MagicMock, patch
 
 from streamlit.testing.v1 import AppTest
 
-from pairing import recommend_pair
+from pairing import recommend_pair, shared_unwatched
 from recommendation_ui import movie_card
 from test_recommendations import film, movie
 
@@ -79,6 +79,63 @@ class PairingTests(unittest.TestCase):
         self.assertFalse(result["movies"])
         self.assertTrue(result["notes"][0].startswith("sam:"))
 
+    def test_group_requires_every_viewer_to_start_a_series_and_respects_seen(self):
+        names = ("alex", "sam", "lee")
+        third = {"rated": [film("First favorite")], "watched": [], "watchlist": [film("Shared watchlist", 2005)]}
+        self.profiles.append(third)
+        self.profiles[1]["watched"].append(film("Series opener", 2003))
+        result = recommend_pair(names, self.profiles, self.get)
+        self.assertEqual([m["id"] for m in result["movies"]], [5, 8])
+        self.assertIn("On everyone’s watchlist.", result["movies"][0]["reasons"])
+        card = movie_card(result["movies"][0], None, None, histories=result["histories"])
+        for name in names:
+            self.assertIn(f"{name} · Predicted rating", card)
+        third["watched"].extend([film("Shared watchlist", 2005), film("Series opener", 2003)])
+        self.assertEqual(shared_unwatched(self.profiles), [])
+        picks = recommend_pair(names, self.profiles, self.get)["movies"]
+        self.assertEqual({m["id"] for m in picks}, {4, 8})
+        picks = recommend_pair(names, self.profiles, self.get, allow_rewatch=True)["movies"]
+        self.assertEqual({m["id"] for m in picks}, {4, 5, 6, 8})
+
+    def test_group_ranks_balanced_predictions_and_prioritizes_unanimous_saves(self):
+        names = ("alex", "sam", "lee")
+        self.profiles.append(self.profiles[0])
+        for i in (9, 10):
+            self.catalog[i] = movie(i, f"Option {i}")
+            self.catalog[1]["recommendations"]["results"].append(self.catalog[i])
+        def predict(candidate, history):
+            scores = {5: 2, 8: 1, 9: 4, 10: 3 if 2 in history else 5}
+            return MagicMock(stars=scores[candidate["id"]])
+        with patch("pairing.predict_rating", side_effect=predict):
+            picks = recommend_pair(names, self.profiles, self.get)["movies"]
+        self.assertEqual([m["id"] for m in picks], [5, 9, 10, 8])
+
+    def test_group_input_rejects_duplicates_and_skips_pair_comparison(self):
+        store = MagicMock()
+        store.load.return_value = self.profiles[0], datetime.now(timezone.utc)
+        with patch("pairing_ui.profile_store", return_value=store), patch("pairing_ui.compare_ratings") as compare:
+            app = AppTest.from_file("../dashboard.py").run()
+            app.text_input(key="pair_input_1").set_value("Alex")
+            app.text_input(key="pair_input_2").set_value("Sam, ALEX")
+            next(b for b in app.button if b.label == "Load profiles").click().run()
+            self.assertIn("only once", app.error[0].value)
+            store.load.assert_not_called()
+            app.text_input(key="pair_input_2").set_value("Sam, Lee")
+            next(b for b in app.button if b.label == "Load profiles").click().run()
+            self.assertFalse(app.exception)
+            self.assertEqual(app.session_state["movie_pair"]["names"], ("alex", "sam", "lee"))
+            self.assertTrue(any(b.label == "Find movie-night picks" for b in app.button))
+            self.assertFalse(any(b.label == "Create compatibility card" for b in app.button))
+            result = self.results()
+            result["histories"]["lee"] = result["histories"]["sam"]
+            result["movies"] = [dict(result["movies"][0], id=i, title=f"Choice {i}") for i in range(10, 14)]
+            with patch("pairing_ui.recommend_pair", return_value=result), patch.dict("os.environ", {"TMDB_API_KEY": "test-key"}):
+                next(b for b in app.button if b.label == "Find movie-night picks").click().run()
+            self.assertFalse(app.exception)
+            for name in ("alex", "sam", "lee"):
+                self.assertEqual(sum(block.value.count(f"{name} · Predicted rating") for block in app.get("html")), 4)
+            compare.assert_not_called()
+
     def test_pair_ui_loads_profiles_before_generating(self):
         store = MagicMock()
         updated = datetime(2026, 12, 20, tzinfo=timezone.utc)
@@ -90,7 +147,7 @@ class PairingTests(unittest.TestCase):
             app = AppTest.from_file(str(app_path)).run()
             app.text_input[1].set_value("Alex")
             app.text_input[2].set_value("Sam")
-            next(b for b in app.button if b.label == "Load both profiles").click().run()
+            next(b for b in app.button if b.label == "Load profiles").click().run()
             self.assertFalse(app.exception)
             self.assertEqual(sum(c.value.startswith("Last updated") for c in app.caption), 2)
             engine.assert_not_called()
@@ -98,6 +155,10 @@ class PairingTests(unittest.TestCase):
             next(c for c in app.get("button_group") if c.key == "night_view").set_value("Find a movie").run()
             next(b for b in app.button if b.label == "Find movie-night picks").click().run()
             self.assertFalse(app.exception)
+            engine.assert_called_once()
+            self.assertTrue(any("Shared watchlist" in block.value for block in app.get("html")))
+            for view in ("Compatibility", "Find a movie"):
+                next(c for c in app.get("button_group") if c.key == "night_view").set_value(view).run()
             engine.assert_called_once()
             self.assertTrue(any("Shared watchlist" in block.value for block in app.get("html")))
             next(box for box in app.checkbox if box.label == "Allow a rewatch for one person").check().run()
@@ -122,7 +183,7 @@ class PairingTests(unittest.TestCase):
             self.assertFalse(app.exception)
             self.assertTrue(next(c for c in app.checkbox if c.label == "Use my loaded profile").value)
             self.assertTrue(all(field.label != "First saved username" for field in app.text_input))
-            next(field for field in app.text_input if field.label == "Friend’s saved username").set_value("Sam")
-            next(b for b in app.button if b.label == "Load both profiles").click().run()
+            next(field for field in app.text_input if field.label == "Friends’ saved usernames").set_value("Sam")
+            next(b for b in app.button if b.label == "Load profiles").click().run()
             self.assertFalse(app.exception)
             self.assertEqual(app.session_state["movie_pair"]["names"], ("alex", "sam"))

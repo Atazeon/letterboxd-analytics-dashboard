@@ -20,6 +20,14 @@ class UpgradeTests(TestCase):
             self.assertEqual(image.size, (1080, 1080))
             image.verify()
 
+    def test_compatibility_story_keeps_brand_and_optional_names(self):
+        def render(names):
+            return Image.open(BytesIO(compatibility_card(names, 78, 30, [], story=True)))
+        anonymous, named = render(()), render(("alex", "sam"))
+        self.assertEqual(anonymous.size, (1080, 1920))
+        self.assertEqual(anonymous.crop((0, 0, 1080, 410)).tobytes(), named.crop((0, 0, 1080, 410)).tobytes())
+        self.assertNotEqual(anonymous.tobytes(), named.tobytes())
+
     def test_unwatched_picker(self):
         films = [movie(i, title) for i, title in enumerate(["Watched", "Hidden", "Sequel", "Previous", "New", "Filtered"])]
         films[2]["belongs_to_collection"] = {"id": 1}

@@ -367,14 +367,13 @@ def rank_movies(candidates, rated_movies, mean_rating, source_links, watchlist_i
     return selected
 
 
-def recommend(profile, get, watchlist_only=False, allow_rewatches=False, progress=None, exclude_watchlist=False, max_age_rating=None, candidate_pool=False, partner=None, priority_watchlist=None, dismissed_ids=(), streaming_region=None, mood=None, country=None, similar=None):
+def recommend(profile, get, watchlist_only=False, allow_rewatches=False, progress=None, exclude_watchlist=False, max_age_rating=None, candidate_pool=False, group_seen=(), priority_watchlist=None, dismissed_ids=(), streaming_region=None, mood=None, country=None, similar=None):
     report = progress or (lambda text, *counts: None)
     if similar:
         allow_rewatches = False
     ratings = profile["rated"]
     own_seen = watched_index(profile["watched"])
-    partner_seen = watched_index(partner["watched"]) if partner is not None else set()
-    seen = own_seen | partner_seen
+    seen = own_seen.union(*group_seen)
     if not ratings:
         return {"movies": [], "notes": ["Rate a film on Letterboxd and upload a fresh export to get recommendations."]}
     mean_rating = sum(film["rating"] for film in ratings) / len(ratings)
@@ -470,7 +469,7 @@ def recommend(profile, get, watchlist_only=False, allow_rewatches=False, progres
         and (allow_rewatches or (movie_id not in matched_ids and not watched_movie(movie, seen)))
         and (not watchlist_only or movie_id in watchlist_ids)
         and not watched_movie(movie, watchlist_keys)
-        and not (partner is not None and watched_movie(movie, own_seen) and watched_movie(movie, partner_seen))
+        and (not allow_rewatches or sum(watched_movie(movie, viewer) for viewer in group_seen) <= 1)
     ]
 
     def initial_score(movie):
@@ -537,8 +536,7 @@ def recommend(profile, get, watchlist_only=False, allow_rewatches=False, progres
                     if first is None:
                         continue
                     own_started = opener["id"] in matched_positive_ids or watched_movie(first, own_seen)
-                    partner_started = partner is None or watched_movie(first, partner_seen)
-                    if not (own_started and partner_started):
+                    if not own_started or not all(watched_movie(first, viewer) for viewer in group_seen):
                         if watchlist_only and opener["id"] not in watchlist_ids:
                             continue
                         if watched_movie(first, watchlist_keys):
@@ -557,7 +555,7 @@ def recommend(profile, get, watchlist_only=False, allow_rewatches=False, progres
         existing = candidates.get(details["id"], {})
         if not existing.get("series_starter"):
             candidates[details["id"]] = details
-    if partner is not None:
+    if group_seen:
         return {
             "candidates": candidates,
             "ratings": rated_movies,
@@ -613,9 +611,9 @@ def recommendation_batch(candidates, shown, ranked=False):
     used = set()
     for _ in range(4):
         def overlap(option):
-            _, keys, repeats = option
+            movie, keys, repeats = option
             shared = keys & used
-            return (any(kind in ("theme", "collection") for kind, _ in shared), len(shared), repeats)
+            return (not movie.get("shared_unseen"), any(kind in ("theme", "collection") for kind, _ in shared), len(shared), repeats)
 
         pick = min(options, key=overlap)
         options.remove(pick)
