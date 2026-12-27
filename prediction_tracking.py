@@ -1,9 +1,6 @@
 from datetime import datetime, timezone
 
-from recommendations import matched_films, predict_rating, rating_history, watched_index, watched_movie
-
-
-MODEL = "keywords-genres-v1"
+from recommendations import MODEL, matched_films, predict_rating, rating_history, watched_index, watched_movie
 
 
 def snapshot(profile, previous, get, now=None):

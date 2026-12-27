@@ -3,7 +3,7 @@ from html import escape
 import requests
 import streamlit as st
 
-from movie_metadata import MetadataError, title_key, tmdb_get
+from movie_metadata import MetadataError, parallel_lookup, title_key, tmdb_get
 from recommendation_feedback import clear_feedback, record_feedback
 from recommendations import AGE_RATINGS, MOODS, confidence, matched_films, predict_rating, rank_watchlist, rating_history, matches_mood, movie_age_rating, random_watchlist_pick, franchise_note, recommend, recommendation_batch, watched_index
 from presentation import poster_html
@@ -268,10 +268,15 @@ def mood_filter(key):
     return None if choice == "Any mood" else choice
 
 
-def progress_reporter(slot):
+def progress_reporter(slot, group=False):
     def report(stage, done=0, total=0):
         if total:
-            slot.progress(done / total, text=f"{stage} · {done} of {total}")
+            fraction = done / total
+            if group:
+                start, weight = {"Comparing profiles": (0, 45), "Comparing possible picks": (45, 40),
+                                 "Ranking films for everyone": (85, 15)}[stage]
+                fraction = (start + weight * fraction) / 100
+            slot.progress(fraction, text=f"{stage} · {done} of {total}")
         else:
             slot.info(stage)
     return report
@@ -405,6 +410,7 @@ def render_recommendations(profile, context, api_key, feedback_key, dismissed, s
                 profile,
                 lambda path, **params: tmdb_get(path, api_key, **params),
                 max_age_rating=None if age_rating == "Any rating" else age_rating, watchlist_only=watchlist_only, allow_rewatches=allow_rewatches,
+                cache=st.session_state.setdefault("recommendation_cache", {}),
                 progress=progress_reporter(progress), exclude_watchlist=exclude_watchlist, candidate_pool=True, dismissed_ids=dismissed,
                 streaming_region=region if services or include_free else None, mood=mood, similar=similar,
             )
@@ -468,16 +474,20 @@ def render_movie_batches(saved, watched_films, api_key, context, feedback_key=No
 
     watched = watched_index(watched_films) if watched_films is not None else None
     histories = result.get("histories", {})
+
+    def card(movie):
+        return movie_card(movie, watched, api_key, region, histories=histories)
+
+    cards = dict(zip((movie["id"] for movie in shown), parallel_lookup(card, shown)))
     for batch in batches:
         if feedback_key is None:
-            cards = [movie_card(movie, watched, api_key, region, histories=histories) for movie in batch]
-            st.html('<div class="movie-card-grid">' + "".join(cards) + "</div>")
+            st.html('<div class="movie-card-grid">' + "".join(cards[m["id"]] for m in batch) + "</div>")
         else:
             for offset in range(0, len(batch), 2):
                 with st.container(key=f"feedback_row_{batch[offset]['id']}"):
                     for column, movie in zip(st.columns(2), batch[offset:offset + 2]):
                         with column:
-                            st.html(movie_card(movie, watched, api_key, region, histories=histories))
+                            st.html(cards[movie["id"]])
                             actions = st.columns(2)
                             for action, label in zip(actions, ("Not interested", "Seen it")):
                                 action.button(
@@ -496,7 +506,10 @@ def movie_card(movie, watched, api_key, region=None, prediction=None, histories=
     movie_id = int(movie["id"])
     year = (movie.get("release_date") or "")[:4]
     title = escape(movie["title"]) + (f" ({escape(year)})" if year else "")
-    predictions = {name: predict_rating(movie, history) for name, history in (histories or {}).items()}
+    predictions = movie.get("predictions", {}) if histories else {}
+    for name, history in (histories or {}).items():
+        if name not in predictions:
+            predictions[name] = predict_rating(movie, history)
     if prediction is not None and prediction.stars is not None:
         predictions["Predicted rating"] = prediction
     match = ""

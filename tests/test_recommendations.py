@@ -177,6 +177,24 @@ class RecommendationTests(unittest.TestCase):
         result = recommend(profile, self.fake_catalog(), exclude_watchlist=True)
         self.assertEqual([item['title'] for item in result['movies']], ['Other pick'])
 
+    def test_cached_taste_survives_filter_changes_and_expires(self):
+        profile = {"rated": [film("Favorite")], "watched": [], "watchlist": [film("Watchlist pick", 2003)]}
+        cache = {}
+        from movie_metadata import rated_movie
+        with patch("recommendations.rated_movie", wraps=rated_movie) as resolve:
+            def picks(**filters):
+                return recommend(profile, self.fake_catalog(), cache=cache, **filters)["movies"]
+            self.assertEqual([m["id"] for m in picks(watchlist_only=True)], [3])
+            self.assertEqual({m["id"] for m in picks()}, {2, 3, 4})
+            self.assertEqual({m["id"] for m in picks(dismissed_ids={3})}, {2, 4})
+            self.assertEqual(resolve.call_count, 1)
+            cache["expires"] = 0
+            picks()
+            self.assertEqual(resolve.call_count, 2)
+            with patch("recommendations.MODEL", "new-model"):
+                picks()
+            self.assertEqual(resolve.call_count, 3)
+
     def test_discovery_broadens_the_pool_without_returning_watched_films(self):
         profile = {
             "rated": [film("Favorite")],

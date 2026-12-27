@@ -168,7 +168,7 @@ def render_pairing(api_key, loaded_username=None):
                 st.info("Movie night needs saved profiles, which are unavailable right now.")
                 return
             lookup = (lambda path, **params: tmdb_get(path, api_key, **params)) if api_key else None
-            records = tuple(store.load(name, get=lookup) for name in names)
+            records = tuple(parallel_lookup(lambda name: store.load(name, get=lookup), names))
             missing = [name for name, record in zip(names, records) if record is None]
             if missing:
                 st.info("No saved profile for " + ", ".join(missing) + ". Save a Letterboxd ZIP first.")
@@ -230,7 +230,7 @@ def render_pairing(api_key, loaded_username=None):
                 names, profiles,
                 lambda path, **params: tmdb_get(path, api_key, **params),
                 max_age_rating=None if rating == "Any rating" else rating,
-                allow_rewatch=rewatch, progress=progress_reporter(progress),
+                allow_rewatch=rewatch, progress=progress_reporter(progress, group=True), cache=pair.setdefault("cache", {}),
                 streaming_region=region if services or include_free else None, mood=mood,
             )
         except MetadataError as error:

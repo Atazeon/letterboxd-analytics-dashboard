@@ -187,3 +187,40 @@ class PairingTests(unittest.TestCase):
             next(b for b in app.button if b.label == "Load profiles").click().run()
             self.assertFalse(app.exception)
             self.assertEqual(app.session_state["movie_pair"]["names"], ("alex", "sam"))
+
+    def test_group_shares_lookups_and_reuses_predictions_across_age_changes(self):
+        from recommendation_ui import progress_reporter
+        names = ("alex", "sam", "lee")
+        profiles = [*self.profiles, self.profiles[0]]
+        cache = {}
+        get = MagicMock(side_effect=self.get)
+        slot = MagicMock()
+        result = recommend_pair(names, profiles, get, cache=cache, progress=progress_reporter(slot, group=True))
+        fractions = [call.args[0] for call in slot.progress.call_args_list]
+        self.assertEqual(fractions, sorted(fractions))
+        self.assertEqual(fractions[-1], 1)
+        for path in ("collection/11", "movie/5", "movie/1"):
+            self.assertEqual(sum(c.args[0] == path for c in get.call_args_list), 1)
+        get.reset_mock()
+        with patch("pairing.predict_rating") as predict, patch("recommendation_ui.predict_rating") as card_predict:
+            restricted = recommend_pair(names, profiles, get, cache=cache, max_age_rating="PG-13")
+            self.assertFalse(restricted["movies"])
+            restored = recommend_pair(names, profiles, get, cache=cache)
+            self.assertEqual(restored["movies"], result["movies"])
+            movie_card(restored["movies"][0], None, None, histories=restored["histories"])
+            predict.assert_not_called()
+            card_predict.assert_not_called()
+            get.assert_not_called()
+
+    def test_filter_region_and_profile_changes_invalidate_cached_work(self):
+        self.catalog[5]["watch/providers"] = {"results": {"US": {"link": "us"}, "CA": {"link": "ca"}}}
+        cache = {}
+        for region in ("US", "CA"):
+            result = self.results(cache=cache, streaming_region=region)
+            self.assertEqual(result["movies"][0]["streaming"]["link"], region.lower())
+        self.profiles[0]["rated"][0]["rating"] = 4
+        self.assertEqual(self.results(cache=cache)["histories"]["alex"][1][1], 4)
+        self.profiles[0]["rated"][0]["tmdb_id"] = 2
+        self.assertEqual(set(self.results(cache=cache)["histories"]["alex"]), {2})
+        self.profiles[0]["watched"].append(film("Shared watchlist", 2005))
+        self.assertNotIn(5, {m["id"] for m in self.results(cache=cache)["movies"]})

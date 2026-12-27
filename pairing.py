@@ -1,5 +1,5 @@
 from movie_metadata import title_key
-from recommendations import predict_rating, rating_history, rank_movies, recommend, watched_index, watched_movie
+from recommendations import candidate_pools, predict_rating, rank_movies, watched_index, watched_movie
 
 
 def compatible(left, right):
@@ -47,21 +47,15 @@ def shared_unwatched(profiles):
     return shared
 
 
-def recommend_pair(names, profiles, get, max_age_rating=None, allow_rewatch=False, progress=None, streaming_region=None, mood=None):
+def recommend_pair(names, profiles, get, max_age_rating=None, allow_rewatch=False, progress=None, streaming_region=None, mood=None, cache=None):
     report = progress or (lambda message, *counts: None)
     shared_keys = {(title_key(f["title"]), f["year"]) for f in shared_unwatched(profiles)}
     seen = [watched_index(profile["watched"]) for profile in profiles]
-    pools = []
-    for name, profile in zip(names, profiles):
-        pool = recommend(
-            profile, get, candidate_pool=True, group_seen=seen,
-            allow_rewatches=allow_rewatch, max_age_rating=max_age_rating, priority_watchlist=shared_keys,
-            streaming_region=streaming_region, mood=mood,
-            progress=lambda message, *counts, name=name: report(f"{name} · {message}", *counts),
-        )
-        if "candidates" not in pool:
+    pools = candidate_pools(profiles, get, report, cache, streaming_region, candidate_pool=True,
+                            group_seen=seen, allow_rewatches=allow_rewatch, priority_watchlist=shared_keys, mood=mood)
+    for name, pool in zip(names, pools):
+        if "notes" in pool:
             return {"movies": [], "notes": [f"{name}: {note}" for note in pool["notes"]]}
-        pools.append(pool)
 
     watchlists = [watched_index(profile["watchlist"]) for profile in profiles]
     combined = {key: movie for pool in pools for key, movie in pool["candidates"].items()}
@@ -70,6 +64,7 @@ def recommend_pair(names, profiles, get, max_age_rating=None, allow_rewatch=Fals
         if sum(watched_movie(movie, history) for history in seen) <= int(allow_rewatch)
     ]
 
+    report("Ranking films for everyone", 0, len(profiles) + 1)
     rankings = []
     for pool, watchlist in zip(pools, watchlists):
         watchlist_ids = pool["watchlist_ids"] | {
@@ -82,7 +77,8 @@ def recommend_pair(names, profiles, get, max_age_rating=None, allow_rewatch=Fals
         )
         rankings.append({movie["id"]: movie for movie in ranked})
 
-    histories = {name: rating_history(pool["ratings"]) for name, pool in zip(names, pools)}
+        report("Ranking films for everyone", len(rankings), len(profiles) + 1)
+    histories = {name: pool["history"] for name, pool in zip(names, pools)}
     shared = []
     for movie_id in set.intersection(*(set(ranked) for ranked in rankings)):
         matches = [ranked[movie_id] for ranked in rankings]
@@ -102,10 +98,15 @@ def recommend_pair(names, profiles, get, max_age_rating=None, allow_rewatch=Fals
         scores = [match["score"] for match in matches]
         order = (shared_unseen, min(scores), everyone_saved, sum(scores), movie_id)
         if len(names) > 2:
-            stars = [predict_rating(movie, history).stars or 0 for history in histories.values()]
+            predictions = movie["predictions"]
+            for name, history in histories.items():
+                if name not in predictions:
+                    predictions[name] = predict_rating(movie, history)
+            stars = [predictions[name].stars or 0 for name in names]
             order = (shared_unseen, min(stars), sum(stars), min(scores), movie_id)
         shared.append({**movie, "support_count": min(m["support_count"] for m in matches),
                        "reasons": reasons, "shared_unseen": shared_unseen, "pair_order": order})
     shared.sort(key=lambda movie: movie["pair_order"], reverse=True)
+    report("Ranking films for everyone", len(profiles) + 1, len(profiles) + 1)
     notes = [] if shared else ["No films matched everyone. Try a different mood, age rating or rewatch setting."]
     return {"movies": shared, "notes": notes, "histories": histories}

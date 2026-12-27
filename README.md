@@ -51,7 +51,7 @@ In **Watchlist**, **Random unwatched watchlist pick** uses the same mood, age an
 
 Confidence describes how many distinct rated films share a director, cast member or genre with the pick. Limited means fewer than 5, moderate means 5–19 and high means 20 or more. Movie Night uses the lowest count in the group. This measures the amount of history available, not the probability you’ll like a film.
 
-Personal recommendations and Movie Night use every rating that matches a TMDB film. The app checks every eligible watchlist entry before narrowing down the candidates. Diary details load automatically. The first lookup for a large profile can take a while. The app reuses TMDB responses in memory for up to 24 hours. With PostgreSQL configured, up to 2,048 public film detail responses are also stored for up to seven days across restarts.
+Personal recommendations and Movie Night use every rating that matches a TMDB film. The app checks every eligible watchlist entry before narrowing down the candidates. Diary details load automatically. The first lookup for a large profile can take a while. The app reuses TMDB responses in memory for up to 24 hours. With PostgreSQL configured, up to 2,048 public film and collection responses are also stored for up to seven days across restarts.
 
 Search for a movie and select **Find similar films**. Adjust the filters and select **Show similar films** to see unseen picks ranked by predicted rating. Films without a prediction come last. Select **Back to regular picks** to return to your usual recommendations.
 

@@ -82,3 +82,15 @@ class MatchTests(TestCase):
         self.assertTrue(any("Longest streak" in block and "2 days" in block for block in blocks))
         table = next(block for block in blocks if 'class="diary-table"' in block)
         self.assertEqual(table.split("<tbody>")[1].count("<tr>"), 2)
+
+    def test_persistent_cache_separates_movie_variants_and_collections(self):
+        saved = {}
+        cache = Mock(take=saved.get, queue=saved.__setitem__)
+        lookups = [("movie/7", {"append_to_response": tmdb.RATED_FIELDS}),
+                   ("movie/7", {"append_to_response": tmdb.CANDIDATE_FIELDS}), ("collection/7", {})]
+        with patch.object(tmdb, "_persistent", cache), patch("requests.Session.get") as request:
+            request.side_effect = [Mock(status_code=200, json=Mock(return_value={"version": i})) for i in range(3)]
+            for key in ("before-restart", "after-restart"):
+                for i, (path, params) in enumerate(lookups):
+                    self.assertEqual(tmdb.tmdb_get(path, key, **params), {"version": i})
+            self.assertEqual(request.call_count, 3)

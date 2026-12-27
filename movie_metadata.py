@@ -11,6 +11,7 @@ import requests
 from cachetools import TTLCache, cached
 
 
+CANDIDATE_FIELDS = "credits,alternative_titles,keywords,release_dates"
 RATED_FIELDS = "credits,recommendations,similar,keywords"
 _requests = BoundedSemaphore(4)
 _worker = local()
@@ -67,10 +68,17 @@ def tmdb_get(path, api_key, **params):
 @cached(TTLCache(maxsize=64 * 1024 * 1024, ttl=86400, getsizeof=len), condition=Condition())
 def _cached_response(path, api_key, **params):
     global _retry_at
-    movie_id = path.removeprefix("movie/")
-    persist = _persistent and path.startswith("movie/") and movie_id.isdigit() and params == {"append_to_response": RATED_FIELDS}
-    if persist:
-        payload = _persistent.take(int(movie_id))
+    kind, _, identifier = path.partition("/")
+    cache_id = None
+    if _persistent and identifier.isdigit():
+        if kind == "movie" and params == {"append_to_response": RATED_FIELDS}:
+            cache_id = int(identifier)
+        elif kind == "movie" and params == {"append_to_response": CANDIDATE_FIELDS}:
+            cache_id = -2 * int(identifier)
+        elif kind == "collection" and not params:
+            cache_id = -2 * int(identifier) - 1
+    if cache_id is not None:
+        payload = _persistent.take(cache_id)
         if payload and payload.startswith(b"cast2:"):
             return payload.removeprefix(b"cast2:")
     if not hasattr(_worker, "session"):
@@ -114,8 +122,8 @@ def _cached_response(path, api_key, **params):
                 if page and "results" in page:
                     page["results"] = [{k: v for k, v in film.items() if k in _SEARCH_FIELDS} for film in page["results"]]
             payload = zlib.compress(json.dumps(data).encode(), level=1)
-            if persist:
-                _persistent.queue(int(movie_id), b"cast2:" + payload)
+            if cache_id is not None:
+                _persistent.queue(cache_id, b"cast2:" + payload)
             return payload
         except (requests.RequestException, ValueError):
             if attempt == 2:

@@ -1,9 +1,16 @@
 import random
 from collections import Counter, defaultdict
 from datetime import date
+from threading import Condition
+from time import monotonic
 from typing import NamedTuple
 
-from movie_metadata import MetadataError, MovieNotFound, find_movie, movie_names, parallel_lookup, rated_movie, title_key
+from cachetools import cached
+
+from movie_metadata import CANDIDATE_FIELDS, MetadataError, MovieNotFound, find_movie, movie_names, parallel_lookup, rated_movie, title_key
+
+
+MODEL = "keywords-genres-v1"
 
 
 def traits(movie):
@@ -367,8 +374,42 @@ def rank_movies(candidates, rated_movies, mean_rating, source_links, watchlist_i
     return selected
 
 
-def recommend(profile, get, watchlist_only=False, allow_rewatches=False, progress=None, exclude_watchlist=False, max_age_rating=None, candidate_pool=False, group_seen=(), priority_watchlist=None, dismissed_ids=(), streaming_region=None, mood=None, country=None, similar=None):
-    report = progress or (lambda text, *counts: None)
+def build_taste(ratings, positive_threshold, get, report):
+    def rated_details(film):
+        return rated_movie(film["title"], film["year"], get, film.get("tmdb_id"))
+
+    rated_movies = []
+    matched_ids = set()
+    sources = defaultdict(list)
+    candidate_ids = {}
+    matched_positive_ids = set()
+    ratings = sorted(ratings, key=lambda film: (film["rating"], film["date"]), reverse=True)
+    details = parallel_lookup(rated_details, ratings)
+    for index, (film, movie) in enumerate(zip(ratings, details), 1):
+        if index == 1 or index % 10 == 0 or index == len(ratings):
+            report("Comparing ratings", index, len(ratings))
+        if not movie or movie["id"] in matched_ids:
+            continue
+        matched_ids.add(movie["id"])
+        rating = film["rating"]
+        fields = ("id", "title", "genres", "original_language", "release_date", "vote_count", "vote_average", "keywords")
+        compact = {key: movie[key] for key in fields if key in movie}
+        credits = movie.get("credits", {})
+        compact["credits"] = {"crew": credits.get("crew", []), "cast": credits.get("cast", [])[:5]}
+        rated_movies.append((compact, rating))
+        if rating < positive_threshold:
+            continue
+        matched_positive_ids.add(movie["id"])
+        for entry in (movie.get("recommendations", {}).get("results", []) or movie.get("similar", {}).get("results", [])):
+            candidate_ids[entry["id"]] = entry
+            if movie["title"] not in sources[entry["id"]]:
+                sources[entry["id"]].append(movie["title"])
+    return dict(ratings=rated_movies, history=rating_history(rated_movies), positive=matched_positive_ids,
+                sources=sources, candidates=candidate_ids)
+
+
+def prepare_pool(profile, get, taste, report, *, watchlist_only=False, allow_rewatches=False, exclude_watchlist=False,
+                 candidate_pool=False, group_seen=(), priority_watchlist=None, dismissed_ids=(), mood=None, country=None, similar=None):
     if similar:
         allow_rewatches = False
     ratings = profile["rated"]
@@ -381,33 +422,13 @@ def recommend(profile, get, watchlist_only=False, allow_rewatches=False, progres
     if not similar and not any(film["rating"] >= positive_threshold for film in ratings):
         return {"movies": [], "notes": ["Your export needs at least one film rated 3 stars or higher for recommendations."]}
 
-    def rated_details(film):
-        return rated_movie(film["title"], film["year"], get, film.get("tmdb_id"))
-
-    rated_movies = []
-    matched_ids = set()
-    sources = defaultdict(list)
-    candidate_ids = {}
-    matched_positive_ids = set()
-    notes = []
-    ratings = sorted(ratings, key=lambda film: (film["rating"], film["date"]), reverse=True)
-    details = parallel_lookup(rated_details, ratings)
-    for index, (film, movie) in enumerate(zip(ratings, details), 1):
-        if index == 1 or index % 10 == 0 or index == len(ratings):
-            report("Comparing ratings", index, len(ratings))
-        if not movie or movie["id"] in matched_ids:
-            continue
-        matched_ids.add(movie["id"])
-        rating = film["rating"]
-        rated_movies.append(({k: v for k, v in movie.items() if k not in ("recommendations", "similar")}, rating))
-        if rating < positive_threshold:
-            continue
-        matched_positive_ids.add(movie["id"])
-        if not similar and not watchlist_only:
-            for entry in (movie.get("recommendations", {}).get("results", []) or movie.get("similar", {}).get("results", [])):
-                candidate_ids[entry["id"]] = entry
-                if movie["title"] not in sources[entry["id"]]:
-                    sources[entry["id"]].append(movie["title"])
+    if not taste:
+        taste.update(build_taste(ratings, positive_threshold, get, report))
+    rated_movies = taste["ratings"]
+    matched_ids = taste["history"]
+    matched_positive_ids = taste["positive"]
+    sources = {} if similar or watchlist_only else taste["sources"]
+    candidate_ids = {} if similar or watchlist_only else taste["candidates"].copy()
     watchlist_ids = set()
     priority_ids = set()
     priority_watchlist = priority_watchlist or set()
@@ -492,29 +513,17 @@ def recommend(profile, get, watchlist_only=False, allow_rewatches=False, progres
         if len(shortlist) >= shortlist_limit:
             break
         shortlist[candidate["id"]] = candidate
-    detail_fields = "credits,alternative_titles,keywords,release_dates"
-    if streaming_region:
-        detail_fields += ",watch/providers"
+    return dict(shortlist=shortlist, limit=shortlist_limit, ratings=rated_movies, history=taste["history"],
+                mean=mean_rating, sources=sources, watchlist_ids=watchlist_ids, excluded=watchlist_keys,
+                own_seen=own_seen, positive=matched_positive_ids)
 
-    def fetch_details(movie_id):
-        try:
-            details = get(f"movie/{movie_id}", append_to_response=detail_fields)
-        except MovieNotFound:
-            return None
-        if streaming_region:
-            details = dict(details)
-            providers = details.pop("watch/providers", {}).get("results", {})
-            details["streaming"] = providers.get(streaming_region, {})
-        return details
 
-    details_by_id = {}
-    for movie_id, details in zip(shortlist, parallel_lookup(fetch_details, list(shortlist))):
-        details_by_id[movie_id] = details
-        report("Comparing possible picks", len(details_by_id), len(shortlist))
-
-    series_openers = {}
+def resolve_pool(pool, details_by_id, series_openers, *, group_seen=(), watchlist_only=False,
+                 dismissed_ids=(), mood=None, country=None, similar=None):
+    matched_ids = pool["history"]
+    watchlist_keys = pool["excluded"]
     candidates = {}
-    for movie_id in shortlist:
+    for movie_id in pool["shortlist"]:
         details = details_by_id[movie_id]
         if details is None:
             continue
@@ -522,28 +531,20 @@ def recommend(profile, get, watchlist_only=False, allow_rewatches=False, progres
             continue
         collection = (details.get("belongs_to_collection") or {}).get("id")
         if collection:
-            try:
-                if collection not in series_openers:
-                    parts = get(f"collection/{collection}").get("parts", [])
-                    series_openers[collection] = first_installment(parts)
-                opener = series_openers[collection]
-                if opener is None:
-                    continue
-                if opener["id"] != details["id"]:
-                    if opener["id"] not in details_by_id:
-                        details_by_id[opener["id"]] = fetch_details(opener["id"])
-                    first = details_by_id[opener["id"]]
-                    if first is None:
-                        continue
-                    own_started = opener["id"] in matched_positive_ids or watched_movie(first, own_seen)
-                    if not own_started or not all(watched_movie(first, viewer) for viewer in group_seen):
-                        if watchlist_only and opener["id"] not in watchlist_ids:
-                            continue
-                        if watched_movie(first, watchlist_keys):
-                            continue
-                        details = {**first, "series_starter": True}
-            except MetadataError:
+            opener = series_openers[collection]
+            if opener is None:
                 continue
+            if opener["id"] != details["id"]:
+                first = details_by_id[opener["id"]]
+                if first is None:
+                    continue
+                own_started = opener["id"] in pool["positive"] or watched_movie(first, pool["own_seen"])
+                if not own_started or not all(watched_movie(first, viewer) for viewer in group_seen):
+                    if watchlist_only and opener["id"] not in pool["watchlist_ids"]:
+                        continue
+                    if watched_movie(first, watchlist_keys):
+                        continue
+                    details = {**first, "series_starter": True}
         if details["id"] in dismissed_ids or not matches_mood(details, mood):
             continue
         if country and not any(c.get("iso_3166_1") == country for c in details.get("production_countries", [])):
@@ -555,21 +556,104 @@ def recommend(profile, get, watchlist_only=False, allow_rewatches=False, progres
         existing = candidates.get(details["id"], {})
         if not existing.get("series_starter"):
             candidates[details["id"]] = details
-    if group_seen:
-        return {
-            "candidates": candidates,
-            "ratings": rated_movies,
-            "mean": mean_rating,
-            "sources": sources,
-            "watchlist_ids": watchlist_ids,
-        }
-    movies = rank_movies(candidates.values(), rated_movies, mean_rating, sources, watchlist_ids, seen, allow_rewatches=allow_rewatches,
-                       limit=shortlist_limit if candidate_pool or similar else 12, max_age_rating=max_age_rating, diversify=not (candidate_pool or similar))
-    history = rating_history(rated_movies)
+    return candidates
+
+
+def candidate_pools(profiles, get, report, cache, streaming_region, **filters):
+    if cache is None:
+        cache = {}
+
+    def fingerprint(films):
+        return tuple((f["title"], f["year"], f.get("tmdb_id"), f.get("rating"), f.get("date")) for f in films)
+
+    identity = (MODEL, date.today(), tuple(tuple(fingerprint(profile[key]) for key in ("rated", "watched", "watchlist"))
+                                          for profile in profiles))
+    if cache.get("identity") != identity or monotonic() >= cache["expires"]:
+        cache.clear()
+        cache.update(identity=identity, expires=monotonic() + 3600, tastes=[{} for _ in profiles])
+    key = (filters, streaming_region)
+    if cache.get("key") == key:
+        return cache["pools"]
+
+    if len(profiles) > 1:
+        get = cached({}, condition=Condition())(get)
+
+    def prepare(index):
+        return prepare_pool(profiles[index], get, cache["tastes"][index], lambda *_: None, **filters)
+
+    pools = []
+    if len(profiles) == 1:
+        pools.append(prepare_pool(profiles[0], get, cache["tastes"][0], report, **filters))
+    else:
+        report("Comparing profiles", 0, len(profiles))
+        for pool in parallel_lookup(prepare, range(len(profiles))):
+            pools.append(pool)
+            report("Comparing profiles", len(pools), len(profiles))
+    if any("notes" in pool for pool in pools):
+        return pools
+
+    shortlist = list(dict.fromkeys(mid for pool in pools for mid in pool["shortlist"]))
+    detail_fields = CANDIDATE_FIELDS + (",watch/providers" if streaming_region else "")
+
+    def fetch_details(movie_id):
+        try:
+            details = get(f"movie/{movie_id}", append_to_response=detail_fields)
+        except MovieNotFound:
+            return None
+        if streaming_region:
+            details = dict(details)
+            providers = details.pop("watch/providers", {}).get("results", {})
+            details["streaming"] = providers.get(streaming_region, {})
+        return {**details, "predictions": {}}
+
+    def find_opener(collection):
+        try:
+            return first_installment(get(f"collection/{collection}").get("parts", []))
+        except MetadataError:
+            return None
+
+    details_by_id = {}
+    for mid, details in zip(shortlist, parallel_lookup(fetch_details, shortlist)):
+        details_by_id[mid] = details
+        if len(details_by_id) % 5 == 0 or len(details_by_id) == len(shortlist):
+            report("Comparing possible picks", len(details_by_id), len(shortlist))
+    collections = list({collection for movie in details_by_id.values()
+                        if movie and (collection := (movie.get("belongs_to_collection") or {}).get("id"))})
+    series_openers = dict(zip(collections, parallel_lookup(find_opener, collections)))
+    missing = list({m["id"] for m in series_openers.values() if m and m["id"] not in details_by_id})
+    details_by_id.update(zip(missing, parallel_lookup(fetch_details, missing)))
+    options = {k: v for k, v in filters.items() if k in ("group_seen", "watchlist_only", "dismissed_ids", "mood", "country", "similar")}
+    for pool in pools:
+        pool["candidates"] = resolve_pool(pool, details_by_id, series_openers, **options)
+        del pool["shortlist"]
+    cache.update(key=key, pools=pools)
+    return pools
+
+
+def recommend(profile, get, watchlist_only=False, allow_rewatches=False, progress=None, exclude_watchlist=False,
+              max_age_rating=None, candidate_pool=False, dismissed_ids=(), streaming_region=None, mood=None,
+              country=None, similar=None, cache=None):
+    report = progress or (lambda *_: None)
+    pool, = candidate_pools([profile], get, report, cache, streaming_region,
+                            watchlist_only=watchlist_only, allow_rewatches=allow_rewatches, exclude_watchlist=exclude_watchlist,
+                            candidate_pool=candidate_pool, dismissed_ids=frozenset(dismissed_ids), mood=mood, country=country, similar=similar)
+    if "candidates" not in pool:
+        return pool
+    ratings = profile["rated"]
+    rated_movies = pool["ratings"]
+    movies = rank_movies(
+        pool["candidates"].values(), rated_movies, pool["mean"], pool["sources"], pool["watchlist_ids"], pool["own_seen"],
+        allow_rewatches=allow_rewatches and not similar, limit=pool["limit"] if candidate_pool or similar else 12,
+        max_age_rating=max_age_rating, diversify=not (candidate_pool or similar),
+    )
+    history = pool["history"]
     if similar:
-        movies.sort(key=lambda movie: predict_rating(movie, history).stars or 0, reverse=True)
+        for movie in movies:
+            if "Predicted rating" not in movie["predictions"]:
+                movie["predictions"]["Predicted rating"] = predict_rating(movie, history)
+        movies.sort(key=lambda movie: movie["predictions"]["Predicted rating"].stars or 0, reverse=True)
     film_label = "film" if len(ratings) == 1 else "films"
-    notes.insert(0, f"Matched {len(rated_movies)} of {len(ratings)} rated {film_label} on TMDB.")
+    notes = [f"Matched {len(rated_movies)} of {len(ratings)} rated {film_label} on TMDB."]
     if not movies:
         notes.append("No matches with these settings. Try changing the mood, age rating or watchlist filter, or allow rewatches.")
     return {"movies": movies, "notes": notes, "histories": {"Predicted rating": history}}
