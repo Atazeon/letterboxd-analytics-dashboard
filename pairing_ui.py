@@ -206,7 +206,7 @@ def render_pairing(api_key, loaded_username=None):
         with st.container(key="pair_summaries"):
             for column, name, record in zip(st.columns(2), names, records):
                 with column:
-                    render_profile_summary(name, *record)
+                    render_profile_summary(name, *record, share=False)
         st.session_state.setdefault("night_view", "Compatibility")
         view = st.segmented_control("Movie Night view", ["Compatibility", "Find a movie"],
                                     required=True, key="night_view", label_visibility="collapsed", width="stretch")

@@ -89,6 +89,29 @@ class ProfileFlowTests(unittest.TestCase):
         self.fill("Saved Letterboxd username", "example")
         self.click("Open diary")
 
+    def test_shared_link_preserves_remembered_profile_and_allows_switching(self):
+        self.app.query_params["profile"] = "Example"
+        self.app.session_state["last_profile"] = "other"
+        self.app.run()
+        self.assertFalse(self.app.exception)
+        self.assertEqual(self.app.session_state["diary_source"], ("saved", "example"))
+        self.assertEqual(self.app.session_state["last_profile"], "other")
+        self.assertEqual(self.app.code[0].value, "https://letterboxdanalytics.streamlit.app/?profile=example")
+        self.auth.assert_not_called()
+        self.click("Try Atazeon’s example")
+        self.assertNotIn("profile", self.app.query_params)
+        self.assertEqual(self.app.session_state["diary_source"], ("example",))
+
+    def test_invalid_and_missing_profile_links(self):
+        self.store.load.return_value = None
+        for username in ("bad/name", "missing"):
+            self.app.query_params["profile"] = username
+            self.app.run()
+            self.assertFalse(self.app.exception)
+            self.assertTrue(self.app.warning)
+            self.assertNotIn("profile", self.app.query_params)
+            self.assertNotIn("diary_source", self.app.session_state)
+
     def test_first_save(self):
         from test_upload import Upload, HEADER, ZipFile
 

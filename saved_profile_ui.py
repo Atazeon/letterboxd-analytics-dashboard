@@ -46,6 +46,12 @@ def sync_profile_memory():
     if action:
         username = state.pop("deleted_profile", None) or state.get("last_profile")
         profile_memory(data={"action": action, "username": username}, key="profile_write")
+    elif "profile" in st.query_params and "diary_source" not in state:
+        try:
+            state["diary_source"] = ("saved", username_key(st.query_params["profile"]))
+        except ValueError:
+            del st.query_params["profile"]
+            state["profile_error"] = "This profile link has an invalid username."
     elif "diary_source" not in state and "last_profile" not in state:
         name = profile_memory(data={"action": "read"}, key="profile_read", on_username_change=lambda: None).get("username")
         if isinstance(name, str) and name:
@@ -64,6 +70,7 @@ def clear_last_profile():
 
 
 def forget_device():
+    st.query_params.pop("profile", None)
     st.session_state.clear()
     st.session_state["last_profile"] = None
     st.session_state["profile_memory_action"] = "forget"
@@ -85,9 +92,14 @@ def profile_store():
     return open_verified_store(url) if url else None
 
 
-def render_profile_summary(username, profile, updated):
+def render_profile_summary(username, profile, updated, *, share=True):
     with st.container(border=True):
-        st.markdown(f"**{username}**")
+        with st.container(horizontal=True, vertical_alignment="center"):
+            st.markdown(f"**{username}**")
+            if share:
+                with st.popover("Share profile"):
+                    st.caption("Anyone with this link can view your saved films, ratings, diary and watchlist.")
+                    st.code(f"https://letterboxdanalytics.streamlit.app/?profile={username_key(username)}", language=None, wrap_lines=True)
         st.caption(f"Last updated {updated:%b %d, %Y}")
         watched, rated, watchlist = st.columns(3)
         watched.metric("Watched films", len(profile["watched"]))
@@ -245,6 +257,7 @@ def manage_profile(store, username, version):
             st.session_state.pop("movie_pair", None)
             st.session_state.pop("undo_profile_save", None)
             if not new:
+                st.query_params.pop("profile", None)
                 st.session_state.clear()
                 st.session_state["last_profile"] = None
                 st.session_state["deleted_profile"] = username

@@ -7,6 +7,7 @@ Explore your viewing history, find your next film, or pick something to watch to
 ## Get started
 
 - **New here?** Download your ZIP from Letterboxd under [Settings → Data → Export your data](https://letterboxd.com/settings/data/). Upload it and select **Open diary**, or select **Try Atazeon’s example** to explore without an export.
+- **Share a saved profile** with **Share profile** beside the username. Copy the link to open its analytics directly. Opening a link leaves the browser’s remembered profile unchanged.
 - **Already saved a profile?** Enter your saved username and select **Open diary**. The browser reopens your last saved profile when available. Use **Switch profile** to change diaries or [**Forget this device**](#saved-profiles) to clear local access.
 - **Watching together?** Open [**Movie Night**](#movie-night) directly from the opening screen or from the tabs above your diary.
 

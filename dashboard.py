@@ -172,6 +172,7 @@ if try_example or submitted:
     else:
         st.info("Upload a Letterboxd export ZIP or enter a saved Letterboxd username.")
         st.stop()
+    st.query_params.pop("profile", None)
     if selection != st.session_state.get("diary_source"):
         reset_views()
         st.session_state.pop("dashboard_tabs", None)
@@ -232,7 +233,7 @@ try:
             st.caption("Showing Atazeon’s example diary alongside the saved profile.")
         else:
             st.info("This older profile has recommendations. Upload a fresh ZIP and save it to add diary charts.")
-        if username.lower() != st.session_state.get("last_profile"):
+        if "profile" not in st.query_params and username.lower() != st.session_state.get("last_profile"):
             st.session_state["last_profile"] = username.lower()
             profile_memory(data={"action": "save", "username": username.lower()}, key="profile_load")
         render_profile_summary(username, profile, updated)
@@ -253,6 +254,7 @@ try:
 except (ValueError, psycopg.Error) as error:
     message = str(error) if isinstance(error, ValueError) else "Could not load the saved profile. Try again shortly."
     if source == "saved":
+        st.query_params.pop("profile", None)
         st.session_state["profile_error"] = message
         if selection[1].lower() == st.session_state.get("last_profile"):
             clear_last_profile()
