@@ -1,5 +1,5 @@
 import json
-from calendar import Calendar, month_name
+from calendar import Calendar, day_name, month_name
 from collections import Counter, defaultdict
 from datetime import date
 from html import escape
@@ -191,7 +191,6 @@ def movie_records(films, diary):
 def render_movie_records(films, diary):
     records = movie_records(films, diary)
     if records:
-        st.subheader("Movie records", anchor=False)
         cards = (f"<section><strong>{label}</strong><b>{value}</b><div>{'<br>'.join(map(escape, ties))}</div></section>"
                  for label, value, ties in records)
         st.html(summary_cards(cards, "movie-records"))
@@ -199,11 +198,12 @@ def render_movie_records(films, diary):
 
 def render_calendar(frame):
     years = sorted(frame["Watched Date"].dropna().dt.year.unique(), reverse=True)
-    if not years:
-        st.caption("Add watched dates to see your viewing calendar.")
-        return
-    year = st.selectbox("Calendar year", years, width=160, key="overview_calendar") if len(years) > 1 else years[0]
-    st.caption(f"{year} · Select a highlighted date to see the films.")
+    with st.container(horizontal=True, vertical_alignment="center"):
+        st.markdown("**Viewing calendar**", width="content")
+        year = st.selectbox("Calendar year", years, width=120, key="overview_calendar",
+                            label_visibility="collapsed") if len(years) > 1 else years[0]
+        if len(years) == 1:
+            st.caption(str(year))
     st.html(calendar_html(frame, int(year)))
 
 
@@ -264,11 +264,11 @@ def render_taste(favorites):
 def render_top_weekday(diary):
     if diary is None or diary.empty:
         return
-    days = diary["Watched Date"].dropna().dt.day_name().value_counts()
+    days = diary["Watched Date"].dt.weekday.value_counts().sort_index()
     top = days[days == days.max()]
     if top.empty or len(top) == 7:
         return
-    names = [f"{day}s" for day in top.index]
+    names = [f"{day_name[int(day)]}s" for day in top.index]
     label = " and ".join(names) if len(names) <= 2 else ", ".join(names[:-1]) + " and " + names[-1]
     total = days.sum()
     count = f"{top.iloc[0]} of {total} dated {'entries' if total != 1 else 'entry'}"
@@ -423,7 +423,6 @@ def render_profile_insights(profile, diary, films, context, api_key):
     favorites = load_favorites(profile, context, api_key)
     if favorites:
         render_taste(favorites)
-    render_top_weekday(diary)
     render_evolution(diary)
     ratings = compare_ratings(films)
     render_rating_personality(ratings)

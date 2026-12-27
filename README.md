@@ -14,7 +14,7 @@ Explore your viewing history, find your next film, or pick something to watch wi
 
 Use **Search** beside the title from any tab. Select **Back** to return to your previous view.
 
-- **Overview** shows your stats, movie records, charts, calendar, five-star favorites and diary. Tap a rating under a most-watched film to see its viewing date. Select a year for diary-only statistics, or **All time** to include the full library.
+- **Overview** groups charts, your most active weekday and the calendar under **Watching habits**. **Viewing achievements** brings milestones and records together above your favorites and most-watched films. Tap a rating under a most-watched film to see its viewing date. Select a year for diary-only statistics, or **All time** to include the full library.
 - **Your taste** compares average ratings and favorite genres by month, quarter or year and shows your taste profile, hidden gems and biggest rating differences with TMDB.
 - **Discover** opens on **Recommendations**. Switch to **Search**, **Watchlist** or **Franchises** to look up movies, rank your list or manage series. **Continue watching** shows the next unseen release in each active series, with predicted ratings when available and viewing options for your selected country. Use **Not interested** or **Seen it** to hide picks in this browser.
 - **Movie Night** compares two saved profiles and recommends films for both of you.
@@ -78,7 +78,7 @@ Use **Film Wrapped** to select a period, preview your favorite films and stats, 
 
 **Taste DNA** compares how often themes appear in films rated 4 stars or higher against all watched films with keyword data. It highlights up to three distinct themes with at least three favorites each. Each card shows how many films with that theme earned 4 stars or more, with two examples that appear only once.
 
-Use **Viewing calendar** in **Overview** to see daily watch counts by year. **Biggest rating differences with TMDB** compares your current rating per film with the TMDB average on a five-star scale.
+Select a highlighted date in **Viewing calendar** to see the films you logged. Film Wrapped uses its own date range, and match corrections apply across your library. **Biggest rating differences with TMDB** compares your current rating per film with the TMDB average on a five-star scale.
 
 Average rating, rating distribution, five-star favorites and TMDB comparisons use one current rating per film from ratings.csv. If the ratings file is missing, the latest rated diary entry for each film is used.
 

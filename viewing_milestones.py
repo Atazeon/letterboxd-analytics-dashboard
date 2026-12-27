@@ -48,9 +48,6 @@ def viewing_milestones(diary, films, total_minutes, checkpoints=CHECKPOINTS):
 
 
 def render_viewing_milestones(diary, films, total_minutes):
-    if films.empty:
-        return
-    st.subheader("Viewing milestones", anchor=False)
     cards = []
     for label, amount, target, previous, entry in viewing_milestones(diary, films, total_minutes):
         goal = target or previous

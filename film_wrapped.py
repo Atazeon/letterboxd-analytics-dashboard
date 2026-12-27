@@ -21,16 +21,19 @@ def wrapped_summary(diary, start, end):
     }
 
 
-def render_film_wrapped(diary, context, username=None):
+def render_film_wrapped(diary, context, username=None, filtered=False):
     if not diary["Watched Date"].notna().any():
         return
     st.subheader("Film Wrapped", anchor=False)
+    if filtered:
+        st.caption("Choose a separate date range for your recap.")
     dates = diary["Watched Date"].dropna()
     today = date.today()
     years = sorted(dates.dt.year.unique(), reverse=True)
+    period_key = f"wrapped_period_{context}"
+    st.session_state.setdefault(period_key, "Year to date" if today.year in years else "Full year")
     mode = st.segmented_control("Wrapped period", ["Year to date", "Full year", "Custom dates"],
-                                default="Year to date" if today.year in years else "Full year",
-                                required=True, key=f"wrapped_period_{context}", label_visibility="collapsed")
+                                required=True, key=period_key, label_visibility="collapsed")
     if mode == "Custom dates":
         selected = st.date_input("Viewing dates", (dates.min().date(), dates.max().date()),
                                  min_value=dates.min().date(), max_value=max(today, dates.max().date()),

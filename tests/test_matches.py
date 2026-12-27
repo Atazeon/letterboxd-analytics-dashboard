@@ -76,3 +76,9 @@ class MatchTests(TestCase):
         self.assertEqual(app.metric[3].value, "4.0")
         next(b for b in app.selectbox if b.label == "Overview period").select("2025").run()
         self.assertEqual([app.metric[i].value for i in (3, 4, 0)], ["4.0", "1", "2"])
+        blocks = [item.value for item in app.get("html")]
+        self.assertTrue(any("Wednesdays and Thursdays" in block and "1 of 2" in block for block in blocks))
+        self.assertTrue(any("4.0 of 50" in block and "1 of 50" in block for block in blocks))
+        self.assertTrue(any("Longest streak" in block and "2 days" in block for block in blocks))
+        next(t for t in app.toggle if t.label == "Interactive view").set_value(True).run()
+        self.assertEqual(len(app.dataframe[0].value), 2)

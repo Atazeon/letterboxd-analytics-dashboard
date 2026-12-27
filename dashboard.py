@@ -8,7 +8,7 @@ from dotenv import load_dotenv
 
 from app_settings import setting
 from diary_data import diary_films, METADATA_COLUMNS, add_known_metadata, film_library, normalize_diary, read_export
-from diary_insights import viewing_chart, render_movie_records, render_calendar, render_posters, render_profile_insights
+from diary_insights import viewing_chart, render_movie_records, render_calendar, render_top_weekday, render_posters, render_profile_insights
 from export_profile import read_profile
 from franchise_tracker import render_franchises
 from recommendation_feedback import read_feedback
@@ -287,9 +287,10 @@ if overview.open or taste.open:
 
 if overview.open:
     with overview:
-        wrapped_diary = df
+        full_diary = df
         library = films
         years = sorted(df["Watched Date"].dropna().dt.year.unique(), reverse=True)
+        year = "All time"
         if years:
             year = st.selectbox("Overview period", ["All time", *map(str, years)], key=f"overview_year_{context}", width=190)
             if year != "All time":
@@ -307,21 +308,15 @@ if overview.open:
 
         with st.container(key="diary_charts"):
             st.subheader("Watching habits", anchor=False)
-            charts = st.columns(1 if df.empty else 2)
-            if not df.empty:
+            dates = df["Watched Date"].dropna()
+            charts = st.columns(1 if dates.empty else 2)
+            if not dates.empty:
                 with charts[0].container(border=True):
                     st.markdown("**Entries by month**")
-                    dates = df["Watched Date"].dropna()
-                    if dates.empty:
-                        st.info("No valid watched dates in this diary.")
-                    else:
-                        months = dates.dt.to_period("M").value_counts().sort_index()
-                        months = months.reindex(pd.period_range(months.index.min(), months.index.max(), freq="M"), fill_value=0)
-                        months.index = months.index.strftime("%b %y" if months.index[0].year != months.index[-1].year else "%b")
-                        viewing_chart(months, "Month")
-                    missing_dates = int(df["Watched Date"].isna().sum())
-                    if missing_dates:
-                        st.caption(f"{missing_dates} entries without valid watched dates are excluded from the monthly chart.")
+                    months = dates.dt.to_period("M").value_counts().sort_index()
+                    months = months.reindex(pd.period_range(months.index.min(), months.index.max(), freq="M"), fill_value=0)
+                    months.index = months.index.strftime("%b %y" if months.index[0].year != months.index[-1].year else "%b")
+                    viewing_chart(months, "Month")
             with charts[-1].container(border=True):
                 st.markdown("**Films by star rating**")
                 if ratings.empty:
@@ -338,17 +333,22 @@ if overview.open:
                     genres = films.assign(Genre=films["Genres"].str.split(", ")).explode("Genre")
                     counts = genres.groupby("Genre")["Views"].sum().nlargest(10)
                     viewing_chart(counts, "Genre", horizontal=True)
-            if not df.empty:
-                st.subheader("Viewing calendar", anchor=False)
+            if not dates.empty:
+                render_top_weekday(df)
                 render_calendar(df)
+            if len(df) > len(dates):
+                st.caption(f"Date-based stats exclude {len(df) - len(dates):,} entries without a viewing date.")
+
+        if not films.empty:
+            st.subheader("Viewing achievements", anchor=False)
+            render_viewing_milestones(df, films, minutes)
+            render_movie_records(films, df)
 
         render_posters(films, df)
-        render_viewing_milestones(df, films, minutes)
-        render_movie_records(films, df)
         handle = "Atazeon" if source == "example" else None
         if feedback_key.startswith("profile-"):
             handle = feedback_key.removeprefix("profile-")
-        render_film_wrapped(wrapped_diary, context, handle)
+        render_film_wrapped(full_diary, context, handle, filtered=year != "All time")
         if not df.empty:
             st.subheader("All diary entries", anchor=False)
             st.caption("1 diary entry" if len(df) == 1 else f"{len(df):,} diary entries")

@@ -30,7 +30,14 @@ class WrappedTests(TestCase):
 
         app = AppTest.from_file("../dashboard.py").run()
         next(button for button in app.button if button.label == "Try Atazeon’s example").click().run()
-        self.assertTrue({"Film Wrapped", "Viewing milestones"} <= {h.value for h in app.subheader})
+        self.assertEqual([h.value for h in app.subheader], [
+            "Watching habits", "Viewing achievements", "Five-star favorites", "Most watched",
+            "Film Wrapped", "All diary entries",
+        ])
+        blocks = [block.value for block in app.get("html")]
+        positions = [next(i for i, block in enumerate(blocks) if key in block)
+                     for key in ("top-weekday", "viewing-calendar", "milestones", "movie-records", "poster-grid")]
+        self.assertEqual(positions, sorted(positions))
         for mode in ("Full year", "Custom dates", "Year to date"):
             app.get("button_group")[0].set_value(mode).run()
             self.assertFalse(app.exception)

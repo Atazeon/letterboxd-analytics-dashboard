@@ -191,7 +191,8 @@
     z-index: 2;
 }
 .rewatch-title { overflow-wrap: anywhere; text-wrap: balance; }
-.rewatch-title:has(+ .rewatch-count) { min-height: 2lh; }
+.rewatch-title:has(+ .rewatch-count) { flex: 1; }
+.rewatch-details:has(.rewatch-count):not(:has(.rewatch-ratings))::after { content: ""; height: 44px; }
 .rewatch-poster-placeholder {
     display: grid;
     place-items: center;
@@ -398,6 +399,11 @@
     gap: 1rem;
 }
 .taste-summary section { padding: 1rem; }
+.movie-records b { font-size: 1.15rem; }
+@media (min-width: 571px) and (max-width: 1060px) {
+    .movie-records { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .milestones { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
 .movie-records section div { max-height: 7rem; overflow-y: auto; }
 .taste-summary strong { display: block; margin-bottom: .5rem; }
 .taste-summary section div {

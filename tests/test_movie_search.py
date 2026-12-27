@@ -169,7 +169,7 @@ class MovieSearchTests(TestCase):
         self.assertTrue(rows[0]["Estimated range"])
         self.assertEqual(len(rank_watchlist(films, {}, get)), 30)
 
-    def test_watchlist_table_loads_on_demand_and_reuses_results(self):
+    def test_watchlist_table_opens_directly_and_reuses_results(self):
         def render():
             from recommendation_ui import render_watchlist_ranking
             profile = {"rated": [], "watchlist": [{"title": "Dune", "year": 2021, "tmdb_id": 1}]}
@@ -180,8 +180,7 @@ class MovieSearchTests(TestCase):
             "recommendation_ui.tmdb_get", return_value=movie(1, "Dune", 2021)
         ) as get:
             app = AppTest.from_function(render).run()
-            get.assert_not_called()
-            app.toggle[0].set_value(True).run()
+            self.assertFalse(app.toggle)
             self.assertFalse(app.exception)
             self.assertEqual(list(app.dataframe[0].value.columns), ["Film", "Predicted rating"])
             self.assertEqual(app.dataframe[0].value.iloc[0].tolist(), ["Dune (2021)", "4.5–5 ★"])
