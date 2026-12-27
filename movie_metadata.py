@@ -71,8 +71,8 @@ def _cached_response(path, api_key, **params):
     persist = _persistent and path.startswith("movie/") and movie_id.isdigit() and params == {"append_to_response": RATED_FIELDS}
     if persist:
         payload = _persistent.take(int(movie_id))
-        if payload:
-            return payload
+        if payload and payload.startswith(b"cast2:"):
+            return payload.removeprefix(b"cast2:")
     if not hasattr(_worker, "session"):
         _worker.session = requests.Session()
     for attempt in range(3):
@@ -106,7 +106,7 @@ def _cached_response(path, api_key, **params):
             if "credits" in data:
                 credits = data["credits"]
                 data["credits"] = {
-                    "cast": credits.get("cast", [])[:5],
+                    "cast": [{"id": p["id"], "name": p["name"]} for p in credits.get("cast", []) if p.get("id") and p.get("name")],
                     "crew": [person for person in credits.get("crew", []) if person.get("job") == "Director"],
                 }
             pages = [data] if path == "search/movie" else [data.get("recommendations"), data.get("similar")]
@@ -115,7 +115,7 @@ def _cached_response(path, api_key, **params):
                     page["results"] = [{k: v for k, v in film.items() if k in _SEARCH_FIELDS} for film in page["results"]]
             payload = zlib.compress(json.dumps(data).encode(), level=1)
             if persist:
-                _persistent.queue(int(movie_id), payload)
+                _persistent.queue(int(movie_id), b"cast2:" + payload)
             return payload
         except (requests.RequestException, ValueError):
             if attempt == 2:
@@ -222,6 +222,9 @@ def fetch_movie_metadata(title, year, api_key, movie_id=None):
         "Review": details["review_reason"],
         "Directors": json.dumps({str(p["id"]): p["name"] for p in details.get("credits", {}).get("crew", [])
                                  if p.get("job") == "Director" and p.get("id")}, ensure_ascii=False),
+        "Actors": json.dumps({str(p["id"]): p["name"] for p in details.get("credits", {}).get("cast", [])
+                              if p.get("id") and p.get("name")}, ensure_ascii=False),
+        "Keywords": json.dumps([k["name"] for k in details.get("keywords", {}).get("keywords", []) if k.get("name")], ensure_ascii=False),
         "Countries": ",".join(c["iso_3166_1"] for c in details.get("production_countries", []) if c.get("iso_3166_1")) or None,
         "Runtime": details.get("runtime") or None,
         "Genres": ", ".join(g["name"] for g in details.get("genres", [])) or None,

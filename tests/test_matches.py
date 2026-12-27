@@ -29,6 +29,15 @@ class MatchTests(TestCase):
         other = {"rated": [film("Obsession", 2025, tmdb_id=1)]}
         self.assertIsNone(compare_ratings([profile, other])[0])
 
+    def test_cast_keeps_supporting_actors_and_deduplicates_roles(self):
+        cast = [{"id": i, "name": f"Actor {i}"} for i in range(1, 8)]
+        details = {"credits": {"cast": cast + [cast[-1]]}, "keywords": {"keywords": [{"name": "space"}]}}
+        with patch("requests.Session.get", return_value=Mock(status_code=200, json=lambda: details)):
+            metadata = tmdb.fetch_movie_metadata("Film", 2020, "cast-test", 123)
+        self.assertEqual(metadata["Actors"].count("Actor "), 7)
+        self.assertIn("Actor 7", metadata["Actors"])
+        self.assertEqual(metadata["Keywords"], '["space"]')
+
     def test_long_retry_after_blocks_new_requests_but_keeps_cached_data(self):
         busy = Mock(status_code=429, headers={"Retry-After": "60"})
         with patch.object(tmdb, "_retry_at", 0), patch("requests.Session.get", side_effect=[

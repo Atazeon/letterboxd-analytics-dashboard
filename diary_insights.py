@@ -1,3 +1,4 @@
+import json
 from calendar import Calendar, month_name
 from collections import Counter, defaultdict
 from datetime import date
@@ -162,6 +163,40 @@ def render_posters(films, diary):
     st.html(f'<div class="poster-grid">{"".join(cards)}</div>')
 
 
+def movie_records(films, diary):
+    records = []
+    for column, label, suffix in (("Runtime", "Longest film", " min"), ("Year", "Oldest film", "")):
+        values = films[column].dropna()
+        if values.empty:
+            continue
+        best = values.max() if column == "Runtime" else values.min()
+        titles = [f"{r.Name} ({r.Year})" if suffix and pd.notna(r.Year) else r.Name
+                  for r in films[films[column].eq(best)].itertuples()]
+        records.append((label, f"{best:g}{suffix}", titles))
+    days = diary["Watched Date"].dropna().dt.normalize().value_counts().sort_index()
+    if not days.empty:
+        peak = days.max()
+        dates = days[days == peak].index
+        records.append(("Busiest day", f"{peak} viewing{'s' if peak != 1 else ''}", dates.strftime("%b %d, %Y").tolist()))
+        dates = days.index.to_series()
+        runs = dates.diff().dt.days.ne(1).cumsum()
+        spans = dates.groupby(runs).agg(["first", "last", "size"])
+        longest = spans["size"].max()
+        ranges = [f"{r.first:%b %d, %Y} – {r.last:%b %d, %Y}" if longest > 1 else f"{r.first:%b %d, %Y}"
+                  for r in spans[spans["size"].eq(longest)].itertuples()]
+        records.append(("Longest streak", f"{longest} day{'s' if longest != 1 else ''}", ranges))
+    return records
+
+
+def render_movie_records(films, diary):
+    records = movie_records(films, diary)
+    if records:
+        st.subheader("Movie records", anchor=False)
+        cards = (f"<section><strong>{label}</strong><b>{value}</b><div>{'<br>'.join(map(escape, ties))}</div></section>"
+                 for label, value, ties in records)
+        st.html(summary_cards(cards, "movie-records"))
+
+
 def render_calendar(frame):
     years = sorted(frame["Watched Date"].dropna().dt.year.unique(), reverse=True)
     if not years:
@@ -286,6 +321,31 @@ def cinema_personality(films):
     return observations
 
 
+def taste_dna(films):
+    totals = Counter()
+    examples = defaultdict(list)
+    covered = favorites = 0
+    for row in films.dropna(subset=["Keywords"]).sort_values("Rating", ascending=False, kind="stable").itertuples():
+        themes = {term.strip().casefold() for term in json.loads(row.Keywords) if term.strip()}
+        if not themes:
+            continue
+        covered += 1
+        totals.update(themes)
+        if pd.notna(row.Rating) and row.Rating >= 4:
+            favorites += 1
+            for theme in themes:
+                examples[theme].append(row.Name)
+    if covered < 10 or favorites < 3:
+        return []
+    patterns = []
+    for theme, titles in examples.items():
+        share = len(titles) / favorites
+        baseline = totals[theme] / covered
+        if len(titles) >= 3 and share - baseline >= .05:
+            patterns.append((theme, share, baseline, titles[:2]))
+    return sorted(patterns, key=lambda p: (p[2] - p[1], p[0]))[:3]
+
+
 def render_cinema_personality(films):
     st.subheader("Cinema Personality", anchor=False)
     if films["Rating"].count() < 10:
@@ -298,6 +358,13 @@ def render_cinema_personality(films):
     cards = (f"<section><strong>{escape(heading)}</strong>{escape(description)}</section>"
                     for heading, description in observations)
     st.html(summary_cards(cards, "personality"))
+    patterns = taste_dna(films)
+    if patterns:
+        st.markdown("**Taste DNA**")
+        cards = (f"<section><strong>{escape(theme.capitalize())}</strong>"
+                 f"<b>{share:.0%}</b> of favorites · {baseline:.0%} overall<div>{escape(' · '.join(titles))}</div></section>"
+                 for theme, share, baseline, titles in patterns)
+        st.html(summary_cards(cards, "personality"))
 
 
 def load_favorites(profile, context, api_key):

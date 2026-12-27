@@ -12,6 +12,7 @@ class WorldTests(TestCase):
     def test_coproductions_directors_and_rating_threshold(self):
         films = pd.DataFrame({
             "Countries": ["CA,US,CA", "CA", "CA", "US", None],
+            "Actors": ['{"3":"Alex"}', '{"3":"Alex"}', '{"3":"Alex","4":"Sam"}', '{"3":"Alex"}', None],
             "Directors": ['{"1":"Sam","2":"Sam"}', '{"1":"Sam"}', '{"1":"Sam"}', '{}', None],
             "Rating": [5, 3, 4, None, 4], "Views": [8, 1, 2, 1, 1],
         })
@@ -22,7 +23,10 @@ class WorldTests(TestCase):
         self.assertEqual(countries.loc["US", "Films"], 2)
         self.assertEqual(directors.loc["1", "Average"], 4)
         self.assertEqual(directors.loc["2", "Films"], 1)
-        for stats, key in [(countries, "CA"), (directors, "1")]:
+        actors = rankings(films, "Actors")
+        self.assertEqual(actors.loc["3", "Films"], 4)
+        self.assertEqual(actors.loc["3", "Average"], 4)
+        for stats, key in [(countries, "CA"), (directors, "1"), (actors, "3")]:
             with patch("world_cinema.st.dataframe") as table:
                 leaderboard(stats, "Name", True)
                 self.assertEqual(list(table.call_args.args[0].index), [key])

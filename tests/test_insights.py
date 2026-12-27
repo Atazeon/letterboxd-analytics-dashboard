@@ -3,13 +3,28 @@ from unittest.mock import patch
 
 import pandas as pd
 
-from diary_insights import calendar_html, rating_gaps, viewing_chart
+from diary_insights import calendar_html, movie_records, rating_gaps, taste_dna, viewing_chart
 from pairing_ui import genre_averages, render_genres
 from saved_profile_ui import profile_changes
 from test_recommendations import film
 
 
 class InsightTests(unittest.TestCase):
+    def test_movie_records_keep_ties_and_use_only_dated_entries_for_streaks(self):
+        films = pd.DataFrame({"Name": ["A", "B", "C"], "Year": [1960, 1960, 2024], "Runtime": [120, None, 120]})
+        diary = pd.DataFrame({"Watched Date": pd.to_datetime([
+            "2024-02-28", "2024-02-29", "2024-02-29", None, "2024-03-02", "2024-03-02", "2024-03-03"])})
+        records = movie_records(films, diary)
+        self.assertEqual([values for _, values, _ in records], ["120 min", "1960", "2 viewings", "2 days"])
+        self.assertTrue(all(len(ties) == 2 for _, _, ties in records))
+        self.assertEqual(movie_records(films, diary.iloc[:0]), records[:2])
+
+    def test_dna_counts_each_film_once_and_ignores_missing_keywords(self):
+        films = pd.DataFrame({"Name": list("ABCDEFGHIJK"), "Rating": [5] * 3 + [4] + [2] * 6 + [None],
+                              "Keywords": ['["space","space","city"]'] * 3 + ['["city"]'] * 7 + [None]})
+        self.assertEqual(taste_dna(films), [("space", .75, .3, ["A", "B"])])
+        self.assertEqual(taste_dna(films.iloc[:5]), [])
+
     def test_rating_gaps_use_latest_rated_viewing_and_skip_missing_scores(self):
         frame = pd.DataFrame({
             "Name": ["A", "A", "A", "B", "C", "D"], "Year": [2000] * 6,

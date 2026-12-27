@@ -12,7 +12,7 @@ Explore your viewing history, find your next film, or pick something to watch wi
 
 ## Explore the dashboard
 
-- **Overview** shows your stats, charts, calendar, five-star favorites and diary. Tap a rating under a most-watched film to see its viewing date. Select a year for diary-only statistics, or **All time** to include the full library.
+- **Overview** shows your stats, movie records, charts, calendar, five-star favorites and diary. Tap a rating under a most-watched film to see its viewing date. Select a year for diary-only statistics, or **All time** to include the full library.
 - **Your taste** compares average ratings and favorite genres by month, quarter or year and shows your taste profile, hidden gems and biggest rating differences with TMDB. Track franchise progress here and abandon or resume a series.
 - **Discover** lets you search for a movie or select **Find recommendations**. **Continue watching** shows the next unseen release in each active series, with predicted ratings when available and viewing options for your selected country. Use **Not interested** or **Seen it** to hide picks in this browser.
 - **Movie Night** compares two saved profiles and recommends films for both of you.
@@ -72,6 +72,10 @@ Film matching checks the title, original title and alternate names within one ye
 
 Use **Film Wrapped** to select a period, preview your favorite films and stats, and download a Story. **Rating Personality** compares your overall ratings with TMDB and shows the films with the biggest differences.
 
+**Movie records** lists the longest and oldest films in the selected period. Busiest days and consecutive-day streaks use dated diary entries. All ties are included.
+
+**Taste DNA** compares how often themes appear in films rated 4 stars or higher against all watched films with keyword data. It highlights up to three themes with at least three favorites each.
+
 Use **Viewing calendar** in **Overview** to see daily watch counts by year. **Biggest rating differences with TMDB** compares your current rating per film with the TMDB average on a five-star scale.
 
 Average rating, rating distribution, five-star favorites and TMDB comparisons use one current rating per film from ratings.csv. If the ratings file is missing, the latest rated diary entry for each film is used.
@@ -117,7 +121,7 @@ This product uses the TMDB API but is not endorsed or certified by TMDB.
 
 ### World cinema
 
-Open **Your taste** to explore production countries and director credits across your watched library. Each distinct film counts once for each credited country and director. The tables include the number of ratings behind each average. Ranking by average requires three rated films per country or director.
+Open **Your taste** to explore production countries and director and actor credits across your watched library. Each distinct film counts once for each country, director and actor. The tables include the number of ratings behind each average. Ranking by average requires three rated films per country, director or actor.
 
 Choose a country outside the matched library for personalized recommendations. Missing country credits can affect which countries appear unexplored. The map uses [World Atlas](https://github.com/topojson/world-atlas) boundaries from Natural Earth. The tables include smaller territories omitted from the map.
 

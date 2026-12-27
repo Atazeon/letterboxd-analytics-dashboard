@@ -381,6 +381,7 @@
     border-radius: .65rem;
     padding: 1rem;
 }
+.movie-records section div { max-height: 7rem; overflow-y: auto; }
 .taste-summary strong { display: block; margin-bottom: .5rem; }
 .taste-summary section div {
     display: flex;

@@ -52,6 +52,7 @@ class SocialTests(TestCase):
         click("Create a Story")
         self.assertTrue(app.get("download_button"))
         self.assertFalse(app.checkbox(key="story_username_Atazeon").value)
+        self.enterContext(patch("movie_metadata.fetch_movie_metadata", return_value={"Actors": '{"1":"Alex"}', "Keywords": "[]"}))
         app.session_state["dashboard_tabs"] = "Your taste"
         app.run()
         click("Find my franchises")

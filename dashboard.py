@@ -8,7 +8,7 @@ from dotenv import load_dotenv
 
 from app_settings import setting
 from diary_data import diary_films, METADATA_COLUMNS, add_known_metadata, film_library, normalize_diary, read_export
-from diary_insights import viewing_chart, render_calendar, render_posters, render_profile_insights
+from diary_insights import viewing_chart, render_movie_records, render_calendar, render_posters, render_profile_insights
 from export_profile import read_profile
 from franchise_tracker import render_continue_watching, render_franchises
 from recommendation_feedback import read_feedback
@@ -49,21 +49,22 @@ def example_table(path, modified):
     return pd.read_csv(path, dtype={"Countries": "string"}, keep_default_na=False, na_values=[""])
 
 
-def enrich_upload(frame, fingerprint, matches, api_key):
+def enrich_upload(frame, fingerprint, matches, api_key, include_taste):
     state = st.session_state.get("diary_metadata")
     if state is None or state["fingerprint"] != fingerprint:
-        state = {"fingerprint": fingerprint, "movies": {}, "error": "", "started": False}
+        state = {"fingerprint": fingerprint, "movies": {}, "error": ""}
         st.session_state["diary_metadata"] = state
     metadata = state["movies"]
+    required = ["Directors", "Countries", "Poster_URL", "Runtime", "Genres", "TMDB_Rating"]
+    if include_taste:
+        required.extend(["Actors", "Keywords"])
     pending = list(dict.fromkeys(
         (row["Name"], int(row["Year"])) for _, row in frame.iterrows()
         if pd.notna(row["Year"])
-        and (pd.isna(row["Directors"]) or pd.isna(row["Countries"]) or pd.isna(row["Poster_URL"]) or pd.isna(row["Runtime"]) or pd.isna(row["Genres"]) or pd.isna(row["TMDB_Rating"]))
+        and any(pd.isna(row[field]) for field in required)
         and (row["Name"], int(row["Year"])) not in metadata
     ))
-    if api_key and pending and not state["started"]:
-        state["started"] = True
-        state["error"] = ""
+    if api_key and pending and not state["error"]:
         progress = st.progress(0, text="Finding movie details…")
         def lookup(key):
             movie_id = matches.get(film_key(*key))
@@ -87,7 +88,7 @@ def enrich_upload(frame, fingerprint, matches, api_key):
             progress.empty()
     if state["error"]:
         st.warning(state["error"])
-        st.button("Retry movie details", on_click=state.update, kwargs={"started": False})
+        st.button("Retry movie details", on_click=state.update, kwargs={"error": ""})
     elif pending and not api_key:
         st.warning("Movie details aren't configured on this app yet. Diary entries, ratings, and viewing trends are still available.")
     result = frame.copy()
@@ -237,17 +238,17 @@ overview, taste, discover, night = st.tabs(
 if overview.open or taste.open:
     extra = example_path.with_name("example-watched.csv")
     supplement = example_table(extra, extra.stat().st_mtime_ns)
-    known = pd.concat([example[["Name", "Year", *METADATA_COLUMNS]], supplement], ignore_index=True)
+    known = pd.concat([example.reindex(columns=["Name", "Year", *METADATA_COLUMNS]), supplement], ignore_index=True)
     films = add_known_metadata(film_library(df, profile), known)
-    if source != "example":
-        if matches and not films.empty:
-            corrected = [film_key(row.Name, row.Year) in matches for row in films.itertuples()]
-            films.loc[corrected, METADATA_COLUMNS] = pd.NA
-            if not df.empty:
-                mask = [film_key(row.Name, row.Year) in matches for row in df.itertuples()]
-                df = df.copy()
-                df.loc[mask, METADATA_COLUMNS] = pd.NA
-        films = enrich_upload(films, context, matches, api_key)
+    if source != "example" and matches and not films.empty:
+        corrected = [film_key(row.Name, row.Year) in matches for row in films.itertuples()]
+        films.loc[corrected, METADATA_COLUMNS] = pd.NA
+        if not df.empty:
+            mask = [film_key(row.Name, row.Year) in matches for row in df.itertuples()]
+            df = df.copy()
+            df.loc[mask, METADATA_COLUMNS] = pd.NA
+    if source != "example" or (taste.open and api_key):
+        films = enrich_upload(films, context, matches, api_key, taste.open)
     df = add_known_metadata(df, films)
 
 if overview.open:
@@ -309,6 +310,7 @@ if overview.open:
 
         render_posters(films, df)
         render_viewing_milestones(df, films, minutes)
+        render_movie_records(films, df)
         handle = "Atazeon" if source == "example" else None
         if feedback_key.startswith("profile-"):
             handle = feedback_key.removeprefix("profile-")
