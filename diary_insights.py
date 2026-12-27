@@ -259,9 +259,9 @@ def render_top_weekday(diary):
     names = [f"{day_name[int(day)]}s" for day in top.index]
     label = " and ".join(names) if len(names) <= 2 else ", ".join(names[:-1]) + " and " + names[-1]
     total = days.sum()
-    count = f"{top.iloc[0]} of {total} dated {'entries' if total != 1 else 'entry'}"
-    if len(top) > 1:
-        count += " on each day"
+    peak = top.iloc[0]
+    each = " on each day" if len(top) > 1 else ""
+    count = f"<b>{peak / total:.1%}</b> of your viewings{each} · {peak} of {total}"
     st.html(summary_cards([
         f"<section><strong>You watch most often on <b>{label}</b></strong>{count}</section>"
     ], "top-weekday"))

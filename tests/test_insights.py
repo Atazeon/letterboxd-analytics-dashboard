@@ -14,9 +14,10 @@ class InsightTests(unittest.TestCase):
     def test_weekday_card_highlights_top_days_and_ignores_missing_dates(self, html):
         diary = pd.DataFrame({"Watched Date": pd.to_datetime(["2026-01-05", "2026-01-06", None, "2026-01-12"])})
         render_top_weekday(diary)
-        self.assertIn("<b>Mondays</b></strong>2 of 3 dated entries", html.call_args.args[0])
+        self.assertIn("<b>Mondays</b></strong><b>66.7%</b> of your viewings · 2 of 3", html.call_args.args[0])
         render_top_weekday(diary.iloc[:3])
         self.assertIn("Mondays and Tuesdays", html.call_args.args[0])
+        self.assertIn("<b>50.0%</b> of your viewings on each day · 1 of 2", html.call_args.args[0])
 
     def test_movie_records_keep_ties_and_use_only_dated_entries_for_streaks(self):
         films = pd.DataFrame({"Name": ["A", "B", "C"], "Year": [1960, 1960, 2024], "Runtime": [120, None, 120]})
