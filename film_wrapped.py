@@ -59,12 +59,6 @@ def render_film_wrapped(diary, context, username=None, filtered=False):
         <section><span><b>{summary['unique']:,}</b>Unique films</span>
         <span><b>{summary['viewings']:,}</b>Viewings</span>
         <span><b>{hours}</b>Hours watched</span></section></div>""")
-    if summary["known_runtimes"] < summary["viewings"] and pd.notna(minutes):
-        st.caption(f"Hours cover {summary['known_runtimes']} of {summary['viewings']} viewings with known runtimes.")
-
-    favorites = len(summary["favorites"])
-    repeats = len(summary["rewatches"])
-    st.caption(f"Rated 4 stars or higher · {favorites}  |  Watched more than once · {repeats}")
     if st.button("Create a Story", key=f"story_{context}"):
         from wrapped_story import story_preview
         entries = diary[diary["Watched Date"].between(pd.Timestamp(start), pd.Timestamp(end))]
