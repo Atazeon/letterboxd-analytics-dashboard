@@ -343,7 +343,7 @@
 .viewing-calendar span { color: #bfccda; }
 .viewing-calendar [data-count] { border-radius: .3rem; }
 .viewing-calendar section { position: relative; }
-.viewing-calendar summary { cursor: pointer; list-style: none; }
+.viewing-calendar summary { cursor: pointer; list-style: none; min-height: 2rem; line-height: 2rem; }
 .viewing-calendar summary::-webkit-details-marker { display: none; }
 .viewing-calendar details[open] { outline: 2px solid white; }
 .viewing-calendar details div {
@@ -365,8 +365,6 @@
 .genre-table .film-table th { white-space: normal; }
 .genre-table small { color: #b8c2ce; }
 .genre-table td:not(:first-child) { color: #e6bc83; }
-.match-lists .diary-table { max-height: min(24rem, 50vh); }
-.match-lists .diary-table th:not(:first-child) { white-space: normal; }
 @media (max-width: 480px) {
     .genre-table td small { display: block; }
 }
@@ -477,7 +475,8 @@
         overflow-x: auto; scroll-snap-type: x mandatory; gap: .75rem; }
     .viewing-calendar section { scroll-snap-align: start; padding-bottom: .5rem; }
     .viewing-calendar section > div { line-height: 2.15rem; font-size: .9rem; }
-    .viewing-calendar details div { inset: 0 0 auto; }
+    .viewing-calendar summary { line-height: 2.75rem; }
+    .viewing-calendar details div { inset: 0 0 auto; pointer-events: none; }
 }
 .wrapped-banner {
     background: linear-gradient(115deg, #153c38, #182736);
@@ -502,3 +501,9 @@
     }
     .poster-strip > div { scroll-snap-align: start; }
 }
+
+[data-testid="stMainBlockContainer"] :is(a, button, summary, [tabindex="0"]):focus-visible {
+    outline: 3px solid #82b6f4;
+    outline-offset: 2px;
+}
+.viewing-calendar summary:focus-visible { outline-offset: -3px; }

@@ -151,7 +151,7 @@ with picker, st.form("diary_input", clear_on_submit=True, border=not opened):
         upload = st.file_uploader("Letterboxd export ZIP", type=["zip"], help="Download your ZIP from Letterboxd under Settings → Data → Export your data. Limit 20 MB.")
         st.caption("[Export your data on Letterboxd](https://letterboxd.com/settings/data/)")
     with username_column:
-        username = st.text_input("Saved Letterboxd username")
+        username = st.text_input("Saved Letterboxd username", help="This browser remembers the last saved profile you open. Select Forget this device to remove it.")
     open_column, example_column = st.columns(2)
     with open_column:
         submitted = st.form_submit_button("Open diary", type="primary", width="stretch")
@@ -369,7 +369,7 @@ if overview.open:
             display["Rating"] = display["Rating"].map(lambda value: f"{value:g} ★", na_action="ignore")
             display["Watched Date"] = display["Watched Date"].dt.strftime("%Y-%m-%d")
             table = display.fillna("—").to_html(index=False, border=0, classes="film-table")
-            st.html(f'<div class="diary-table">{table}</div>')
+            st.html(f'<div class="diary-table" tabindex="0" role="region" aria-label="All diary entries">{table}</div>')
 
         if source != "example" and api_key:
             review_matches(library, profile, api_key, context, store,

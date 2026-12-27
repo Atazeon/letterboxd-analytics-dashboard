@@ -109,7 +109,7 @@ def calendar_html(frame, year):
         months.append(f"<section><b>{month_name[month]}</b><div>{cells}</div></section>")
     total = sum(map(len, days.values()))
     summary = f"{total} {'entry' if total == 1 else 'entries'} over {len(days)} {'day' if len(days) == 1 else 'days'}"
-    return f'<strong>{summary}</strong><div class="viewing-calendar">{"".join(months)}</div>'
+    return f'<strong>{summary}</strong><div class="viewing-calendar" tabindex="0" role="region" aria-label="Viewing calendar for {year}">{"".join(months)}</div>'
 
 
 def poster_card(name, year, poster, entries=None):
@@ -454,7 +454,7 @@ def taste_timeline(rows):
                 </div>
                 <div class="taste-genres">{favorites or '<small>Too few ratings</small>'}</div>
             </div>""")
-    return f'<div class="taste-timeline">{"".join(cards)}</div>'
+    return f'<div class="taste-timeline" tabindex="0" role="region" aria-label="Taste over time">{"".join(cards)}</div>'
 
 
 def render_timeline(diary):

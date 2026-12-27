@@ -21,6 +21,11 @@ profile_memory = st.components.v2.component(
                 if (name) setStateValue("username", name);
             } else if (data.action === "save") {
                 localStorage.setItem(key, data.username);
+            } else if (data.action === "delete") {
+                if (localStorage.getItem(key) === data.username) localStorage.removeItem(key);
+                for (const prefix of ["device:", "feedback:profile-", "feedback:series-profile-"]) {
+                    localStorage.removeItem("letterboxd-analytics:" + prefix + data.username);
+                }
             } else {
                 localStorage.removeItem(key);
                 if (data.action === "forget") {
@@ -39,7 +44,8 @@ def sync_profile_memory():
     state = st.session_state
     action = state.pop("profile_memory_action", None)
     if action:
-        profile_memory(data={"action": action, "username": state.get("last_profile")}, key="profile_write")
+        username = state.pop("deleted_profile", None) or state.get("last_profile")
+        profile_memory(data={"action": action, "username": username}, key="profile_write")
     elif "diary_source" not in state and "last_profile" not in state:
         name = profile_memory(data={"action": "read"}, key="profile_read", on_username_change=lambda: None).get("username")
         if isinstance(name, str) and name:
@@ -149,7 +155,7 @@ def offer_save_profile(store, account, profile, diary, context, filename, get=No
             challenge = st.session_state.get("challenge")
             remember = False
             st.write(f"Save as **{username}**")
-            st.caption("Anyone with this username can load the saved diary and watchlist. Your email stays private. Saving or opening a saved profile records watchlist predictions for comparison with later ratings.")
+            st.caption("Anyone with this username can see your diary, watched films, ratings and watchlist. Your email stays private. The app saves predictions to compare with later ratings.")
             if previous:
                 changes = profile_changes(profile, previous[0])
                 st.markdown("**Update preview**")
@@ -213,7 +219,7 @@ def manage_profile(store, username, version):
                     st.caption("Changes require a fresh code sent to the verified address, even on a remembered browser.")
                     new = st.text_input("New email address").strip().lower()
                     change = st.form_submit_button("Change email")
-                    confirm = st.checkbox("Permanently delete this profile and its backup")
+                    confirm = st.checkbox("Permanently delete this profile, its backup and saved predictions")
                     delete = st.form_submit_button("Delete profile")
                 if change:
                     if not new:
@@ -239,11 +245,10 @@ def manage_profile(store, username, version):
             st.session_state.pop("movie_pair", None)
             st.session_state.pop("undo_profile_save", None)
             if not new:
+                st.session_state.clear()
                 st.session_state["last_profile"] = None
-                st.session_state["profile_memory_action"] = "clear"
-                st.session_state.pop("diary_source", None)
-                st.session_state.pop("recommendations", None)
-                st.session_state.pop("prediction_history", None)
+                st.session_state["deleted_profile"] = username
+                st.session_state["profile_memory_action"] = "delete"
             st.session_state["profile_notice"] = "Email updated." if new else "Saved profile deleted."
             st.rerun()
         except ValueError as error:

@@ -14,6 +14,25 @@ from test_recommendations import film, movie
 
 
 class UpgradeTests(TestCase):
+    def test_compatibility_preview_and_download_share_username_choice(self):
+        def render():
+            from pairing_ui import preview_compatibility
+            preview_compatibility(("alex", "sam"), 80, 10, [])
+
+        with (
+            patch("pairing_ui.compatibility_card", side_effect=[b"anonymous", b"named"]) as draw,
+            patch("streamlit.download_button") as download,
+            patch("streamlit.delta_generator.DeltaGenerator.image") as preview,
+        ):
+            app = AppTest.from_function(render).run()
+            for names, png in [((), b"anonymous"), (("alex", "sam"), b"named")]:
+                if names:
+                    app.checkbox[0].check().run()
+                self.assertFalse(app.exception)
+                self.assertEqual(draw.call_args.args[0], names)
+                self.assertEqual(download.call_args.args[1], png)
+                self.assertEqual(preview.call_args.args[0], png)
+
     def test_card_handles_long_names_and_no_favorites(self):
         for favorites in ([], [("Long film " * 80, 5, 5)]):
             image = Image.open(BytesIO(compatibility_card(["w" * 30, "test"], 100, 1, favorites)))

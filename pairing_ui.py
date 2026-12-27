@@ -29,7 +29,7 @@ def render_compatibility(profiles, names):
     def panel(title, rows, empty):
         content = f"<strong>{title}</strong>"
         if rows:
-            content += f"<div class='diary-table'><table class='film-table'><thead><tr><th>Film</th><th>{escape(names[0])}</th><th>{escape(names[1])}</th></tr></thead><tbody>"
+            content += f"<div class='diary-table' tabindex='0' role='region' aria-label='{title}'><table class='film-table'><thead><tr><th>Film</th><th>{escape(names[0])}</th><th>{escape(names[1])}</th></tr></thead><tbody>"
             for film, first, second in rows:
                 content += f"<tr><td>{escape(film)}</td><td>{first:g} ★</td><td>{second:g} ★</td></tr>"
             content += "</tbody></table></div>"
@@ -133,7 +133,7 @@ def render_genres(profiles, names, api_key, known):
         for average, count in (left[genre], right[genre]):
             rows += f"<td>{average:.1f} ★ <small>({count})</small></td>"
         rows += "</tr>"
-    st.html(f"""<div class="diary-table genre-table"><table class="film-table">
+    st.html(f"""<div class="diary-table genre-table" tabindex="0" role="region" aria-label="Genre preferences"><table class="film-table">
         <thead><tr><th>Genre</th><th>{escape(names[0])}</th><th>{escape(names[1])}</th></tr></thead>
         <tbody>{rows}</tbody></table></div>""")
 

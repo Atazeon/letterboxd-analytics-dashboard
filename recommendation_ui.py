@@ -213,12 +213,13 @@ def streaming_filters(api_key, key):
     return region, sorted({provider_id for name in selected for provider_id in services[name]}), include_free
 
 
-def watch_options(movie_id, region, api_key, availability=None):
+def watch_options(movie_id, region, api_key, availability=None, title=""):
+    summary = f'<summary aria-label="Where to watch {title}">Where to watch' if title else "<summary>Where to watch"
     if availability is None:
         try:
             regions = tmdb_get(f"movie/{movie_id}/watch/providers", api_key).get("results", {})
         except MetadataError:
-            return "<details><summary>Where to watch</summary><p>Streaming listings are temporarily unavailable.</p></details>"
+            return f"<details>{summary}</summary><p>Streaming listings are temporarily unavailable.</p></details>"
         availability = regions.get(region, {})
     groups = (
         ("flatrate", "Subscription"),
@@ -251,7 +252,7 @@ def watch_options(movie_id, region, api_key, availability=None):
     )
     if icons:
         icons = f'<span class="provider-logos">{icons}</span>'
-    return f"<details><summary>Where to watch {icons}</summary>" + "".join(options) + "</details>"
+    return f"<details>{summary} {icons}</summary>" + "".join(options) + "</details>"
 
 
 def matches_streaming(movie, services, rentals, include_free=False):
@@ -570,22 +571,22 @@ def movie_card(movie, watched, api_key, region=None, prediction=None, histories=
             pass
     explanation = "".join(f"<p>{escape(reason)}</p>" for reason in reasons)
     synopsis = escape(movie.get("overview") or "No synopsis available.")
-    availability = watch_options(movie_id, region, api_key, movie.get("streaming")) if region and api_key else ""
+    availability = watch_options(movie_id, region, api_key, movie.get("streaming"), title) if region and api_key else ""
     return f"""
-        <article class="movie-card">
+        <article class="movie-card" aria-label="{title}">
             <div class="movie-header">
                 {image}
                 <div><h3>{title}</h3><p class="movie-meta">{meta}</p>{match}</div>
             </div>
             {explanation}
             <div class="movie-card-actions">
-                <details><summary>Synopsis</summary><p>{synopsis}</p></details>
+                <details><summary aria-label="Synopsis for {title}">Synopsis</summary><p>{synopsis}</p></details>
                 {availability}
                 <div class="movie-site-links">
                     <a href="https://letterboxd.com/tmdb/{movie_id}" target="_blank"
-                       rel="noopener noreferrer">Letterboxd <span aria-hidden="true">↗</span></a>
+                       rel="noopener noreferrer" aria-label="Letterboxd – {title} (opens in a new tab)">Letterboxd <span aria-hidden="true">↗</span></a>
                     <a href="https://www.themoviedb.org/movie/{movie_id}" target="_blank"
-                       rel="noopener noreferrer">TMDB <span aria-hidden="true">↗</span></a>
+                       rel="noopener noreferrer" aria-label="TMDB – {title} (opens in a new tab)">TMDB <span aria-hidden="true">↗</span></a>
                 </div>
             </div>
         </article>

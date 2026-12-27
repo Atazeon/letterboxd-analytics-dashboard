@@ -19,7 +19,7 @@ def poster_tile(title, poster, details=""):
 
 
 def poster_grid(cards, *, row=False):
-    layout = 'class="poster-grid poster-strip" tabindex="0"' if row and len(cards) > 2 else 'class="poster-grid"'
+    layout = 'class="poster-grid poster-strip" tabindex="0" role="region" aria-label="Watchlist posters"' if row and len(cards) > 2 else 'class="poster-grid"'
     return f'<div {layout}>{"".join(cards)}</div>'
 
 

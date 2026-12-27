@@ -73,7 +73,7 @@ Saving or opening a saved profile, including through Movie Night, automatically 
 
 Opening or saving a profile remembers its username in this browser. On your next visit the app checks that the profile is available before opening it. Use **Switch profile** to change profiles or **Forget this device** to return to the opening screen and clear the username and local update credentials. Remembering a username gives view access only.
 
-On a personal device, **Remember this browser** allows updates for 30 days. Load a saved username and open **Manage profile** to delete the saved profile or change its email. Both require fresh verification. Changing email verifies both inboxes and revokes remembered browsers. Deleting a profile removes its saved data, backup and remembered browsers. The separate Neon Auth account and browser preferences are not deleted.
+On a personal device, **Remember this browser** allows updates for 30 days. Load a saved username and open **Manage profile** to delete the saved profile or change its email. Both require fresh verification. Changing email verifies both inboxes and revokes remembered browsers. Deleting a profile removes its saved data, backup and remembered browsers. It also clears that profile’s feedback and sign-in token in the current browser. Other browsers retain local data. General browser preferences and the separate Neon Auth account remain.
 
 ## Movie Night
 

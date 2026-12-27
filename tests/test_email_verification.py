@@ -118,7 +118,13 @@ class ProfileFlowTests(unittest.TestCase):
         self.click("Delete profile")
         self.store.manage.assert_not_called()
         self.fill("Verification code", "123456")
-        self.click("Verify and delete profile")
+        self.app.session_state["recommendation_cache"] = {"old": True}
+        self.app.session_state["browser_example"] = "credential"
+        with patch("saved_profile_ui.profile_memory", return_value={}) as memory:
+            self.click("Verify and delete profile")
+        self.assertEqual(memory.call_args.kwargs["data"], {"action": "delete", "username": "example"})
+        for key in ("diary_source", "browser_example", "recommendation_cache"):
+            self.assertNotIn(key, self.app.session_state)
         self.store.manage.assert_called_once_with("example", self.version, "original@example.org", None)
 
     def test_change_requires_both_emails(self):
