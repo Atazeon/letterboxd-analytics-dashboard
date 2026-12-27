@@ -55,7 +55,9 @@ def render_viewing_milestones(diary, films, total_minutes):
             cards.append(f"<section><strong>{label}</strong>Unavailable</section>")
             continue
         current = f"{amount:,.1f}" if label == "Hours watched" else f"{amount:,}"
+        percent = min(99.9, int(amount * 1000 / goal + 0.5) / 10) if target else 100
         status = f"{current} of {goal:,}" if target else f"{current} · All milestones reached"
+        status = f"{percent:g}% · {status}"
         detail = ""
         if entry is not None:
             detail = (f"<small>{previous:,} reached with {escape(entry['Name'])} "
