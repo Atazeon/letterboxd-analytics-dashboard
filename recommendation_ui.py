@@ -325,8 +325,23 @@ def render_watchlist_ranking(profile, context, api_key):
             st.rerun()
 
 
-def watchlist_picker(profile, api_key, settings, dismissed):
-    _, age, mood, _, _, region, services, free = settings
+def discovery_filters(context, api_key):
+    age, tone = st.columns(2)
+    with age:
+        age_rating = st.selectbox(
+            "Maximum age rating", ["Any rating", *AGE_RATINGS],
+            key=f"filter_age_{context}", help="Uses U.S. film and TV ratings first, then approximate equivalents from the UK, Canada, and Australia. R and NC-17 share the highest option. Movies without a supported rating are skipped when you set a limit.",
+        )
+    with tone:
+        mood = mood_filter(f"recommendation_mood_{context}")
+    return age_rating, mood, *streaming_filters(api_key, "recommendation_watch_region")
+
+
+def watchlist_picker(profile, context, api_key, dismissed):
+    st.subheader("Random watchlist pick", anchor=False)
+    with st.container(border=True):
+        age, mood, region, services, free = discovery_filters(context, api_key)
+    settings = (context, age, mood, region, services, free)
 
     def eligible(movie):
         tier, label = movie_age_rating(movie)
@@ -341,9 +356,6 @@ def watchlist_picker(profile, api_key, settings, dismissed):
         pick = None
     if st.button("Random unwatched watchlist pick", width="stretch",
                  help="Uses your age, mood and streaming filters. Always picks an unseen watchlist film."):
-        if not api_key:
-            st.warning("Watchlist picks need a TMDB connection.")
-            return
         try:
             with st.spinner("Finding an unwatched film…", show_time=True):
                 pick = random_watchlist_pick(profile, lambda path, **params: tmdb_get(path, api_key, **params),
@@ -354,9 +366,8 @@ def watchlist_picker(profile, api_key, settings, dismissed):
         except MetadataError as error:
             st.warning(str(error))
     if pick:
-        st.subheader("From your watchlist", anchor=False)
         try:
-            history = prediction_history(profile, settings[0], lambda path, **params: tmdb_get(path, api_key, **params))
+            history = prediction_history(profile, context, lambda path, **params: tmdb_get(path, api_key, **params))
         except MetadataError:
             history = {}
         card = movie_card({**pick, "reasons": []}, None, api_key, region, histories={"Predicted rating": history})
@@ -372,26 +383,19 @@ def render_recommendations(profile, context, api_key, feedback_key, dismissed, s
             on_click=clear_feedback, args=(feedback_key,),
         )
     with st.container(border=True, key=f"recommendation_options_{context}"):
-        age_rating = st.selectbox(
-            "Maximum age rating", ["Any rating", *AGE_RATINGS],
-            key=f"filter_age_{context}", help="Uses U.S. film and TV ratings first, then approximate equivalents from the UK, Canada, and Australia. R and NC-17 share the highest option. Movies without a supported rating are skipped when you set a limit.",
-        )
+        age_rating, mood, region, services, include_free = discovery_filters(context, api_key)
         watchlist_filter = st.selectbox(
             "Watchlist", ["Include watchlist films", "Watchlist only", "Exclude watchlist films"],
             disabled=not profile["watchlist"], key=f"watchlist_filter_{context}",
         )
-        mood = mood_filter(f"recommendation_mood_{context}")
         watchlist_only = bool(profile["watchlist"]) and watchlist_filter == "Watchlist only"
         exclude_watchlist = bool(profile["watchlist"]) and watchlist_filter == "Exclude watchlist films"
-        region, services, include_free = streaming_filters(api_key, "recommendation_watch_region")
         allow_rewatches = not similar and st.checkbox("Allow rewatches", key=f"filter_rewatch_{context}")
         submitted = st.button("Show similar films" if similar else "Find recommendations", type="primary", width="stretch")
-    settings = (context, age_rating, mood, watchlist_filter, allow_rewatches, region, services, include_free)
-    if not similar and profile["watchlist"] and not exclude_watchlist:
-        watchlist_picker(profile, api_key, settings, dismissed)
-    settings += (similar,)
+    settings = (context, age_rating, mood, watchlist_filter, allow_rewatches, region, services, include_free, similar)
+    result_key = "similar_results" if similar else "recommendations"
     if submitted:
-        st.session_state.pop("recommendations", None)
+        st.session_state.pop(result_key, None)
         if not api_key:
             st.warning("Recommendations aren't available right now because the app's movie service isn't configured. Your diary is still available.")
             return
@@ -413,10 +417,10 @@ def render_recommendations(profile, context, api_key, feedback_key, dismissed, s
         history = result.get("histories", {}).get("Predicted rating")
         if history:
             st.session_state["prediction_history"] = (context, history)
-        st.session_state["recommendations"] = {
+        st.session_state[result_key] = {
             "settings": settings, "result": result, "similar": similar, "services": services, "include_free": include_free,
         }
-    saved = st.session_state.get("recommendations", {})
+    saved = st.session_state.get(result_key, {})
     if saved.get("settings") != settings:
         return
     render_movie_batches(saved, profile["watched"], api_key, context, feedback_key, region, dismissed)

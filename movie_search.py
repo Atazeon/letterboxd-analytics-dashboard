@@ -43,38 +43,89 @@ def predicted_card(movie_id, profile, context, api_key, get, series=None):
     return movie_card(movie, None, api_key, region, prediction=prediction), prediction.stars
 
 
+def filmography(credits):
+    films = {}
+    for group, role in (("cast", "Actor"), ("crew", "Director")):
+        for film in credits.get(group, []):
+            if group == "crew" and film.get("job") != "Director":
+                continue
+            if not film.get("id") or not film.get("title") or film.get("adult"):
+                continue
+            entry = films.setdefault(film["id"], {**film, "roles": set()})
+            entry["roles"].add(role)
+    return sorted(films.values(), key=lambda film: film.get("release_date") or "", reverse=True)
+
+
+def person_films(query, get, key):
+    people = {}
+    for person in get("search/person", query=query).get("results", []):
+        if not person.get("id") or not person.get("name") or person.get("adult"):
+            continue
+        known = next((item["title"] for item in person.get("known_for", []) if item.get("title")), None)
+        detail = known or person.get("known_for_department")
+        people[person["id"]] = person["name"] + (f" · {detail}" if detail else "")
+    if not people:
+        st.info("No people found. Try another name.")
+        return
+    person_id = st.selectbox("People", list(people), format_func=people.get, key=f"result_person_{key}")
+    films = filmography(get(f"person/{person_id}/movie_credits"))
+    st.link_button("View profile on TMDB", f"https://www.themoviedb.org/person/{person_id}")
+    if not films:
+        st.info("No acting or directing credits found for this person.")
+        return
+    options = {film["id"]: movie_label(film) for film in films}
+    labels = {film["id"]: f"{options[film['id']]} · {' & '.join(sorted(film['roles']))}" for film in films}
+    film_id = st.selectbox(f"Filmography ({len(films)})", list(options), index=None, placeholder="Choose a film",
+                           format_func=labels.get, key=f"result_credit_{key}_{person_id}")
+    if film_id is not None:
+        return film_id, options[film_id]
+
+
 def render_movie_search(profile, context, api_key):
     def get(path, **params):
         return tmdb_get(path, api_key, **params)
 
-    with st.form(f"movie_search_{context}"):
-        st.markdown("**Search for a movie**")
+    st.session_state.setdefault("search_kind", "Films")
+    kind = st.segmented_control("Search for", ["Films", "Actors and directors"], required=True,
+                                key="search_kind", label_visibility="collapsed")
+    people = kind != "Films"
+    key = f"{context}_{kind}"
+    with st.form(f"movie_search_{key}"):
         field, button = st.columns([4, 1], vertical_alignment="bottom")
-        query = field.text_input("Movie title", key=f"search_title_{context}", placeholder="Try Dune or Dune (1984)", label_visibility="collapsed").strip()
+        query = field.text_input("Name" if people else "Movie title", key=f"search_title_{key}",
+                                 placeholder="Actor or director name" if people else "Try Dune or Dune (1984)",
+                                 label_visibility="collapsed").strip()
         submitted = button.form_submit_button("Search", width="stretch")
+    queries = st.session_state.setdefault("search_queries", {})
     if submitted:
-        st.session_state["movie_query"] = (context, query)
-    saved = st.session_state.get("movie_query")
-    if not saved or saved[0] != context:
+        queries[key] = query
+    if key not in queries:
         return
-    query = saved[1]
+    query = queries[key]
     if not query:
-        st.info("Enter a movie title to search.")
+        st.info("Enter a name to search." if people else "Enter a movie title to search.")
         return
     if not api_key:
-        st.warning("Movie search needs a TMDB connection.")
+        st.warning("Search needs a TMDB connection.")
         return
     try:
-        results = search_movies(query, get)
-        if not results:
-            st.info("No films found. Check the spelling or try a different title.")
-            return
-        options = {m["id"]: movie_label(m) for m in results}
-        movie_id = next(iter(options))
-        if len(options) > 1:
-            movie_id = st.selectbox("Search results", list(options), format_func=options.get, key=f"result_{context}_{query}")
+        if people:
+            selected = person_films(query, get, f"{context}_{query}")
+            if not selected:
+                return
+            movie_id, label = selected
+        else:
+            results = search_movies(query, get)
+            if not results:
+                st.info("No films found. Check the spelling or try a different title.")
+                return
+            options = {m["id"]: movie_label(m) for m in results}
+            movie_id = next(iter(options))
+            if len(options) > 1:
+                movie_id = st.selectbox("Search results", list(options), format_func=options.get, key=f"result_{context}_{query}")
+            label = options[movie_id]
         card, _ = predicted_card(movie_id, profile, context, api_key, get)
         st.html(f'<div class="search-result">{card}</div>')
-        return movie_id, re.sub(r" · \d+ min$", "", options[movie_id])
+        return movie_id, re.sub(r" · \d+ min$", "", label)
     except MetadataError as error:
         st.warning(str(error))

@@ -5,7 +5,7 @@ from unittest.mock import Mock, patch
 from streamlit.testing.v1 import AppTest
 
 from movie_metadata import MetadataError, find_movie, rated_movie
-from movie_search import search_movies
+from movie_search import filmography, search_movies
 from recommendations import predict_rating, rank_watchlist, traits
 from test_recommendations import movie
 
@@ -99,6 +99,42 @@ class MovieSearchTests(TestCase):
         self.assertEqual(predict_rating(target, history)[0], 3)
         history[6] = ("Other", 3, ordinary, 5)
         self.assertEqual(predict_rating(target, history)[0], 2.5)
+
+    def test_filmography_combines_roles_and_excludes_unrelated_credits(self):
+        cast = [movie(1, "First"), movie(1, "First"), movie(2, "Second", 2020)]
+        crew = [dict(cast[0], job="Director"), dict(movie(3, "Third"), job="Editor"),
+                dict(movie(4, "Fourth"), job="Director")]
+        films = filmography({"cast": cast, "crew": crew})
+        self.assertEqual([film["id"] for film in films], [2, 1, 4])
+        self.assertEqual(films[1]["roles"], {"Actor", "Director"})
+        self.assertEqual(films[2]["roles"], {"Director"})
+
+    def test_people_search_opens_movie_and_keeps_selection(self):
+        def get(path, api_key, **params):
+            return {
+                "search/person": {"results": [{"name": "Sam", "id": 5}, {"name": "Sam", "id": 6}]},
+                "person/5/movie_credits": {"cast": []},
+                "person/6/movie_credits": {"crew": [dict(movie(7, "Choice"), job="Director")]},
+                "movie/7": movie(7, "Choice"),
+            }[path]
+
+        with patch("movie_search.tmdb_get", side_effect=get), patch("recommendation_ui.match_history", return_value={}), \
+                patch("recommendation_ui.tmdb_get", return_value={}), patch.dict("os.environ", {"TMDB_API_KEY": "test"}):
+            app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "dashboard.py")).run()
+            next(b for b in app.button if b.label == "Try Atazeon’s example").click().run()
+            app.button(key="search_shortcut").click().run()
+            next(c for c in app.get("button_group") if c.key == "search_kind").set_value("Actors and directors").run()
+            next(t for t in app.text_input if t.label == "Name").set_value("Sam")
+            next(b for b in app.button if b.label == "Search").click().run()
+            self.assertTrue(any("No acting" in i.value for i in app.info))
+            next(c for c in app.selectbox if c.label == "People").select(6).run()
+            next(c for c in app.selectbox if c.label.startswith("Filmography")).select(7).run()
+            self.assertFalse(app.exception)
+            self.assertTrue(any("Choice (2000)" in h.value for h in app.get("html")))
+            app.button(key="search_shortcut").click().run()
+            self.assertEqual(app.session_state["dashboard_tabs"], "Overview")
+            app.button(key="search_shortcut").click().run()
+            self.assertTrue(any("Choice (2000)" in h.value for h in app.get("html")))
 
     def test_search_with_remakes_and_no_results(self):
         films = [movie(1, "Dune", 2021), movie(2, "Dune", 1984)]

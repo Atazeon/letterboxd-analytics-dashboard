@@ -20,11 +20,15 @@ class NavigationTests(TestCase):
         app.session_state["dashboard_tabs"] = "Discover"
         app.run()
         rank.assert_not_called()
+        self.assertFalse(any("Random unwatched" in b.label for b in app.button))
+        next(c for c in app.selectbox if c.label == "Mood").select("Comforting").run()
         for view in ("Watchlist", "Search", "Watchlist"):
             next(c for c in app.get("button_group") if c.key == "discover_view").set_value(view).run()
             self.assertFalse(app.exception)
             if view == "Watchlist":
                 self.assertEqual(app.dataframe[0].value["Film"].tolist(), ["Arrival"])
+                self.assertTrue(any("Random unwatched" in b.label for b in app.button))
+                self.assertEqual(next(c for c in app.selectbox if c.label == "Mood").value, "Comforting")
         rank.assert_called_once()
 
     def test_tabs_show_history_and_keep_discover_results(self):

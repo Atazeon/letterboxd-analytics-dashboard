@@ -19,7 +19,7 @@ from movie_metadata import MetadataError, apply_matches, fetch_movie_metadata, f
 from match_review import review_matches
 from movie_search import render_movie_search
 from pairing_ui import render_pairing
-from recommendation_ui import render_recommendations, render_watchlist_ranking
+from recommendation_ui import render_recommendations, render_watchlist_ranking, watchlist_picker
 from saved_profiles import export_identity
 from streaming_preferences import sync_streaming_preferences
 from saved_profile_ui import manage_profile, offer_save_profile, profile_store, render_profile_summary
@@ -47,10 +47,10 @@ def similar_picks(seed):
 PROFILE_WIDGETS = ("filter_", "pair_use_loaded_", "watchlist_filter_", "recommendation_mood_", "pair_mood_",
                    "result_", "search_title_", "overview_", "series_", "world_", "wrapped_period_",
                    "wrapped_dates_", "taste_", "pair_input_")
-VIEW_KEYS = ("discover_view", "night_view")
+VIEW_KEYS = ("discover_view", "night_view", "search_kind")
 PROFILE_RESULTS = ("parsed_export", "favorite_details", "diary_metadata", "prediction_history", "watchlist_ranking",
-                   "movie_pair", "recommendations", "random_pick", "movie_query", "franchise_progress", "world_picks",
-                   "similar_seed", "search_origin", "match_results")
+                   "movie_pair", "recommendations", "random_pick", "search_queries", "franchise_progress", "world_picks",
+                   "similar_seed", "similar_results", "search_origin", "match_results")
 
 
 def reset_views():
@@ -383,8 +383,9 @@ if taste.open:
 
 if discover.open:
     with discover:
+        st.session_state.setdefault("discover_view", "Recommendations")
         view = st.segmented_control("Discover view", ["Recommendations", "Search", "Watchlist", "Franchises"],
-                                    default="Recommendations", required=True, key="discover_view",
+                                    required=True, key="discover_view",
                                     label_visibility="collapsed", width="stretch")
         if view == "Search":
             seed = render_movie_search(profile, context, api_key)
@@ -393,11 +394,13 @@ if discover.open:
         elif view == "Franchises":
             render_franchises(profile, context, api_key, feedback_key)
         elif view == "Watchlist":
-            render_watchlist_ranking(profile, context, api_key)
             if not profile["watchlist"]:
                 st.info("Your watchlist is empty.")
             elif not api_key:
                 st.info("Watchlist ranking needs a TMDB connection.")
+            else:
+                render_watchlist_ranking(profile, context, api_key)
+                watchlist_picker(profile, context, api_key, read_feedback(feedback_key))
         else:
             similar = st.session_state.get("similar_seed")
             if similar:
