@@ -1,4 +1,5 @@
 from html import escape
+from random import randrange
 
 import requests
 import streamlit as st
@@ -440,7 +441,7 @@ def render_recommendations(profile, context, api_key, feedback_key, dismissed, s
                 max_age_rating=None if age_rating == "Any rating" else age_rating, watchlist_only=watchlist_only, allow_rewatches=allow_rewatches,
                 cache=cache,
                 progress=progress_reporter(progress), exclude_watchlist=exclude_watchlist, candidate_pool=True, dismissed_ids=dismissed,
-                streaming_region=region if services or include_free else None, mood=mood, similar=similar,
+                streaming_region=region if services or include_free else None, mood=mood, similar=similar, explore=True,
             )
         except MetadataError as error:
             lookup_failed(cache, settings, error)
@@ -451,7 +452,7 @@ def render_recommendations(profile, context, api_key, feedback_key, dismissed, s
         if history:
             st.session_state["prediction_history"] = (context, history)
         st.session_state[result_key] = {
-            "settings": settings, "result": result, "similar": similar, "services": services, "include_free": include_free,
+            "explore_slot": randrange(3), "settings": settings, "result": result, "similar": similar, "services": services, "include_free": include_free,
         }
     saved = st.session_state.get(result_key, {})
     if saved.get("settings") != settings:
@@ -476,7 +477,9 @@ def render_movie_batches(saved, watched_films, api_key, context, feedback_key=No
         movies = [movie for movie in movies if matches_streaming(movie, services, rentals, free)]
 
     def next_picks(shown):
-        return recommendation_batch(movies, shown, ranked=bool(saved.get("similar")), allow_partial=bool(saved.get("country")))
+        return recommendation_batch(movies, shown, ranked=bool(saved.get("similar")),
+                                    allow_partial=bool(saved.get("country")),
+                                    explore=len(shown) // 4 % 3 == saved.get("explore_slot"))
 
     filters = (frozenset(dismissed), rentals)
     if saved.get("batch_filters") != filters:
@@ -546,6 +549,8 @@ def movie_card(movie, watched, api_key, region=None, prediction=None, histories=
         predictions["Predicted rating"] = prediction
     match = ""
     for name, value in predictions.items():
+        if movie.get("explore_genre") and value.stars is None:
+            continue
         label = f"{name} · Predicted rating" if len(predictions) > 1 else "Predicted rating"
         stars = f"{value.stars:g} / 5 ★" if value.stars is not None else "Not enough data"
         match += f'<div class="predicted-rating"><strong>{escape(label)}</strong><b>{stars}</b></div>'
@@ -561,7 +566,7 @@ def movie_card(movie, watched, api_key, region=None, prediction=None, histories=
     meta = escape(" · ".join(filter(None, metadata)))
     reasons = list(movie["reasons"])
     count = movie.get("support_count")
-    if count is not None and not movie.get("country_fallback"):
+    if count is not None and not (movie.get("country_fallback") or movie.get("explore_genre")):
         noun = "film" if count == 1 else "films"
         qualifier = "at least " if watched is None else ""
         suffix = " each" if watched is None else ""
@@ -577,6 +582,8 @@ def movie_card(movie, watched, api_key, region=None, prediction=None, histories=
             pass
     explanation = "".join(f"<p>{escape(reason)}</p>" for reason in reasons)
     synopsis = escape(movie.get("overview") or "No synopsis available.")
+    if genre := movie.get("explore_genre"):
+        explanation = f'<strong class="explore-genre">Try something different · {escape(genre)}</strong>' + explanation
     availability = watch_options(movie_id, region, api_key, movie.get("streaming"), title) if region and api_key else ""
     return f"""
         <article class="movie-card" aria-label="{title}">

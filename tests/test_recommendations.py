@@ -347,6 +347,34 @@ class RecommendationTests(unittest.TestCase):
         self.assertIn("You’ve already seen The Godfather", franchise_note(second, parts, [film("The Godfather", 1972)]))
         self.assertIn("watching The Godfather first", franchise_note(second, parts, []))
 
+    def test_genre_discovery_has_one_slot_and_obeys_filters(self):
+        history = [(movie(100, "Favorite"), 5)]
+        familiar = [movie(i, f"Familiar {i}") for i in range(1, 9)]
+        unusual = [movie(i, f"Unusual {i}", genre=2, director=2) for i in range(10, 13)]
+        unusual[1]["vote_count"] = 3
+        picks = rank_movies(familiar + unusual, history, 5, {}, set(), {12}, diversify=False, explore=True)
+        self.assertEqual([m["id"] for m in picks if m.get("rare_genre")], [10])
+        regular = recommendation_batch(picks, [])
+        self.assertFalse(any(m.get("explore_genre") for m in regular))
+        batch = recommendation_batch(picks, regular, explore=True)
+        self.assertEqual(len(batch), 4)
+        self.assertEqual(batch[-1]["id"], 10)
+        self.assertIn("Try something different · Horror", movie_card(batch[-1], None, None))
+        connected = movie(13, "Familiar director", genre=2)
+        choices = rank_movies(familiar + [connected], history, 5, {}, set(), set(), diversify=False, explore=True)
+        self.assertEqual(recommendation_batch(choices, [], explore=True)[-1]["explore_genre"], "Horror")
+        self.assertEqual(len(recommendation_batch(familiar, [], explore=True)), 4)
+        self.assertFalse(rank_movies(unusual, history, 5, {}, set(), set(), max_age_rating="PG", explore=True))
+
+    def test_tv_adaptations_excluded_but_film_spinoffs_remain(self):
+        items = [movie(i, f"Film {i}") for i in range(1, 5)]
+        for item, tag in zip(items, ["based on tv series", "television spin-off", "spin-off"]):
+            item["keywords"] = {"keywords": [{"name": tag}]}
+        items[3]["belongs_to_collection"] = {"id": 19387}
+        items.append(movie(16320, "Serenity"))
+        picks = rank_movies(items, [(movie(100, "Favorite"), 5)], 5, {}, set(), set(), explore=True)
+        self.assertEqual([m["id"] for m in picks], [3])
+
     def test_batches_are_varied_and_do_not_repeat(self):
         items = [
             {**movie(i, f"Film {i}", genre=i % 4 + 1, director=i), "features": {

@@ -38,7 +38,9 @@ Switch between countries, directors and actors in **Your rankings**. Each distin
 
 ## Discover
 
-**Recommendations** opens by default. Select **Not interested** or **Seen it** to hide a pick in this browser. In **Franchises**, **Continue watching** shows the next unseen release in each active series, with predicted ratings when available and viewing options for your selected country.
+**Recommendations** opens by default. About once every three batches, **Try something different** features one well-rated film from a genre that makes up less than 5% of your matched ratings. It respects your filters and skips the suggestion when there’s no suitable film. Movie Night, country discovery, similar films and watchlist-only searches keep their usual selection rules.
+
+Recommendations exclude TV adaptations and spin-offs identified by TMDB keywords or known film and collection IDs. Incomplete metadata can let some through. Select **Not interested** or **Seen it** to hide a pick in this browser. In **Franchises**, **Continue watching** shows the next unseen release in each active series, with predicted ratings when available and viewing options for your selected country.
 
 **Discover → Watchlist** automatically ranks your entire watchlist by predicted stars, regardless of recommendation filters. The five highest-ranked films with predictions appear as posters. The remaining films follow in a table, with unscored titles at the bottom. The first lookup may take a while for large lists.
 

@@ -538,3 +538,5 @@
     .world-highlights section:first-child { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; }
     .world-highlights strong { font-size: 1.1rem; }
 }
+
+.movie-card .explore-genre { color: #68d7b0; }
