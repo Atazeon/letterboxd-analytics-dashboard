@@ -26,7 +26,7 @@ Use **Search** beside the title to look up a film from any tab. Select **Back** 
 
 Choose **All time** for your full library or select a year for dated diary entries. Tap a rating under a most-watched film to see its viewing date. **All diary entries** shows each viewing in the selected period.
 
-For a shareable recap, choose a period under **Film Wrapped** and select **Create a Story**. Its dates are independent of the Overview filter. Choose **Colors** in the header to change the dashboard, Film Wrapped and Movie Night cards for this session.
+For a shareable recap, choose a period under **Film Wrapped** and select **Create a Story**. Its dates are independent of the Overview filter. Choose **Colors** in the header to change the dashboard, Film Wrapped and Movie Night cards. This browser remembers your choice across visits and profiles.
 
 ### World cinema
 

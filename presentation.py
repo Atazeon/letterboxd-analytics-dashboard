@@ -28,6 +28,33 @@ PALETTES = {
 DEFAULT_PALETTE = next(iter(PALETTES.values()))
 
 
+theme_storage = st.components.v2.component(
+    "color_theme_storage",
+    js="""
+    export default function ({data, setStateValue}) {
+        const key = "letterboxd-analytics:color";
+        try {
+            const saved = localStorage.getItem(key);
+            if (data.theme && data.theme !== saved) localStorage.setItem(key, data.theme);
+            if (!data.theme && saved) setStateValue("theme", saved);
+        } catch {}
+    }
+    """,
+)
+
+
+def remember_theme():
+    st.session_state["preferred_theme"] = st.session_state.color_theme
+
+
+def sync_theme():
+    state = st.session_state
+    saved = theme_storage(key="theme_storage", data={"theme": state.get("preferred_theme")},
+                          on_theme_change=lambda: None).get("theme")
+    if "preferred_theme" not in state and isinstance(saved, str) and saved in PALETTES:
+        state["preferred_theme"] = state["color_theme"] = saved
+
+
 def selected_palette():
     return PALETTES.get(st.session_state.get("color_theme"), DEFAULT_PALETTE)
 

@@ -19,7 +19,7 @@ from viewing_milestones import render_viewing_milestones
 from movie_metadata import MetadataError, apply_matches, fetch_movie_metadata, film_key, flush_movies, parallel_lookup, tmdb_get
 from match_review import review_matches
 from movie_search import render_movie_search
-from presentation import PALETTES
+from presentation import PALETTES, remember_theme, sync_theme
 from pairing_ui import render_pairing
 from recommendation_ui import render_recommendations, render_watchlist_ranking, watchlist_picker
 from saved_profiles import export_identity
@@ -62,6 +62,7 @@ def reset_views():
 
 
 sync_profile_memory()
+sync_theme()
 opened = "diary_source" in st.session_state
 searching = st.session_state.get("dashboard_tabs") == "Discover" and st.session_state.get("discover_view") == "Search"
 with st.container(horizontal=True, vertical_alignment="center", key="app_header"):
@@ -71,7 +72,7 @@ with st.container(horizontal=True, vertical_alignment="center", key="app_header"
                   icon=":material/arrow_back:" if searching else ":material/search:")
 
     with st.popover("Colors", icon=":material/palette:", key="colors"):
-        palette = st.radio("Color theme", list(PALETTES), key="color_theme")
+        palette = st.radio("Color theme", list(PALETTES), key="color_theme", on_change=remember_theme)
 
 background, panel, line, accent, stars = PALETTES[palette]
 st.html(f"""<style>
