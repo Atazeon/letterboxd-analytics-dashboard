@@ -7,9 +7,9 @@ import psycopg
 import streamlit as st
 
 from compatibility_card import compatibility_card
-from presentation import film_url, poster_grid, poster_limit, poster_tile, selected_palette
+from presentation import film_url, poster_grid, poster_limit, poster_tile, selected_palette, share_highlights
 from movie_metadata import rated_movie, tmdb_get, MetadataError, RATED_FIELDS, find_movie, parallel_lookup
-from pairing import compare_ratings, recommend_pair, shared_unwatched
+from pairing import group_highlights, compare_ratings, recommend_pair, shared_unwatched
 from recommendation_ui import discovery_filters, lookup_button, lookup_failed, pool_cache, progress_reporter, render_movie_batches
 from saved_profile_ui import profile_store, render_profile_summary
 from saved_profiles import username_key
@@ -235,6 +235,9 @@ def render_pairing(api_key, loaded_username=None):
         st.caption(" · ".join(names))
 
     shared_films = shared_unwatched(profiles)
+    if st.button("Create Group Wrapped", icon=":material/share:"):
+        share_highlights(f"Group Wrapped · {len(names)} viewers", group_highlights(profiles, len(shared_films)),
+                         "group-wrapped.png")
     if shared_films:
         st.subheader(f"Shared watchlist · {len(shared_films)} unwatched", anchor=False)
         if api_key:

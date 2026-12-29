@@ -131,7 +131,32 @@ def poster_card(name, year, poster, entries=None, link=None):
     return poster_tile(title, poster if pd.notna(poster) else None, details, link)
 
 
-def render_posters(films, diary):
+def anniversaries(diary, today):
+    dates = diary["Watched Date"].dt
+    return diary[(dates.year < today.year) & (dates.month == today.month) & (dates.day == today.day)]
+
+
+def render_posters(films, diary, layout):
+    if "On this day" in layout:
+        today = date.today()
+        matches = anniversaries(diary, today)
+        if not matches.empty:
+            st.subheader(f"On this day · {today:%B %d}", anchor=False)
+            cards = []
+            for (_, year), entries in matches.groupby([matches["Name"].map(title_key), "Year"], dropna=False, sort=False):
+                row = entries.iloc[0]
+                years = sorted(set(entries["Watched Date"].dt.year), reverse=True)
+                title = row.Name + (f" ({year})" if pd.notna(year) else "")
+                cards.append(poster_tile(title, next(iter(entries.Poster_URL.dropna()), None),
+                                         f'<small>Watched {", ".join(map(str, years))}</small>', row.Film_URL))
+            st.html(poster_grid(cards))
+    if "Five-star favorites" in layout:
+        render_favorites(films)
+    if "Most watched" in layout and not diary.empty:
+        render_most_watched(diary)
+
+
+def render_favorites(films):
     st.subheader("Five-star favorites", anchor=False)
     favorites = films[films["Rating"].eq(5)]
     if favorites.empty:
@@ -140,8 +165,8 @@ def render_posters(films, diary):
         cards = [poster_card(row.Name, row.Year, row.Poster_URL, link=row.Film_URL) for row in favorites.itertuples()]
         st.html(poster_grid(cards))
 
-    if diary.empty:
-        return
+
+def render_most_watched(diary):
     st.subheader("Most watched", anchor=False)
     grouped = diary.groupby([diary["Name"].map(title_key), "Year"], dropna=False)
     most = grouped.size().max()
@@ -617,10 +642,52 @@ def load_favorites(profile, context, api_key, films):
     return saved[1]
 
 
+def rating_bias(rated):
+    matched = rated.dropna(subset=["Gap"])
+    if len(matched) < 10:
+        return []
+    baseline = matched.Gap.mean()
+    groups = defaultdict(list)
+    for row in matched.itertuples():
+        if pd.notna(row.Year):
+            groups["Decade", f"{int(row.Year) // 10 * 10}s"].append(row.Gap)
+        if pd.notna(row.Genres):
+            for genre in set(row.Genres.split(", ")):
+                if genre:
+                    groups["Genre", genre].append(row.Gap)
+        if pd.notna(row.Directors):
+            for name in set(json.loads(row.Directors).values()):
+                if name:
+                    groups["Director", name].append(row.Gap)
+    strongest = {}
+    for (kind, name), gaps in groups.items():
+        n = len(gaps)
+        if n < (3 if kind == "Director" else 5):
+            continue
+        gap = sum(gaps) / n
+        shift = gap - baseline
+        if abs(shift) < .25 or abs(gap) < .25 or shift * gap <= 0:
+            continue
+        if sum((value - baseline) * shift > 0 for value in gaps) * 3 < 2 * n:
+            continue
+        score = abs(shift) * n / (n + 5)
+        if kind not in strongest or score > strongest[kind][0]:
+            strongest[kind] = (score, name, gap, n)
+    return [(kind, name, gap, n) for kind, (_, name, gap, n) in strongest.items()]
+
+
 def render_evolution(diary, films, profile, context, api_key):
     render_timeline(diary)
     st.subheader("Biggest rating differences with TMDB", anchor=False)
-    render_gaps(cached_compare_ratings(films))
+    rated = cached_compare_ratings(films)
+    render_gaps(rated)
+    patterns = rating_bias(rated)
+    if patterns:
+        st.markdown("**Where your ratings consistently differ from TMDB**")
+        st.html(summary_cards([
+            f"<section>{kind}<strong>{escape(name)}</strong>{gap:+.2f} ★ vs TMDB · {n} films</section>"
+            for kind, name, gap, n in patterns
+        ]))
     st.subheader("Hidden gems", anchor=False)
     favorites = load_favorites(profile, context, api_key, films)
     if favorites:

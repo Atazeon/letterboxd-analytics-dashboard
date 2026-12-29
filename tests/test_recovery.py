@@ -73,6 +73,8 @@ class ProfileUpdateTests(unittest.TestCase):
         original, _ = self.store.load(self.name)
         changed = {"watched": [{"title": "Arrival", "year": 2016}]}
         updated = self.store.save(self.name.upper(), changed, verified_email=self.email, expected_update=first)
+        self.assertIsNone(self.store.previous_export(self.name, first))
+        self.assertEqual(self.store.previous_export(self.name, updated)["watched"], [])
         self.assertNotEqual(self.store.load(self.name)[0], original)
         with self.assertRaises(ValueError):
             self.store.save(self.name, {}, verified_email=self.email, expected_update=first)

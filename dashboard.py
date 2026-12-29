@@ -26,7 +26,7 @@ from pairing_ui import render_pairing
 from recommendation_ui import render_recommendations, render_watchlist
 from saved_profiles import export_identity
 from streaming_preferences import sync_streaming_preferences
-from saved_profile_ui import clear_last_profile, forget_device, profile_memory, sync_profile_memory, manage_profile, offer_save_profile, profile_store, render_profile_summary
+from saved_profile_ui import show_changes, clear_last_profile, forget_device, profile_memory, sync_profile_memory, manage_profile, offer_save_profile, profile_store, render_profile_summary
 
 started = perf_counter()
 load_dotenv(Path(__file__).with_name(".env"))
@@ -142,7 +142,7 @@ FIELDS = {
     "Preferences": ["Genres", "Runtime", "Language", "Poster_URL"],
     "Personality": ["Genres", "Runtime", "Poster_URL", "TMDB_Rating", "Countries", "Directors", "Keywords"],
     "World Cinema": ["Countries", "Poster_URL"],
-    "Evolution": ["Poster_URL", "TMDB_Rating"],
+    "Evolution": ["Poster_URL", "TMDB_Rating", "Genres", "Directors"],
 }
 
 
@@ -406,14 +406,40 @@ if page not in ("Personality", "World Cinema", "Recommendations", "Franchises", 
 if page == "Dashboard" and source == "saved":
     render_profile_summary(username, profile, updated)
 
+METRICS = ["Total viewings", "Average rating", "5-star films", "Hours watched", "Unique films"]
+SECTIONS = ["Watching habits", "On this day", "Five-star favorites", "Most watched", "Film Wrapped"]
+
+
+def customize_dashboard():
+    defaults = METRICS + SECTIONS
+    layout = st.session_state.get("preferred_dashboard", defaults)
+    with st.popover("Customize dashboard", icon=":material/tune:"):
+        with st.form("dashboard_layout"):
+            metrics = st.multiselect("Statistics", METRICS, [m for m in METRICS if m in layout])
+            sections = st.multiselect("Sections", SECTIONS, [s for s in SECTIONS if s in layout])
+            save = st.form_submit_button("Save layout", type="primary")
+            reset = st.form_submit_button("Restore defaults")
+        if reset or save:
+            if reset or metrics or sections:
+                st.session_state["preferred_dashboard"] = defaults if reset else metrics + sections
+                st.rerun()
+            st.warning("Choose at least one statistic or section.")
+    return layout
+
+
 overview = page in PAGES["Overview"]
 taste = page in PAGES["Your taste"]
 original_diary = df
 year = "All time"
 if overview:
     years = sorted(df["Watched Date"].dropna().dt.year.unique(), reverse=True)
-    if years:
-        year = st.selectbox("Overview period", ["All time", *map(str, years)], key=f"overview_year_{context}", width=190)
+    with st.container(horizontal=True, vertical_alignment="bottom"):
+        if years:
+            year = st.selectbox("Overview period", ["All time", *map(str, years)], key=f"overview_year_{context}", width=190)
+        if page == "Dashboard":
+            layout = customize_dashboard()
+            if source == "saved" and st.button("Since last export"):
+                show_changes(store, username, updated, profile)
     if year != "All time":
         df = df[df["Watched Date"].dt.year.eq(int(year))]
 
@@ -431,15 +457,23 @@ if (overview and page != "Diary") or taste:
     if page == "Dashboard":
         visible = films if year == "All time" else diary_films(df)
         ratings = visible["Rating"].dropna()
-        with st.container(key="overview_metrics"):
-            col1, col2, col3, col4, col5 = st.columns(5, gap="small")
-            col1.metric("Total viewings", int(visible["Views"].sum()), border=True)
-            col2.metric("Average rating", f"{ratings.mean():.2f} / 5" if not ratings.empty else "Not rated", border=True)
-            col3.metric("5-star films", int(ratings.eq(5).sum()), border=True)
-            hours = col4.empty()
-            if not state["ready"] and source != "example" and api_key:
-                hours.metric("Hours watched", "…", border=True)
-            col5.metric("Unique films", len(visible), border=True)
+        values = {
+            "Total viewings": int(visible["Views"].sum()),
+            "Average rating": f"{ratings.mean():.2f} / 5" if not ratings.empty else "Not rated",
+            "5-star films": int(ratings.eq(5).sum()),
+            "Unique films": len(visible),
+        }
+        enabled = [label for label in METRICS if label in layout]
+        hours = None
+        if enabled:
+            with st.container(key="overview_metrics"):
+                for label, column in zip(enabled, st.columns(len(enabled), gap="small")):
+                    if label == "Hours watched":
+                        hours = column.empty()
+                        if not state["ready"] and source != "example" and api_key:
+                            hours.metric(label, "…", border=True)
+                    else:
+                        column.metric(label, values[label], border=True)
 
     if page == "People":
         role = st.selectbox("Credits", ["Directors", "Actors"], key="taste_role", width=160)
@@ -471,20 +505,23 @@ if overview:
             films = diary_films(df)
         minutes = (films["Runtime"] * films["Views"]).sum(min_count=1)
     if page == "Dashboard":
-        hours.metric("Hours watched", f"{minutes / 60:.1f}" if pd.notna(minutes) else "Unavailable", border=True)
+        if hours is not None:
+            hours.metric("Hours watched", f"{minutes / 60:.1f}" if pd.notna(minutes) else "Unavailable", border=True)
 
-        with st.container(key="diary_charts"):
-            st.subheader("Watching habits", anchor=False)
-            dates = df["Watched Date"].dropna()
-            render_charts(dates, ratings, films[["Genres", "Views"]], accent)
-            if not dates.empty:
-                render_top_weekday(df)
-                render_calendar(df)
-            if len(df) > len(dates):
-                st.caption(f"Date-based stats exclude {len(df) - len(dates):,} entries without a viewing date.")
+        if "Watching habits" in layout:
+            with st.container(key="diary_charts"):
+                st.subheader("Watching habits", anchor=False)
+                dates = df["Watched Date"].dropna()
+                render_charts(dates, ratings, films[["Genres", "Views"]], accent)
+                if not dates.empty:
+                    render_top_weekday(df)
+                    render_calendar(df)
+                if len(df) > len(dates):
+                    st.caption(f"Date-based stats exclude {len(df) - len(dates):,} entries without a viewing date.")
 
-        render_posters(films, df)
-        render_film_wrapped(full_diary, context, handle, filtered=year != "All time")
+        render_posters(films, df, layout)
+        if "Film Wrapped" in layout:
+            render_film_wrapped(full_diary, context, handle, filtered=year != "All time")
         if source != "example" and api_key:
             review_matches(library, profile, api_key, context, store,
                            (username, updated) if source == "saved" else None)

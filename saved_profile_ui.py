@@ -113,6 +113,20 @@ def render_profile_summary(username, profile, updated, *, share=True):
         watchlist.metric("Watchlist films", len(profile["watchlist"]))
 
 
+@st.dialog("Since last export")
+def show_changes(store, username, updated, profile):
+    try:
+        previous = store.previous_export(username, updated)
+    except psycopg.Error:
+        st.warning("Couldn’t load the previous export. Try again later.")
+        return
+    if previous is None:
+        st.info("Save an updated export to compare it with this one.")
+        return
+    for change in profile_changes(profile, previous) or ["No changes to films, ratings or watchlist."]:
+        st.write(change)
+
+
 def profile_changes(profile, previous):
     def index(films):
         return {(title_key(f["title"]), f["year"]): f.get("rating") for f in films}

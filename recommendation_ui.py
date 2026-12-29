@@ -9,7 +9,7 @@ import streamlit as st
 
 from movie_metadata import MetadataError, parallel_lookup, title_key, tmdb_get
 from recommendation_feedback import clear_feedback, record_feedback
-from recommendations import AGE_RATINGS, MOODS, confidence, matched_films, predict_rating, rank_watchlist, rating_history, matches_mood, movie_age_rating, random_watchlist_pick, franchise_note, recommend, recommendation_batch, watched_index
+from recommendations import upcoming_releases, AGE_RATINGS, MOODS, confidence, matched_films, predict_rating, rank_watchlist, rating_history, matches_mood, movie_age_rating, random_watchlist_pick, franchise_note, recommend, recommendation_batch, watched_index
 from presentation import film_url, poster_grid, poster_limit, poster_html, poster_tile
 from streaming_preferences import remember_streaming
 from saved_profile_ui import saved_result
@@ -499,6 +499,36 @@ def random_pick_controls(profile, context, api_key, dismissed, streaming):
         st.html(f'<div class="search-result">{card}</div>')
 
 
+@st.dialog("Upcoming releases", width="large")
+def show_upcoming(profile, context, api_key, dismissed, age_rating):
+    today = date.today()
+    st.caption("Popular films opening worldwide in the next 180 days, ranked by predicted rating. Local dates may vary.")
+
+    def get(path, **params):
+        return tmdb_get(path, api_key, **params)
+
+    try:
+        history = prediction_history(profile, context, get)
+        with st.spinner("Checking release dates…"):
+            picks = upcoming_releases(get, history, profile["watched"], dismissed, today,
+                                      None if age_rating == "Any rating" else age_rating)
+    except MetadataError:
+        st.warning("Couldn’t load upcoming releases. Try again later.")
+        return
+    if not picks:
+        st.info("No matching releases yet. Many upcoming films have no age rating.")
+        return
+    cards = []
+    for movie, prediction in picks:
+        release = date.fromisoformat(movie["release_date"])
+        days = (release - today).days
+        countdown = "Tomorrow" if days == 1 else f"In {days} days"
+        stars = prediction.estimated_range or (f"{prediction.stars:g} ★" if prediction.stars else "Unranked")
+        details = f'<div class="poster-stats"><span>{release:%b %d} · {countdown}</span><b>{stars}</b></div>'
+        cards.append(poster_tile(movie["title"], movie.get("poster_path"), details, film_url(movie["id"])))
+    st.html(poster_grid(cards, ranked=True))
+
+
 def render_recommendations(profile, context, api_key, feedback_key, dismissed, similar=None):
     st.subheader(f"Films like {similar[1]}" if similar else "Find your next movie", anchor=False)
     if dismissed:
@@ -519,6 +549,8 @@ def render_recommendations(profile, context, api_key, feedback_key, dismissed, s
         settings = (context, age_rating, mood, watchlist_filter, allow_rewatches, region, services, include_free, similar)
         cache = pool_cache(st.session_state, "recommendation_cache")
         submitted = lookup_button("Show similar films" if similar else "Find recommendations", cache, settings)
+    if not similar and api_key and st.button("Upcoming releases", icon=":material/calendar_month:"):
+        show_upcoming(profile, context, api_key, dismissed, age_rating)
     result_key = "similar_results" if similar else "recommendations"
     if submitted:
         if not api_key:

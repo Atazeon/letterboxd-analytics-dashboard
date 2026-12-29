@@ -222,6 +222,14 @@ class ProfileStore:
         except psycopg.Error:
             return None
 
+    def previous_export(self, username, version):
+        with self.connect() as db:
+            row = db.execute("""
+                SELECT previous_films - '_predictions' - '_model' - 'diary'
+                FROM letterboxd_profiles WHERE username = %s AND updated_at = %s
+            """, (username_key(username), version)).fetchone()
+        return row[0] if row else None
+
     def load(self, username, get=None):
         name = username_key(username)
         key = (name, get is not None)

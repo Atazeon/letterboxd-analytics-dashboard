@@ -1,6 +1,6 @@
 import random
 from collections import Counter, defaultdict
-from datetime import date
+from datetime import date, timedelta
 from math import log10
 from threading import Condition
 from time import monotonic
@@ -817,6 +817,40 @@ def recommendation_batch(candidates, shown, ranked=False, allow_partial=False, e
     if discovery:
         batch.append(discovery)
     return batch
+
+
+def upcoming_releases(get, history, watched, dismissed, today, max_age=None):
+    end = today + timedelta(days=180)
+    seen = watched_index(watched)
+    results = get("discover/movie", sort_by="popularity.desc", **{
+        "primary_release_date.gte": (today + timedelta(days=1)).isoformat(),
+        "primary_release_date.lte": end.isoformat(),
+    }).get("results", [])
+
+    def score(mid):
+        try:
+            movie = get(f"movie/{mid}", append_to_response=CANDIDATE_FIELDS)
+            release = movie.get("release_date") or ""
+            if not today.isoformat() < release <= end.isoformat() or movie.get("adult") or based_on_tv(movie):
+                return
+            if watched_movie(movie, seen) or movie.get("status") == "Canceled":
+                return
+            if max_age:
+                tier, _ = movie_age_rating(movie)
+                if tier is None or tier > AGE_RATINGS.index(max_age):
+                    return
+            series = movie.get("belongs_to_collection")
+            if series:
+                first = first_installment(get(f"collection/{series['id']}").get("parts", []))
+                if not first or (first["id"] != mid and not watched_movie(first, seen)):
+                    return
+            return movie, predict_rating(movie, history)
+        except MovieNotFound:
+            return
+
+    ids = list(dict.fromkeys(item["id"] for item in results if item["id"] not in dismissed))
+    picks = filter(None, parallel_lookup(score, ids))
+    return sorted(picks, key=lambda pair: (-(pair[1].stars or 0), pair[0]["release_date"]))[:6]
 
 
 def first_installment(parts):

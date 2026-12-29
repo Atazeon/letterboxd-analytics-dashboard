@@ -16,13 +16,15 @@ Explore your viewing history, find your next film, or pick something to watch to
 | Sidebar section | What you’ll find |
 | --- | --- |
 | **Overview** | **Dashboard** shows your watching habits, favorites, most-watched films and Film Wrapped. Open **Achievements** for milestones, records and challenges or **Diary** for individual entries. |
-| **Your taste** | **Personality** shows your rating habits, signature films, favorite themes and cinema blind spots. **Preferences** covers genres, decades, runtime and original languages. Choose [World Cinema](#world-cinema) for countries or **People** for directors and actors. **Evolution** compares viewing periods, highlights rating differences with TMDB and lists hidden gems. |
+| **Your taste** | **Personality** shows your rating habits, signature films, favorite themes and cinema blind spots. **Preferences** covers genres, decades, runtime and original languages. Choose [World Cinema](#world-cinema) for countries or **People** for directors and actors. **Evolution** compares viewing periods, highlights individual rating differences and consistent genre, decade and director biases against TMDB averages and lists hidden gems. |
 | **Discover** | Get **Recommendations**, **Search** for films and people, rank your **Watchlist** or see what’s next in **Franchises**. |
 | **Movie Night** | Choose **Compatibility** for two profiles or **Find a movie** for shared watchlists and picks for two or more people. |
 
 Open the sidebar with the arrow in the upper left. Select **Movie search** to look up a film from any page. Select **Back** to return to the view you came from.
 
 ### Overview
+
+**Customize dashboard** saves your choice of statistics and sections in this browser. **On this day** appears when you logged a film on today’s date in a previous year. On a saved profile, **Since last export** compares watched films, ratings and watchlist entries with the previous save.
 
 Choose **All time** for your full library or select a year for dated diary entries. Tap a rating under a most-watched film to see its viewing date. **All diary entries** shows each viewing in the selected period.
 
@@ -53,6 +55,8 @@ Recommendations exclude TV adaptations and spin-offs identified by TMDB keywords
 **Franchises** automatically checks your watched films against TMDB collections. Progress counts released films and skips identified optional spin-offs. Select **View all films** for release order, your ratings and upcoming installments. The next pick flags earlier films you missed and shows a prediction and streaming options when available.
 
 **Recommended** combines your series average and the predicted rating for the next film. **Recently watched** uses diary dates. Hidden franchises stay in **Hidden** in this browser until you unhide them.
+
+**Recommendations → Upcoming releases** ranks popular films from the next 180 days by predicted stars. Countdowns use worldwide release dates. The age limit applies, and films without enough matching history appear last.
 
 **Discover → Watchlist** ranks your watchlist by predicted stars. Pick a country to see streaming availability, then choose subscriptions or include free films to filter the list. **Compare subscriptions** ranks services by how many distinct unwatched films they include in that country, with add-ons listed separately. The comparison uses the entire watchlist. Listings can be incomplete, and large lists take longer to check.
 
@@ -95,6 +99,8 @@ Opening or saving a profile remembers its username in this browser. On your next
 On a personal device, **Remember this browser** allows updates for 30 days. Load a saved username and open **Manage profile** to delete the saved profile or change its email. Both require fresh verification. Changing email verifies both inboxes and revokes remembered browsers. Deleting a profile removes its saved data, backup and remembered browsers. It also clears that profile’s feedback and sign-in token in the current browser. Other browsers retain local data. General browser preferences and the separate Neon Auth account remain.
 
 ## Movie Night
+
+After loading two or more profiles in **Find a movie**, choose **Create Group Wrapped** for a downloadable graphic in your selected colors. It summarizes shared viewing and ratings without including usernames.
 
 1. Save a profile for each person.
 2. Enter your username or select **Use my loaded profile**. In **Compatibility**, enter one friend’s username. In **Find a movie**, enter one or more friends’ usernames separated by commas. Select **Load profiles**.

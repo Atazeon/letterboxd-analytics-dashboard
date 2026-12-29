@@ -37,6 +37,11 @@ theme_storage = st.components.v2.component(
             const saved = localStorage.getItem(key);
             if (data.theme && data.theme !== saved) localStorage.setItem(key, data.theme);
             if (!data.theme && saved) setStateValue("theme", saved);
+            const layoutKey = "letterboxd-analytics:dashboard";
+            const layout = localStorage.getItem(layoutKey);
+            if (data.layout && JSON.stringify(data.layout) !== layout)
+                localStorage.setItem(layoutKey, JSON.stringify(data.layout));
+            if (!data.layout && layout) setStateValue("layout", JSON.parse(layout));
         } catch {}
     }
     """,
@@ -49,8 +54,13 @@ def remember_theme():
 
 def sync_theme():
     state = st.session_state
-    saved = theme_storage(key="theme_storage", data={"theme": state.get("preferred_theme")},
-                          on_theme_change=lambda: None).get("theme")
+    prefs = theme_storage(key="theme_storage", data={"theme": state.get("preferred_theme"),
+                          "layout": state.get("preferred_dashboard")},
+                          on_theme_change=lambda: None, on_layout_change=lambda: None)
+    layout = prefs.get("layout")
+    if isinstance(layout, list) and all(isinstance(item, str) for item in layout):
+        state.setdefault("preferred_dashboard", layout)
+    saved = prefs.get("theme")
     if "preferred_theme" not in state and isinstance(saved, str) and saved in PALETTES:
         state["preferred_theme"] = state["color_theme"] = saved
 
