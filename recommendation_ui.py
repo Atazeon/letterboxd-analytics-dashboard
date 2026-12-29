@@ -597,8 +597,6 @@ def movie_card(movie, watched, api_key, region=None, prediction=None, histories=
             <div class="movie-card-actions">
                 <details><summary aria-label="Synopsis for {title}">Synopsis</summary><p>{synopsis}</p></details>
                 {availability}
-                <a class="tmdb-link" href="https://www.themoviedb.org/movie/{movie_id}" target="_blank"
-                   rel="noopener noreferrer" aria-label="TMDB – {title} (opens in a new tab)">TMDB <span aria-hidden="true">↗</span></a>
             </div>
         </article>
     """

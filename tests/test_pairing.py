@@ -16,7 +16,8 @@ class PairingTests(unittest.TestCase):
         card = movie_card(item, None, "test", region="US")
         self.assertEqual(card.count('href="https://letterboxd.com/tmdb/72"'), 1)
         self.assertIn('class="poster-link"', card)
-        for label in ("Synopsis for", "Where to watch", "TMDB –"):
+        self.assertNotIn("themoviedb.org/movie/", card)
+        for label in ("Synopsis for", "Where to watch"):
             self.assertIn(f'aria-label="{label} A &quot;Film&quot; &amp; B (2000)', card)
 
     def setUp(self):

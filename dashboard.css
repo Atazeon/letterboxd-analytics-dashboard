@@ -129,7 +129,7 @@
     gap: .75rem;
     margin-top: auto;
 }
-.movie-card details, .tmdb-link {
+.movie-card details {
     border: 1px solid var(--line);
     border-radius: var(--corner);
 }
@@ -150,22 +150,6 @@
     object-fit: cover;
 }
 
-.tmdb-link {
-    display: grid;
-    grid-auto-flow: column;
-    place-content: center;
-    gap: .3rem;
-    min-height: 44px;
-    padding: .4rem .6rem;
-    overflow-wrap: anywhere;
-    color: var(--accent);
-    text-decoration: none;
-}
-.tmdb-link:hover,
-.tmdb-link:focus-visible {
-    border-color: currentColor;
-    text-decoration: underline;
-}
 [class*="st-key-feedback_row_"] [data-testid="stColumn"] {
     display: flex;
     flex-direction: column;
