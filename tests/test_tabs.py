@@ -70,7 +70,7 @@ class NavigationTests(TestCase):
         app.session_state["dashboard_tabs"] = "Your taste"
         app.run()
         def control(key):
-            return next(c for c in app.get("button_group") if c.key == key)
+            return app.selectbox(key=key)
 
         self.assertEqual([h.value for h in app.tabs[1].subheader][:3], ["Your cinema personality", "What you love", "Your signature films"])
         self.assertFalse(app.exception)
@@ -78,11 +78,12 @@ class NavigationTests(TestCase):
         self.assertFalse(app.tabs[1].expander)
         self.assertFalse(app.dataframe)
         control("taste_view").set_value("Preferences").run()
+        self.assertFalse(app.tabs[1].get("button_group"))
         self.assertTrue(any("preference-bars" in h.value for h in app.get("html")))
         control("taste_metric").set_value("Highest rated").run()
-        control("taste_section").set_value("World Cinema").run()
+        control("taste_view").set_value("World Cinema").run()
         self.assertFalse(app.exception)
-        control("taste_section").set_value("People").run()
+        control("taste_view").set_value("People").run()
         control("taste_role").set_value("Actors").run()
         self.assertFalse(app.exception)
         self.assertTrue(app.button(key="person_1"))
@@ -98,7 +99,7 @@ class NavigationTests(TestCase):
             control("taste_period").set_value(period).run()
             timeline = next(block.value for block in app.get("html") if 'class="taste-timeline"' in block.value)
             self.assertEqual(timeline.count('class="taste-period"'), expected)
-        control("taste_view").set_value("Preferences").run()
+        control("taste_view").set_value("People").run()
         self.assertTrue(app.checkbox(key="taste_favorites").value)
         self.assertEqual(control("taste_role").value, "Actors")
         app.session_state["dashboard_tabs"] = "Movie Night"

@@ -203,21 +203,16 @@ def people_cards(rows, key, api_key):
 def render_rankings(films, all_stats, role, api_key):
     country = role == "Countries"
     prefix = "taste_country" if country else "taste"
-    st.session_state.setdefault(f"{prefix}_sort", "Films watched")
-    order, filter_col = st.columns(2, vertical_alignment="center")
-    sort = order.segmented_control("Rank by", ["Films watched", "Average rating"], key=f"{prefix}_sort",
-                                   label_visibility="collapsed", required=True,
-                                   help="Average rating requires at least three rated films.")
-    favorites = filter_col.checkbox("Favorites only · 4 stars and up", key=f"{prefix}_favorites")
+    with st.container(horizontal=True, vertical_alignment="center"):
+        sort = st.selectbox("Rank by", ["Films watched", "Average rating"], key=f"{prefix}_sort",
+                            label_visibility="collapsed", width=175)
+        favorites = st.checkbox("Favorites only · 4 stars and up", key=f"{prefix}_favorites")
     stats = rankings(films[films.Rating >= 4], role) if favorites else all_stats
     return leaderboard(stats, "Country" if country else role[:-1], sort == "Average rating",
                        people_key=None if country else f"taste_{role[:-1].lower()}", api_key=api_key)
 
 
-def render_people(films, profile, api_key):
-    st.session_state.setdefault("taste_role", "Directors")
-    role = st.segmented_control("People", ["Directors", "Actors"], key="taste_role",
-                                label_visibility="collapsed", width="stretch", required=True)
+def render_people(films, profile, api_key, role):
     stats = rankings(films, role)
     ranked = render_rankings(films, stats, role, api_key)
     if stats.empty:

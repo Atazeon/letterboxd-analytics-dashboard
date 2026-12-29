@@ -407,22 +407,23 @@ if overview.open:
 
 if taste.open:
     with taste:
-        st.session_state.setdefault("taste_view", "Personality")
-        view = st.segmented_control("Your taste view", ["Personality", "Preferences", "Evolution"],
-                                    required=True, key="taste_view", label_visibility="collapsed", width="stretch")
+        with st.container(horizontal=True):
+            view = st.selectbox("Your taste view", ["Personality", "Preferences", "World Cinema", "People", "Evolution"],
+                                key="taste_view", label_visibility="collapsed", width=150)
+            if view == "Preferences":
+                metric = st.selectbox("Compare by", ["Most watched", "Highest rated", "Most favorites"],
+                                      key="taste_metric", label_visibility="collapsed", width=150)
+            elif view == "People":
+                role = st.selectbox("Credits", ["Directors", "Actors"], key="taste_role",
+                                    label_visibility="collapsed", width=160)
         if view == "Personality":
             render_cinema_personality(films, profile, api_key, feedback_key, handle)
         elif view == "Preferences":
-            st.session_state.setdefault("taste_section", "Breakdown")
-            section = st.segmented_control("Preferences", ["Breakdown", "World Cinema", "People"],
-                                           required=True, key="taste_section",
-                                           label_visibility="collapsed", width="stretch")
-            if section == "Breakdown":
-                render_taste(films)
-            elif section == "World Cinema":
-                render_world_cinema(films, profile, context, api_key, feedback_key)
-            else:
-                render_people(films, profile, api_key)
+            render_taste(films, metric)
+        elif view == "World Cinema":
+            render_world_cinema(films, profile, context, api_key, feedback_key)
+        elif view == "People":
+            render_people(films, profile, api_key, role)
         else:
             render_evolution(diary=df, films=films, profile=profile, context=context, api_key=api_key)
 

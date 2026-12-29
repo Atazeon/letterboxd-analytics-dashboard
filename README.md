@@ -16,7 +16,7 @@ Explore your viewing history, find your next film, or pick something to watch to
 | Tab | What you’ll find |
 | --- | --- |
 | **Overview** | **Watching habits**, **Viewing achievements**, favorites, most-watched films, **Film Wrapped** and your diary entries. |
-| **Your taste** | **Personality** shows your rating habits, signature films, favorite themes and cinema blind spots. **Preferences** covers genres, decades, runtime, original languages, [World Cinema](#world-cinema) and people. **Evolution** compares viewing periods, highlights rating differences with TMDB and lists hidden gems. |
+| **Your taste** | **Personality** shows your rating habits, signature films, favorite themes and cinema blind spots. **Preferences** covers genres, decades, runtime and original languages. Choose [World Cinema](#world-cinema) for countries or **People** for directors and actors. **Evolution** compares viewing periods, highlights rating differences with TMDB and lists hidden gems. |
 | **Discover** | Get **Recommendations**, **Search** for films and people, rank your **Watchlist** or see what’s next in **Franchises**. |
 | **Movie Night** | Pairs start in **Compatibility**. Switch to **Find a movie** for shared watchlists and picks. Groups go straight to **Find a movie**. |
 
@@ -34,15 +34,15 @@ For a shareable recap, choose a period under **Film Wrapped** and select **Creat
 
 ### World cinema
 
-Under **Your taste → Preferences → Breakdown**, compare genres, decades, runtimes and original languages by films watched, average rating or number of favorites. Percentages use all distinct watched films. A film can count toward several genres. Choose a category to see its top favorites.
+Under **Your taste → Preferences**, compare genres, decades, runtimes and original languages by films watched, average rating or number of favorites. Percentages use all distinct watched films. A film can count toward several genres. Choose a category to see its top favorites.
 
-Open **Preferences → World Cinema** to see your most watched and highest rated production countries. Choose a country to see your favorites and find new films, or select **Surprise me with a new country** to explore a selection of countries outside your matched library. Missing credits can affect which countries appear new.
+Open **Your taste → World Cinema** to see your most watched and highest rated production countries. Choose a country to see your favorites and find new films, or select **Surprise me with a new country** to explore a selection of countries outside your matched library. Missing credits can affect which countries appear new.
 
 Country discovery prioritizes personal matches and fills gaps with popular and highly rated releases. It works without ratings and can show fewer than four films when choices are limited. Watched films, dismissed titles and sequels that require an unseen first film stay excluded.
 
 Country rankings sit below the map. Director and actor rankings are under **People**. Each distinct film counts once per credit. Ranking by average requires three rated films. **Favorites only** limits rankings to films rated 4 stars or higher, leaving the map and discovery unchanged. The map uses [World Atlas](https://github.com/topojson/world-atlas) boundaries from Natural Earth. The rankings include smaller territories omitted from the map.
 
-Under **Preferences → People**, select a director or actor by portrait, table row or name to see their released credits, including shorts. Switch between watched and unwatched films.
+Under **Your taste → People**, select a director or actor by portrait, table row or name to see their released credits, including shorts. Switch between watched and unwatched films.
 
 ## Discover
 

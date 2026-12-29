@@ -255,12 +255,9 @@ def preference_stats(films, labels, metric):
     return stats.sort_values([metric, "Rated"], ascending=False, kind="stable")
 
 
-def render_taste(films):
+def render_taste(films, order):
     films = films.reset_index(drop=True)
     metrics = {"Most watched": "Films", "Highest rated": "Average", "Most favorites": "Favorites"}
-    st.session_state.setdefault("taste_metric", "Most watched")
-    order = st.segmented_control("Compare by", list(metrics), required=True, width="stretch",
-                                 key="taste_metric", help="Highest rated requires three ratings. Favorites start at 4 stars.")
     metric = metrics[order]
     languages = films["Language"].dropna().replace(["", "xx", "und"], pd.NA).dropna().map(language_name)
     shown = False
@@ -649,6 +646,6 @@ def render_timeline(diary):
     default = "Year" if dates.dt.year.nunique() >= 4 else "Quarter" if "Quarter" in periods else "Month"
     if len(periods) > 1:
         st.session_state.setdefault("taste_period", default)
-        default = st.segmented_control("Group viewings by", periods, required=True, key="taste_period",
+        default = st.selectbox("Group viewings by", periods, width=150, key="taste_period",
                                        label_visibility="collapsed")
     st.html(taste_timeline(taste_periods(diary, options[default])))

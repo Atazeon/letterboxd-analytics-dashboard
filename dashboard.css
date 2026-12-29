@@ -41,20 +41,20 @@
 }
 .st-key-app_header h1 { padding-block: .5rem; }
 .st-key-search_shortcut button { white-space: nowrap; }
-:is(.st-key-discover_view, .st-key-night_view, .st-key-taste_view) [role="radiogroup"] {
+:is(.st-key-discover_view, .st-key-night_view) [role="radiogroup"] {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
 }
-:is(.st-key-discover_view, .st-key-night_view, .st-key-taste_view) button[role="radio"] {
+:is(.st-key-discover_view, .st-key-night_view) button[role="radio"] {
     width: 100%;
 }
-:is(.st-key-taste_view, .st-key-taste_section, .st-key-taste_metric, .st-key-overview_achievements) [role="radiogroup"] { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.st-key-overview_achievements [role="radiogroup"] { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @media (min-width: 681px) {
     .st-key-discover_view [role="radiogroup"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 @media (max-width: 420px) {
-    :is(.st-key-discover_view, .st-key-taste_view, .st-key-taste_section, .st-key-taste_metric, .st-key-overview_achievements) button[role="radio"] { padding-inline: .15rem; }
-    :is(.st-key-discover_view, .st-key-taste_view, .st-key-taste_section, .st-key-taste_metric, .st-key-overview_achievements) button p { font-size: .8rem; }
+    :is(.st-key-discover_view, .st-key-overview_achievements) button[role="radio"] { padding-inline: .15rem; }
+    :is(.st-key-discover_view, .st-key-overview_achievements) button p { font-size: .8rem; }
 }
 [data-testid="stBaseButton-primary"], [data-testid="stBaseButton-primaryFormSubmit"] {
     color: #10151c;

@@ -88,7 +88,7 @@ class DiscoveryTests(TestCase):
                                   for i in range(10)])
             render_viewing_milestones(films, films, 1200)
             render_cinema_personality(films, {"watched": []}, "test", "demo", "sam")
-            render_people(films, {"watched": [{"title": "Film 1", "year": 2000}]}, "test")
+            render_people(films, {"watched": [{"title": "Film 1", "year": 2000}]}, "test", "Directors")
 
         def get(path, key, **params):
             if path.startswith("person/"):
