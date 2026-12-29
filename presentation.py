@@ -10,21 +10,16 @@ def film_url(movie_id):
     return f"https://letterboxd.com/tmdb/{int(movie_id)}" if movie_id else None
 
 
-def letterboxd_link(movie_id, escaped_title):
-    return (f'<a class="letterboxd-link" href="{film_url(movie_id)}" target="_blank" '
-            f'rel="noopener noreferrer" aria-label="Letterboxd – {escaped_title} (opens in a new tab)">'
-            'Letterboxd <span aria-hidden="true">↗</span></a>')
-
-
 def poster_html(url, title, link, css_class=""):
     if url:
         image = f'<img class="{css_class}" src="{escape(url)}" loading="lazy" alt="">'
-        if isinstance(link, str) and re.fullmatch(r"https://(?:boxd\.it/[a-zA-Z0-9]+|letterboxd\.com/tmdb/[0-9]+)/?", link):
-            return (f'<a class="poster-link" href="{link}" target="_blank" rel="noopener noreferrer" '
-                    f'aria-label="Open {escape(title)} on Letterboxd (opens in a new tab)">{image}</a>')
-        return image
-    placeholder = "movie-poster movie-poster-placeholder" if css_class else "rewatch-poster-placeholder"
-    return f'<div class="{placeholder}">No poster available</div>'
+    else:
+        placeholder = "movie-poster movie-poster-placeholder" if css_class else "rewatch-poster-placeholder"
+        image = f'<div class="{placeholder}">No poster available</div>'
+    if isinstance(link, str) and re.fullmatch(r"https://(?:boxd\.it/[a-zA-Z0-9]+|letterboxd\.com/tmdb/[0-9]+)/?", link):
+        return (f'<a class="poster-link" href="{link}" target="_blank" rel="noopener noreferrer" '
+                f'aria-label="Open {escape(title)} on Letterboxd (opens in a new tab)">{image}</a>')
+    return image
 
 
 def poster_tile(title, poster, details="", link=None):

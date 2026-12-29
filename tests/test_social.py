@@ -116,11 +116,11 @@ class SocialTests(TestCase):
         next(c for c in app.get("button_group") if c.key == "discover_view").set_value("Franchises").run()
         self.assertIn("Up next", cards())
         self.assertIn('class="poster-link" href="https://letterboxd.com/tmdb/2"', cards())
-        self.assertIn('href="https://letterboxd.com/tmdb/2"', cards())
+        self.assertEqual(cards().count('href="https://letterboxd.com/tmdb/2"'), 1)
         click("View all films")
         grid = next(h.value for h in app.get("html") if "Upcoming" in h.value)
         for mid in (1, 2, 3):
-            self.assertIn(f'href="https://letterboxd.com/tmdb/{mid}"', grid)
+            self.assertEqual(grid.count(f'href="https://letterboxd.com/tmdb/{mid}"'), 1)
         self.assertTrue(any("Upcoming" in h.value and "4 ★" in h.value for h in app.get("html")))
         click("Hide franchise")
         app.get("button_group")[-1].set_value("Hidden").run()
