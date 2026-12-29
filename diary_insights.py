@@ -5,10 +5,11 @@ from datetime import date
 from html import escape
 
 import pandas as pd
+import pycountry
 import streamlit as st
 
 from wrapped_story import personality_preview
-from world_cinema import show_blind_spots
+from world_cinema import show_blind_spots, favorite_posters, rated_tile
 from presentation import film_url, poster_grid, poster_tile, summary_cards
 from movie_metadata import title_key, MetadataError, parallel_lookup, rated_movie, tmdb_get
 
@@ -199,13 +200,6 @@ def render_calendar(frame):
     st.html(calendar_html(frame, int(year)))
 
 
-def taste_summary(films):
-    favorites = films[films["Rating"].ge(4)]
-    genres = favorites["Genres"].dropna().str.split(", ").explode().dropna()
-    decades = (favorites["Year"].dropna() // 10 * 10).astype(int).astype(str) + "s"
-    return {"Genres": Counter(genres), "Decades": Counter(decades)}
-
-
 def hidden_gems(favorites, trending=(), today=None):
     today = today or date.today()
     cutoff = (pd.Timestamp(today) - pd.DateOffset(months=6)).date().isoformat()
@@ -238,18 +232,70 @@ def favorite_details(rated, api_key):
     return results
 
 
+def preference_groups(films):
+    yield "Genre", films["Genres"].dropna().astype(str).str.split(", ").explode().dropna()
+    yield "Decade", (films["Year"].dropna() // 10).astype(int).astype(str) + "0s"
+    lengths = films["Runtime"].dropna()
+    yield "Runtime", lengths[lengths > 0].map(runtime_band)
+
+
+def language_name(code):
+    language = pycountry.languages.get(alpha_2=code)
+    return language.name if language else code.upper()
+
+
+def preference_stats(films, labels, metric):
+    ratings = films["Rating"].reindex(labels.index)
+    stats = ratings.groupby(labels, observed=True).agg(Films="size", Rated="count", Average="mean")
+    stats["Favorites"] = ratings.ge(4).groupby(labels, observed=True).sum()
+    if metric == "Average":
+        stats = stats[stats.Rated >= 3]
+    elif metric == "Favorites":
+        stats = stats[stats.Favorites > 0]
+    return stats.sort_values([metric, "Rated"], ascending=False, kind="stable")
+
+
 def render_taste(films):
-    if not films["Rating"].ge(4).any():
-        return
-    st.subheader("Favorites · 4 stars and up", anchor=False)
-    cards = []
-    for label, counts in taste_summary(films).items():
-        lines = "".join(
-            f"<div><span>{escape(name)}</span><b>{count}</b></div>"
-            for name, count in sorted(counts.items(), key=lambda pair: (-pair[1], pair[0]))[:3]
-        )
-        cards.append(f"<section><strong>{label}</strong>{lines or 'No matches yet'}</section>")
-    st.html(summary_cards(cards))
+    films = films.reset_index(drop=True)
+    metrics = {"Most watched": "Films", "Highest rated": "Average", "Most favorites": "Favorites"}
+    st.session_state.setdefault("taste_metric", "Most watched")
+    order = st.segmented_control("Compare by", list(metrics), required=True, width="stretch",
+                                 key="taste_metric", help="Highest rated requires three ratings. Favorites start at 4 stars.")
+    metric = metrics[order]
+    languages = films["Language"].dropna().replace(["", "xx", "und"], pd.NA).dropna().map(language_name)
+    shown = False
+    for kind, labels in [*preference_groups(films), ("Language", languages)]:
+        stats = preference_stats(films, labels, metric)
+        if stats.empty:
+            continue
+        shown = True
+        best = stats.index[0]
+        scale = 5 if metric == "Average" else stats[metric].max()
+        if kind == "Decade":
+            stats = stats.sort_index(ascending=False)
+        elif kind == "Runtime":
+            stats = stats.reindex([runtime_band(m) for m in (80, 90, 120, 150)]).dropna(subset=["Films"])
+        st.subheader({"Genre": "Genres", "Decade": "Decades", "Runtime": "Runtime",
+                      "Language": "Original languages"}[kind], anchor=False)
+        rows = []
+        for name, row in stats.iterrows():
+            avg = f"{row.Average:.2f} ★" if row.Rated else "Unrated"
+            count = int(row.Films)
+            detail = f"{count} {'film' if count == 1 else 'films'} · {count/len(films):.0%}"
+            if metric == "Favorites":
+                detail = f"{int(row.Favorites)} favorites · {detail}"
+            rows.append(f'<div class="{"leading" if name == best else ""}"><strong>{escape(name)}</strong>'
+                        f'<span>{detail}</span><b>{avg}</b><i style="width:{row[metric]/scale:.2%}"></i></div>')
+        st.html('<div class="preference-bars" tabindex="0">' + "".join(rows) + '</div>')
+        choices = stats.index[stats.Favorites > 0].tolist()
+        if choices:
+            selected = st.selectbox(f"Favorites by {kind.lower()}", choices, index=None,
+                                    placeholder=f"Explore favorites by {kind.lower()}", label_visibility="collapsed",
+                                    key=f"taste_pick_{kind}_{metric}")
+            if selected:
+                favorite_posters(films.loc[labels[labels == selected].index])
+    if not shown:
+        st.info("No groups qualify yet. Try Most watched." if metric != "Films" else "No film details available yet.")
 
 
 def render_top_weekday(diary):
@@ -299,11 +345,8 @@ def runtime_band(minutes):
 
 
 def favorites_by_category(rated):
-    genres = rated["Genres"].dropna().astype(str).str.split(", ").explode()
-    decades = (rated["Year"].dropna() // 10).astype(int).astype(str) + "0s"
-    lengths = rated["Runtime"].dropna().map(runtime_band)
     preferences = {}
-    for kind, labels in [("Genre", genres), ("Decade", decades), ("Runtime", lengths)]:
+    for kind, labels in preference_groups(rated):
         stats = rated["Rating"].reindex(labels.index).groupby(labels, observed=True).agg(["mean", "size"])
         stats = stats[stats["size"] >= 3].copy()
         if stats.empty:
@@ -488,12 +531,6 @@ def signature_films(rated, preferences, patterns):
     return picks
 
 
-def personality_tile(row, reason=""):
-    title = row.Name + (f" ({int(row.Year)})" if pd.notna(row.Year) else "")
-    details = f'<div class="poster-stats"><b>{row.Rating:g} ★</b>{escape(reason)}</div>'
-    return poster_tile(title, row.Poster_URL if pd.notna(row.Poster_URL) else None, details, getattr(row, "Film_URL", None))
-
-
 def render_cinema_personality(films, profile, api_key, feedback_key, username):
     st.subheader("Your cinema personality", anchor=False)
     rated = compare_ratings(films)
@@ -520,12 +557,12 @@ def render_cinema_personality(films, profile, api_key, feedback_key, username):
     picks = signature_films(rated, preferences, patterns)
     if picks:
         st.subheader("Your signature films", anchor=False)
-        st.html(poster_grid([personality_tile(row, reason) for row, reason in picks], ranked=True))
+        st.html(poster_grid([rated_tile(row, reason) for row, reason in picks], ranked=True))
     if patterns:
         st.subheader("Your favorite themes", anchor=False)
         cards = []
         for theme, average, count, examples in patterns:
-            tiles = poster_grid([personality_tile(row) for row in examples])
+            tiles = poster_grid([rated_tile(row) for row in examples])
             cards.append(f'<section><strong>{escape(theme)}</strong>'
                          f'<b>{average:.2f} ★</b> · {count} watched{tiles}</section>')
         st.html(f'<div class="theme-cards">{"".join(cards)}</div>')

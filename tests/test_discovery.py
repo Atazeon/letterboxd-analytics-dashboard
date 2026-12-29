@@ -8,7 +8,7 @@ from movie_metadata import MetadataError
 from recommendation_ui import watchlist_availability
 from test_recommendations import movie, film
 from viewing_milestones import challenges
-from world_cinema import blind_spots, director_progress
+from world_cinema import blind_spots, credit_progress
 
 
 class DiscoveryTests(TestCase):
@@ -37,7 +37,9 @@ class DiscoveryTests(TestCase):
     def test_director_credits(self):
         credits = {"crew": [dict(movie(i, str(i), year), job="Director") for i, year in [(1, 2000), (1, 2000), (2, 2002), (3, 2028)]],
                    "cast": [movie(4, "Another")]}
-        rows = director_progress(credits, [film("1")], "2026-01-01")
+        actors = credit_progress(credits, [], "2026-01-01", "Actor")
+        self.assertEqual([film["id"] for film, _ in actors], [4])
+        rows = credit_progress(credits, [film("1")], "2026-01-01", "Director")
         self.assertEqual([(m["id"], seen) for m, seen in rows], [(2, False), (1, True)])
 
     def test_blind_spots_exclude_seen_hidden_and_known_directors(self):
@@ -78,7 +80,7 @@ class DiscoveryTests(TestCase):
             import pandas as pd
             from diary_insights import render_cinema_personality
             from viewing_milestones import render_viewing_milestones
-            from world_cinema import render_world_cinema
+            from world_cinema import render_people
             films = pd.DataFrame([{"Name": f"Film {i}", "Year": 2000, "Views": 1, "Rating": 4, "Runtime": 120,
                                    "Directors": '{"2":"Sam"}', "Genres": "Drama", "Countries": "US",
                                    "Watched Date": pd.Timestamp("2025-05-01"), "Votes": 3000, "Collection": None,
@@ -86,7 +88,7 @@ class DiscoveryTests(TestCase):
                                   for i in range(10)])
             render_viewing_milestones(films, films, 1200)
             render_cinema_personality(films, {"watched": []}, "test", "demo", "sam")
-            render_world_cinema(films, {"watched": [{"title": "Film 1", "year": 2000}]}, "demo", "test", "test")
+            render_people(films, {"watched": [{"title": "Film 1", "year": 2000}]}, "test")
 
         def get(path, key, **params):
             if path.startswith("person/"):
@@ -98,8 +100,8 @@ class DiscoveryTests(TestCase):
         with patch("world_cinema.tmdb_get", side_effect=get):
             app = AppTest.from_function(render, default_timeout=10).run()
             self.assertFalse(app.exception)
-            app.get("button_group")[0].set_value("Directors").run()
-            app.selectbox(key="taste_director").select("2").run()
+            app.button(key="person_2").click().run()
+            self.assertEqual(app.selectbox(key="taste_director").value, "2")
             self.assertFalse(app.exception)
             self.assertTrue(any("Film 2" in h.value for h in app.get("html")))
             for label in ("Share milestones", "Share cinema personality", "Share director rankings"):

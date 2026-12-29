@@ -14,7 +14,7 @@ from export_profile import read_profile
 from franchise_tracker import render_franchises
 from recommendation_feedback import read_feedback
 from film_wrapped import render_film_wrapped
-from world_cinema import render_world_cinema
+from world_cinema import render_world_cinema, render_people
 from viewing_milestones import render_challenges, render_viewing_milestones
 from movie_metadata import MetadataError, apply_matches, fetch_movie_metadata, film_key, flush_movies, parallel_lookup, tmdb_get
 from match_review import review_matches
@@ -114,7 +114,7 @@ def enrich_upload(frame, fingerprint, matches, api_key, include_taste):
     metadata = state["movies"]
     required = ["Directors", "Countries", "Poster_URL", "Runtime", "Genres", "TMDB_Rating"]
     if include_taste:
-        required.extend(["Actors", "Keywords"])
+        required.extend(["Actors", "Keywords", "Language"])
     pending = list(dict.fromkeys(
         (row["Name"], int(row["Year"])) for _, row in frame.iterrows()
         if pd.notna(row["Year"])
@@ -413,8 +413,16 @@ if taste.open:
         if view == "Personality":
             render_cinema_personality(films, profile, api_key, feedback_key, handle)
         elif view == "Preferences":
-            render_taste(films)
-            render_world_cinema(films, profile, context, api_key, feedback_key)
+            st.session_state.setdefault("taste_section", "Breakdown")
+            section = st.segmented_control("Preferences", ["Breakdown", "World Cinema", "People"],
+                                           required=True, key="taste_section",
+                                           label_visibility="collapsed", width="stretch")
+            if section == "Breakdown":
+                render_taste(films)
+            elif section == "World Cinema":
+                render_world_cinema(films, profile, context, api_key, feedback_key)
+            else:
+                render_people(films, profile, api_key)
         else:
             render_evolution(diary=df, films=films, profile=profile, context=context, api_key=api_key)
 

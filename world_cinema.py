@@ -10,7 +10,7 @@ import streamlit as st
 
 from movie_metadata import CANDIDATE_FIELDS, MetadataError, parallel_lookup, tmdb_get
 from movie_search import filmography, movie_label
-from presentation import film_url, poster_grid, poster_limit, poster_tile, share_highlights, summary_cards
+from presentation import film_url, poster_grid, poster_limit, poster_tile, share_highlights, summary_cards, selected_palette
 from recommendation_feedback import read_feedback
 from recommendation_ui import lookup_button, lookup_failed, progress_reporter, render_movie_batches
 from recommendations import based_on_tv, recommend, watched_index, watched_movie
@@ -36,17 +36,32 @@ def rankings(films, column):
                                    Rated=("Rating", "count"), Average=("Rating", "mean"))
 
 
-def leaderboard(stats, label, by_rating):
+def leaderboard(stats, label, by_rating, *, people_key=None, api_key=None):
     ranked = stats[stats.Rated >= 3] if by_rating else stats
     if ranked.empty:
         st.caption("No qualifying credits yet.")
         return ranked
     order = ["Average", "Rated", "Name"] if by_rating else ["Films", "Rated", "Name"]
     ranked = ranked.sort_values(order, ascending=[False, False, True])
+    table = ranked
+    if people_key:
+        limit = 6 if poster_limit("people_columns") <= 3 else 5
+        people_cards(ranked.head(limit), people_key, api_key)
+        table = ranked.iloc[limit:]
+        if table.empty:
+            return ranked
     metric = "Average" if by_rating else "Films"
     bar = st.column_config.ProgressColumn(min_value=0, max_value=5 if by_rating else int(ranked.Films.max()),
                                           format="%.2f ★" if by_rating else "%d")
-    st.dataframe(ranked.rename(columns={"Name": label}), hide_index=True, width="stretch",
+
+    def select_person():
+        rows = st.session_state[table_key].selection.rows
+        if rows:
+            st.session_state[people_key] = table.index[rows[0]]
+
+    table_key = f"credits_{label}"
+    st.dataframe(table.rename(columns={"Name": label}), hide_index=True, width="stretch",
+                 key=table_key, on_select=select_person if people_key else "ignore", selection_mode="single-row",
                  column_config={label: st.column_config.TextColumn(width="small"),
                                 "Average": st.column_config.NumberColumn(format="%.2f ★"), metric: bar})
     return ranked
@@ -75,7 +90,7 @@ def country_map(stats):
                                                      "clear": "pointerout", "fields": ["id"]}}],
             "encoding": {
                 "color": {"condition": {"test": "datum.Films > 0", "field": "Films", "type": "quantitative",
-                                        "scale": {"type": "sqrt", "range": ["#287772", "#87f8c8"]},
+                                        "scale": {"type": "sqrt", "range": [selected_palette().line, selected_palette().accent]},
                                         "legend": {"orient": "bottom"}}, "value": "#364553"},
                 "strokeWidth": {"condition": {"param": "hover", "empty": False, "value": 2}, "value": 0.5},
                 "tooltip": [{"field": "properties.name", "type": "nominal", "title": "Country"}] +
@@ -85,10 +100,23 @@ def country_map(stats):
     }, width="stretch")
 
 
-def country_picker(countries, profile, context, api_key, feedback_key):
+def rated_tile(row, reason=""):
+    title = row.Name + (f" ({int(row.Year)})" if pd.notna(row.Year) else "")
+    details = f'<div class="poster-stats"><b>{row.Rating:g} ★</b>{escape(reason)}</div>'
+    return poster_tile(title, row.Poster_URL if pd.notna(row.Poster_URL) else None, details, getattr(row, "Film_URL", None))
+
+
+def favorite_posters(films):
+    favorites = films[films.Rating >= 4].sort_values(["Rating", "Name"], ascending=[False, True])
+    if not favorites.empty:
+        st.html(poster_grid([rated_tile(row) for row in favorites.head(6).itertuples()], ranked=True))
+
+
+def country_picker(countries, profile, context, api_key, feedback_key, films=None):
     options = sorted(COUNTRIES, key=COUNTRIES.get)
     fresh = [code for code in STARTERS if code not in countries.index]
     picker = f"world_country_{context}"
+    st.session_state.setdefault(picker, fresh[0] if fresh else "JP")
 
     def surprise():
         choices = [code for code in fresh if code != st.session_state.get(picker)]
@@ -100,8 +128,12 @@ def country_picker(countries, profile, context, api_key, feedback_key):
 
     with st.container(border=True):
         st.markdown("**Explore a country**")
-        country = st.selectbox("Country", options, help="New means no watched films from that country.", index=options.index(fresh[0] if fresh else "JP"),
+        country = st.selectbox("Country", options, help="New means no watched films from that country.",
                                format_func=label, key=picker, label_visibility="collapsed")
+        if films is not None and country in countries.index:
+            favorite_posters(films[films.Countries.fillna("").str.split(",").map(lambda codes: country in codes)])
+        if not api_key:
+            return
         key = f"world_{context}_{country}"
         cache = st.session_state.setdefault("world_cache", {})
         find, random_pick = st.columns(2) if len(fresh) > 1 else (st.container(), None)
@@ -143,61 +175,82 @@ def render_world_cinema(films, profile, context, api_key, feedback_key):
             highlights.append(f"<section>Highest rated<strong>{escape(best.Name)}</strong>{best.Average:.2f} ★ · {int(best.Rated)} rated</section>")
         st.html(summary_cards(highlights, "world-highlights"))
         country_map(countries)
-    if api_key:
-        country_picker(countries, profile, context, api_key, feedback_key)
+        render_rankings(films, countries, "Countries", api_key)
+    country_picker(countries, profile, context, api_key, feedback_key, films)
 
-    st.subheader("Your rankings", anchor=False)
-    st.session_state.setdefault("taste_sort", "Films watched")
-    st.session_state.setdefault("taste_role", "Countries")
-    role = st.segmented_control("Rankings", ["Countries", "Directors", "Actors"], key="taste_role",
-                                label_visibility="collapsed", width="stretch", required=True)
+
+def people_cards(rows, key, api_key):
+    def photo(person):
+        try:
+            return tmdb_get(f"person/{person}", api_key).get("profile_path")
+        except MetadataError:
+            return None
+
+    photos = parallel_lookup(photo, rows.index.tolist()) if api_key else [None] * len(rows)
+    with st.container(key="people_grid"):
+        for row, path in zip(rows.itertuples(), photos):
+            with st.container(key=f"portrait_{row.Index}"):
+                if path:
+                    st.image(f"https://image.tmdb.org/t/p/w185{path}", width="stretch")
+                else:
+                    st.html(f'<div class="person-initial">{escape(row.Name[:1])}</div>')
+                if st.button(row.Name, key=f"person_{row.Index}", width="stretch", type="tertiary"):
+                    st.session_state[key] = row.Index
+                average = f" · {row.Average:.2f} ★" if row.Rated else ""
+                st.html(f'<div class="person-score">{row.Films} {"film" if row.Films == 1 else "films"}{average}</div>')
+
+
+def render_rankings(films, all_stats, role, api_key):
+    country = role == "Countries"
+    prefix = "taste_country" if country else "taste"
+    st.session_state.setdefault(f"{prefix}_sort", "Films watched")
     order, filter_col = st.columns(2, vertical_alignment="center")
-    sort = order.segmented_control("Rank by", ["Films watched", "Average rating"], key="taste_sort",
-                                   label_visibility="collapsed", required=True)
-    favorites = filter_col.checkbox("Favorites only · 4 stars and up", key="taste_favorites")
-    selected = films[films["Rating"].ge(4)] if favorites else films
-    stats = countries if role == "Countries" and not favorites else rankings(selected, role)
-    if sort == "Average rating":
-        st.caption("Includes only entries with at least three rated films.")
-    ranked = leaderboard(stats, "Country" if role == "Countries" else role[:-1], sort == "Average rating")
-    if role == "Directors":
-        if not ranked.empty and st.button("Share director rankings"):
-            rows = [(f"{i}. {r.Name}", f"{r.Films} {'film' if r.Films == 1 else 'films'}" + (f" · {r.Average:.2f} ★" if r.Rated else ""))
-                    for i, r in enumerate(ranked.head(5).itertuples(), 1)]
-            share_highlights("Favorite directors" if favorites else "Director rankings", rows, "directors.png")
-        if api_key:
-            director_tracker(rankings(films, role) if favorites else stats, profile, api_key)
+    sort = order.segmented_control("Rank by", ["Films watched", "Average rating"], key=f"{prefix}_sort",
+                                   label_visibility="collapsed", required=True,
+                                   help="Average rating requires at least three rated films.")
+    favorites = filter_col.checkbox("Favorites only · 4 stars and up", key=f"{prefix}_favorites")
+    stats = rankings(films[films.Rating >= 4], role) if favorites else all_stats
+    return leaderboard(stats, "Country" if country else role[:-1], sort == "Average rating",
+                       people_key=None if country else f"taste_{role[:-1].lower()}", api_key=api_key)
 
 
-def director_progress(credits, watched, today):
-    seen = watched_index(watched)
-    released = [m for m in filmography(credits) if "Director" in m["roles"] and
-                m.get("release_date") and m["release_date"] <= today]
-    return [(movie, watched_movie(movie, seen)) for movie in released]
-
-
-def director_tracker(stats, profile, api_key):
+def render_people(films, profile, api_key):
+    st.session_state.setdefault("taste_role", "Directors")
+    role = st.segmented_control("People", ["Directors", "Actors"], key="taste_role",
+                                label_visibility="collapsed", width="stretch", required=True)
+    stats = rankings(films, role)
+    ranked = render_rankings(films, stats, role, api_key)
     if stats.empty:
         return
-    st.subheader("Director completion", anchor=False)
-    directors = stats.sort_values(["Films", "Name"], ascending=[False, True])
-    person = st.selectbox("Director", list(directors.index), index=None, format_func=directors.Name.get,
-                          placeholder="Choose a director", key="taste_director")
+    if role == "Directors" and not ranked.empty and st.button("Share director rankings"):
+        rows = [(f"{i}. {r.Name}", f"{r.Films} {'film' if r.Films == 1 else 'films'}" + (f" · {r.Average:.2f} ★" if r.Rated else ""))
+                for i, r in enumerate(ranked.head(5).itertuples(), 1)]
+        share_highlights("Favorite directors" if st.session_state.taste_favorites else "Director rankings", rows, "directors.png")
+    label = role[:-1]
+    st.subheader("Director completion" if label == "Director" else "Actor filmography", anchor=False)
+    people = stats.sort_values(["Films", "Name"], ascending=[False, True])
+    person = st.selectbox(label, list(people.index), index=None, format_func=people.Name.get,
+                          placeholder=f"Choose {'an actor' if label == 'Actor' else 'a director'}", key=f"taste_{label.lower()}")
     if person is None:
+        return
+    if not api_key:
+        favorite_posters(films[films[role].fillna("{}").map(lambda value: person in json.loads(value))])
         return
     try:
         credits = tmdb_get(f"person/{person}/movie_credits", api_key)
     except MetadataError as error:
         st.warning(str(error))
         return
-    films = director_progress(credits, profile["watched"], date.today().isoformat())
+    films = credit_progress(credits, profile["watched"], date.today().isoformat(), label)
     if not films:
-        st.caption("No released directing credits found.")
+        st.caption("No released films found.")
         return
     count = sum(seen for _, seen in films)
     st.progress(count / len(films), text=f"{count} of {len(films)} released films watched · {count/len(films):.0%}")
-    show = st.radio("Directing credits", ["Unwatched", "Watched"], index=int(count == len(films)),
-                    horizontal=True, label_visibility="collapsed", key=f"director_view_{person}")
+    view_key = f"taste_{label}_view_{person}"
+    st.session_state.setdefault(view_key, "Watched" if count == len(films) else "Unwatched")
+    show = st.radio(f"{label} credits", ["Unwatched", "Watched"], horizontal=True,
+                    label_visibility="collapsed", key=view_key)
     selected = [m for m, seen in films if seen == (show == "Watched")]
     if not selected:
         st.caption("No films in this group.")
@@ -209,6 +262,13 @@ def director_tracker(stats, profile, api_key):
         st.dataframe([{"Film": movie_label(m), "Letterboxd": film_url(m["id"])} for m in selected[limit:]],
                      column_config={"Letterboxd": st.column_config.LinkColumn(display_text="Letterboxd ↗")},
                      hide_index=True, width="stretch")
+
+
+def credit_progress(credits, watched, today, role):
+    seen = watched_index(watched)
+    released = [m for m in filmography(credits) if role in m["roles"] and
+                m.get("release_date") and m["release_date"] <= today]
+    return [(movie, watched_movie(movie, seen)) for movie in released]
 
 
 def blind_spots(get, watched, directors, dismissed, genres=()):

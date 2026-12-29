@@ -2,7 +2,7 @@ import unittest
 from datetime import date
 from unittest.mock import patch
 
-from diary_insights import favorite_details, hidden_gems, taste_summary
+from diary_insights import favorite_details, hidden_gems, preference_stats, preference_groups, language_name
 from pairing import recommend_pair
 from recommendations import matches_mood, recommend
 from test_recommendations import film, movie
@@ -25,7 +25,16 @@ class TasteTests(unittest.TestCase):
         import pandas as pd
         films = pd.DataFrame({"Rating": [5, 4, 3, None], "Year": [1990, 1999, 2001, 2002],
                               "Genres": ["Drama, Comedy", "Drama", "Horror", "Comedy"], "Views": [3, 1, 1, 2]})
-        self.assertEqual(taste_summary(films), {"Genres": {"Drama": 2, "Comedy": 1}, "Decades": {"1990s": 2}})
+        films["Runtime"] = [89, 90, 120, 150]
+        groups = dict(preference_groups(films))
+        stats = preference_stats(films, groups["Genre"], "Films")
+        self.assertEqual(stats.loc["Comedy", "Films"], 2)
+        self.assertEqual(stats.loc["Comedy", "Rated"], 1)
+        self.assertEqual(stats.loc["Drama", "Favorites"], 2)
+        self.assertTrue(preference_stats(films, groups["Genre"], "Average").empty)
+        self.assertEqual(preference_stats(films, groups["Decade"], "Favorites").index.tolist(), ["1990s"])
+        self.assertEqual(groups["Runtime"].nunique(), 4)
+        self.assertEqual(language_name("ja"), "Japanese")
 
     def test_recency_popularity_and_trending(self):
         base = dict(id=1, rating=4, votes=123, popularity=9, release_date="2024-02-29", title="Quiet")
