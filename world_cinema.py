@@ -122,7 +122,7 @@ def country_picker(countries, profile, context, api_key, feedback_key):
             progress.empty()
     saved = st.session_state.get("world_picks", {})
     if saved.get("key") == key and cache.get("failed") != key:
-        st.markdown(f"**Films from {COUNTRIES[country]}**")
+        st.subheader(f"Films from {COUNTRIES[country]}", anchor=False)
         render_movie_batches(saved, profile["watched"], api_key, key, feedback_key, dismissed=dismissed)
 
 

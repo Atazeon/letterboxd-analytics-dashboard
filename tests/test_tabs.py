@@ -71,10 +71,9 @@ class NavigationTests(TestCase):
         def control(key):
             return next(c for c in app.get("button_group") if c.key == key)
 
-        self.assertEqual([h.value for h in app.tabs[1].subheader], ["Your cinema personality"])
+        self.assertEqual([h.value for h in app.tabs[1].subheader][:3], ["Your cinema personality", "Your rating patterns", "Films that define you"])
         self.assertFalse(app.exception)
         self.assertTrue(any('class="taste-scales"' in h.value for h in app.get("html")))
-        self.assertTrue(any("Films that define you" in m.value for m in app.markdown))
         self.assertFalse(app.tabs[1].expander)
         self.assertFalse(app.dataframe)
         control("taste_view").set_value("Preferences").run()
@@ -86,7 +85,7 @@ class NavigationTests(TestCase):
         self.assertLess(favorites_table.iloc[0]["Films"], actors.iloc[0]["Films"])
         details.assert_not_called()
         control("taste_view").set_value("Evolution").run()
-        self.assertEqual([h.value for h in app.tabs[1].subheader][-2:], ["Biggest rating differences with TMDB", "Hidden gems"])
+        self.assertEqual([h.value for h in app.tabs[1].subheader][-3:], ["Taste over time", "Biggest rating differences with TMDB", "Hidden gems"])
         self.assertEqual(control("taste_period").value, "Quarter")
         dates = pd.to_datetime(pd.read_csv(Path(__file__).resolve().parents[1] / "diary.csv")["Watched Date"])
         for period, frequency in [("Month", "M"), ("Year", "Y"), ("Quarter", "Q")]:

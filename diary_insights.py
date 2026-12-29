@@ -542,16 +542,16 @@ def render_cinema_personality(films):
         by_name.setdefault(row.Name, row)
     picks = defining_films(rated, {theme for theme, *_ in patterns}, {series_key(r) for r in by_name.values()})
     observations = cinema_personality(films, examples | {r.Name for r in picks})
-    st.markdown("**Your rating patterns**")
+    st.subheader("Your rating patterns", anchor=False)
     st.html(summary_cards([f"<section><strong>{escape(title)}</strong>{escape(text)}</section>"
                            for title, text in observations], "personality"))
     if picks:
-        st.markdown("**Films that define you**")
+        st.subheader("Films that define you", anchor=False)
         st.html(poster_grid([poster_tile(f"{r.Name} ({int(r.Year)})" if pd.notna(r.Year) else r.Name,
                                          r.Poster_URL if pd.notna(r.Poster_URL) else None,
                                          f'<div class="poster-stats"><b>{r.Rating:g} ★</b></div>') for r in picks]))
     if patterns:
-        st.markdown("**Taste DNA**")
+        st.subheader("Taste DNA", anchor=False)
         cards = []
         for theme, count, total, names in patterns:
             tiles = "".join(poster_card(r.Name, r.Year, r.Poster_URL) for r in (by_name[name] for name in names))
@@ -580,7 +580,6 @@ def load_favorites(profile, context, api_key):
 
 
 def render_evolution(diary, films, profile, context, api_key):
-    st.subheader("Your evolution", anchor=False)
     render_timeline(diary)
     st.subheader("Biggest rating differences with TMDB", anchor=False)
     render_gaps(compare_ratings(films))
@@ -629,7 +628,7 @@ def taste_timeline(rows):
 
 def render_timeline(diary):
     dates = diary["Watched Date"].dropna()
-    st.markdown("**Taste over time**")
+    st.subheader("Taste over time", anchor=False)
     if dates.dt.to_period("M").nunique() < 2:
         st.caption("Log films in two different months to see your timeline.")
         return

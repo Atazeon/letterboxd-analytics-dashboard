@@ -212,16 +212,16 @@ def render_pairing(api_key, loaded_username=None):
                                     required=True, key="night_view", label_visibility="collapsed", width="stretch")
         if view == "Compatibility":
             render_compatibility(profiles, names)
-            st.markdown("**Genre preferences**")
+            st.subheader("Genre preferences", anchor=False)
             render_genres(profiles, names, api_key, pair.setdefault("genres", {}))
             return
     else:
-        st.markdown(f"**Find a movie for {len(names)} people**")
+        st.subheader(f"Find a movie for {len(names)} people", anchor=False)
         st.text(" · ".join(names))
 
     shared_films = shared_unwatched(profiles)
     if shared_films:
-        st.markdown(f"**Shared watchlist · {len(shared_films)} unwatched**")
+        st.subheader(f"Shared watchlist · {len(shared_films)} unwatched", anchor=False)
         if api_key:
             limit = poster_limit("shared_columns")
             shared_posters(shared_films[:limit], api_key)

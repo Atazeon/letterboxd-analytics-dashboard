@@ -42,7 +42,9 @@
 [data-testid="stHeadingWithActionElements"] h3 {
     line-height: 1.25;
     margin-top: .6rem;
-    font-size: clamp(1.2rem, 2.5vw, 1.45rem);
+    font-size: clamp(1.4rem, 3vw, 1.75rem);
+    font-weight: 700;
+    text-wrap: balance;
     overflow-wrap: anywhere;
 }
 .movie-card-grid {
