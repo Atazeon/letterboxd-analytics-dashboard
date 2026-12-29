@@ -292,6 +292,7 @@ def cinema_personality(films, excluded=()):
     rated = films.dropna(subset=["Rating"])
     if len(rated) < 10:
         return []
+    excluded = {title_key(name.split(": ", 1)[0]) for name in excluded}
     minimum = min(20, max(5, len(rated) // 20))
     observations = []
     genres = rated["Genres"].dropna().str.split(", ").explode()
@@ -315,10 +316,12 @@ def cinema_personality(films, excluded=()):
                 continue
             subject = {"genre": str(label).lower(), "decade": f"films from the {label}",
                        "length": f"films {label}"}[kind]
-            title = f"You rate {subject} higher"
+            title = f"You rate {subject} higher" if kind != "length" else f"You prefer {'longer' if label.startswith('2') else 'shorter'} films"
             detail = f"{a.mean():.2f} stars across {len(a)} {subject + ' films' if kind == 'genre' else subject}, compared with {b.mean():.2f} for the other {len(b)}."
             if kind == "genre":
-                picks = inside[~inside["Name"].isin(excluded)].nlargest(2, "Rating")
+                titles = inside["Name"].str.split(": ", n=1).str[0].map(title_key)
+                picks = inside[~titles.isin(excluded)].sort_values("Rating", ascending=False, kind="stable")
+                picks = picks.loc[~titles.loc[picks.index].duplicated()].head(2)
                 if not picks.empty:
                     detail += " " + ", ".join(f"{r.Name} ({r.Rating:g} ★)" for r in picks.itertuples()) + "."
             candidates.append((lift * len(a) / (len(a) + minimum), title, detail))
@@ -553,7 +556,7 @@ def render_cinema_personality(films):
         for theme, count, total, names in patterns:
             tiles = "".join(poster_card(r.Name, r.Year, r.Poster_URL) for r in (by_name[name] for name in names))
             cards.append(f'<section><strong>{escape(theme.capitalize())}</strong>'
-                         f'{count} of {total} rated 4 stars or higher<div class="poster-grid">{tiles}</div></section>')
+                         f'{count} of {total} watched earned 4+ stars<div class="poster-grid">{tiles}</div></section>')
         st.html(f'<div class="theme-cards">{"".join(cards)}</div>')
 
 

@@ -153,3 +153,9 @@ class PersonalityTests(unittest.TestCase):
         self.assertEqual(len(picks), 5)
         self.assertFalse(any(r.Collection == 100 or r.Name == "Film 5" for r in picks))
         self.assertLessEqual(sum(r.Collection == 200 for r in picks), 1)
+
+    def test_genre_insight_skips_series_already_on_posters(self):
+        from diary_insights import cinema_personality
+        self.films.loc[[1, 3], "Name"] = ["Spider-Man: A", "Spider-Man: B"]
+        insights = dict(cinema_personality(self.films, {"Spider-Man: C"}))
+        self.assertNotIn("Spider-Man", insights["You rate comedy higher"])
