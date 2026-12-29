@@ -85,7 +85,7 @@ class DiscoveryTests(TestCase):
                                    "Poster_URL": None, "Keywords": "[]", "TMDB_Rating": 8, "Language": "en"}
                                   for i in range(10)])
             render_viewing_milestones(films, films, 1200)
-            render_cinema_personality(films)
+            render_cinema_personality(films, {"watched": []}, "test", "demo", "sam")
             render_world_cinema(films, {"watched": [{"title": "Film 1", "year": 2000}]}, "demo", "test", "test")
 
         def get(path, key, **params):
@@ -106,7 +106,7 @@ class DiscoveryTests(TestCase):
                 next(b for b in app.button if b.label == label).click().run()
                 self.assertFalse(app.exception)
                 self.assertTrue(app.get("download_button"))
-            next(b for b in app.button if b.label == "Find cinema blind spots").click().run()
+            self.assertFalse(any(b.label == "Find cinema blind spots" for b in app.button))
             self.assertFalse(app.exception)
             self.assertTrue(any("Classic" in h.value for h in app.get("html")))
 

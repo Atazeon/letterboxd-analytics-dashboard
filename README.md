@@ -16,7 +16,7 @@ Explore your viewing history, find your next film, or pick something to watch to
 | Tab | What you’ll find |
 | --- | --- |
 | **Overview** | **Watching habits**, **Viewing achievements**, favorites, most-watched films, **Film Wrapped** and your diary entries. |
-| **Your taste** | **Personality** shows your rating habits and Taste DNA. **Preferences** covers genres, decades and [World Cinema](#world-cinema). **Evolution** compares viewing periods, highlights rating differences with TMDB and lists hidden gems. |
+| **Your taste** | **Personality** shows your rating habits, signature films, favorite themes and cinema blind spots. **Preferences** covers genres, decades and [World Cinema](#world-cinema). **Evolution** compares viewing periods, highlights rating differences with TMDB and lists hidden gems. |
 | **Discover** | Get **Recommendations**, **Search** for films and people, rank your **Watchlist** or see what’s next in **Franchises**. |
 | **Movie Night** | Pairs start in **Compatibility**. Switch to **Find a movie** for shared watchlists and picks. Groups go straight to **Find a movie**. |
 
@@ -40,7 +40,7 @@ Country discovery prioritizes personal matches and fills gaps with popular and h
 
 Switch between countries, directors and actors in **Your rankings**. Each distinct film counts once per credit. Ranking by average requires three rated films. **Favorites only** limits rankings to films rated 4 stars or higher, leaving the map and discovery unchanged. The map uses [World Atlas](https://github.com/topojson/world-atlas) boundaries from Natural Earth. The rankings include smaller territories omitted from the map.
 
-Under **Your taste → Preferences → Your rankings**, select **Directors** and choose a director to see completion across released directing credits, including shorts. Switch between watched and unwatched films. **Find cinema blind spots** checks up to three pages of highly rated standalone films from at least 20 years ago with 3,000 or more TMDB votes. It shows up to five directors missing from your matched credits.
+Under **Your taste → Preferences → Your rankings**, select **Directors** and choose a director to see completion across released directing credits, including shorts. Switch between watched and unwatched films.
 
 ## Discover
 
@@ -113,9 +113,11 @@ Film matching checks the title, original title and alternate names within one ye
 
 **Movie records** lists the longest and oldest films in the selected period. Busiest days and consecutive-day streaks use dated diary entries. All ties are included.
 
-**Cinema personality** uses the full watched library for viewing habits and at least 10 rated films for scoring patterns. The strongest pattern gives the profile a name. Scales cover release era, TMDB vote counts, genre variety, generosity and rating spread when data is available. Comparisons by genre, decade and runtime account for sample size and rating variation.
+**Cinema personality** uses the full watched library for viewing habits and at least 10 rated films for scoring patterns. The strongest pattern gives the profile a name. Scales cover release era, TMDB vote counts, genre variety, generosity and rating spread when data is available. **What you love** compares genres, release decades and runtime bands with at least three ratings each. To keep a handful of high ratings from dominating, the ranking adds the equivalent of five ratings at your personal average. The cards show your actual averages.
 
-**Films that define you** picks up to five films using your ratings, genre preferences, themes and differences from TMDB. **Taste DNA** groups related keywords and looks for themes that appear disproportionately often in films rated at least 4 stars. The two sections avoid repeating examples from the same known franchise.
+**Your signature films** shows up to five films on desktop and six on mobile. Picks combine high ratings with recurring preferences, directors and differences from TMDB. Missing artwork never lowers a score. **Your favorite themes** groups related keywords and requires at least three films rated 4 stars or higher, two distinct examples and a theme average at least as high as your overall average. Film counts include unrated watches. The two sections avoid repeating collections and title prefixes.
+
+**Cinema blind spots** highlights up to five standalone classics from directors outside your matched library, prioritizing genres you haven’t explored. It checks up to three pages of films released at least 20 years ago with 3,000 or more TMDB votes. **Share cinema personality** exports a square card with your theme colors, up to five signature posters and optional username.
 
 Select a highlighted date in **Viewing calendar** to see the films you logged. **Biggest rating differences with TMDB** shows your rating, the TMDB average on a five-star scale and the difference below each poster. A positive gap means you rated the film higher.
 

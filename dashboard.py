@@ -302,6 +302,9 @@ overview, taste, discover, night = st.tabs(
     ["Overview", "Your taste", "Discover", "Movie Night"], key="dashboard_tabs", on_change="rerun"
 )
 if overview.open or taste.open:
+    handle = "Atazeon" if source == "example" else None
+    if feedback_key.startswith("profile-"):
+        handle = feedback_key.removeprefix("profile-")
     extra = example_path.with_name("example-watched.csv")
     supplement = example_table(extra, extra.stat().st_mtime_ns)
     known = pd.concat([example.reindex(columns=["Name", "Year", *METADATA_COLUMNS]), supplement], ignore_index=True)
@@ -388,9 +391,6 @@ if overview.open:
                 render_challenges(full_diary, year)
 
         render_posters(films, df)
-        handle = "Atazeon" if source == "example" else None
-        if feedback_key.startswith("profile-"):
-            handle = feedback_key.removeprefix("profile-")
         render_film_wrapped(full_diary, context, handle, filtered=year != "All time")
         if not df.empty:
             st.subheader(f"All diary entries ({len(df):,})", anchor=False)
@@ -411,7 +411,7 @@ if taste.open:
         view = st.segmented_control("Your taste view", ["Personality", "Preferences", "Evolution"],
                                     required=True, key="taste_view", label_visibility="collapsed", width="stretch")
         if view == "Personality":
-            render_cinema_personality(films)
+            render_cinema_personality(films, profile, api_key, feedback_key, handle)
         elif view == "Preferences":
             render_taste(films)
             render_world_cinema(films, profile, context, api_key, feedback_key)

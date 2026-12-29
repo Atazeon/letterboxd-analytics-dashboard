@@ -126,7 +126,6 @@ def country_picker(countries, profile, context, api_key, feedback_key):
     if saved.get("key") == key and cache.get("failed") != key:
         st.subheader(f"Films from {COUNTRIES[country]}", anchor=False)
         render_movie_batches(saved, profile["watched"], api_key, key, feedback_key, dismissed=dismissed)
-    return dismissed
 
 
 def render_world_cinema(films, profile, context, api_key, feedback_key):
@@ -145,7 +144,7 @@ def render_world_cinema(films, profile, context, api_key, feedback_key):
         st.html(summary_cards(highlights, "world-highlights"))
         country_map(countries)
     if api_key:
-        dismissed = country_picker(countries, profile, context, api_key, feedback_key)
+        country_picker(countries, profile, context, api_key, feedback_key)
 
     st.subheader("Your rankings", anchor=False)
     st.session_state.setdefault("taste_sort", "Films watched")
@@ -168,8 +167,6 @@ def render_world_cinema(films, profile, context, api_key, feedback_key):
             share_highlights("Favorite directors" if favorites else "Director rankings", rows, "directors.png")
         if api_key:
             director_tracker(rankings(films, role) if favorites else stats, profile, api_key)
-    if api_key and st.button("Find cinema blind spots", width="stretch"):
-        show_blind_spots(films, profile, api_key, dismissed)
 
 
 def director_progress(credits, watched, today):
@@ -214,9 +211,10 @@ def director_tracker(stats, profile, api_key):
                      hide_index=True, width="stretch")
 
 
-def blind_spots(get, watched, directors, dismissed):
+def blind_spots(get, watched, directors, dismissed, genres=()):
     seen = watched_index(watched) | dismissed
     results = []
+    genres = set(genres)
     for page in range(1, 4):
         data = get("discover/movie", page=page, sort_by="vote_average.desc", **{
             "vote_count.gte": 3000, "with_runtime.gte": 60,
@@ -228,30 +226,40 @@ def blind_spots(get, watched, directors, dismissed):
                 continue
             crew = [p for p in movie.get("credits", {}).get("crew", []) if p.get("job") == "Director"]
             ids = {str(p["id"]) for p in crew}
+            new = [g["name"] for g in movie.get("genres", []) if g["name"] not in genres]
             if not ids or ids & directors:
                 continue
-            directors = directors | ids
-            results.append((movie, ", ".join(p["name"] for p in crew)))
-            if len(results) == 5:
-                return results
-        if page >= data.get("total_pages", 1):
+            results.append((movie, ", ".join(p["name"] for p in crew), ids, new))
+        if len(results) >= 8 or page >= data.get("total_pages", 1):
             break
-    return results
+    picks = []
+    for movie, names, ids, new in sorted(results, key=lambda item: not item[3]):
+        if ids & directors:
+            continue
+        directors = directors | ids
+        genre = next((g for g in new if g not in genres), None)
+        if genre:
+            genres.add(genre)
+        reason = f"Explore {genre.lower()} with {names}" if genre else f"Discover director {names}"
+        picks.append((movie, reason))
+        if len(picks) == 5:
+            break
+    return picks
 
 
-@st.dialog("Cinema blind spots", width="large")
-def show_blind_spots(films, profile, api_key, dismissed):
-    st.caption("Highly rated classics from directors outside your matched library · 3,000+ TMDB votes")
+def show_blind_spots(films, profile, api_key, feedback_key):
+    dismissed = read_feedback(feedback_key)
+    genres = films["Genres"].dropna().astype(str).str.split(", ").explode()
     try:
         with st.spinner("Checking classic films…"):
             picks = blind_spots(lambda path, **kw: tmdb_get(path, api_key, **kw), profile["watched"],
-                                set(rankings(films, "Directors").index), dismissed)
-    except MetadataError as error:
-        st.warning(str(error))
+                                set(rankings(films, "Directors").index), dismissed, genres)
+    except MetadataError:
+        st.caption("Cinema blind spots are temporarily unavailable.")
         return
-    if not picks:
-        st.info("No new directors found among these classics.")
-        return
-    st.html(poster_grid([poster_tile(movie_label(m), m.get("poster_path"),
-                                     f'<div class="poster-stats">{escape(name)}<b>TMDB {m["vote_average"]:.1f}/10</b></div>',
-                                     film_url(m["id"])) for m, name in picks]))
+    if picks:
+        st.subheader("Cinema blind spots", anchor=False,
+                     help="Classics with at least 3,000 TMDB votes by directors outside your matched library.")
+        st.html(poster_grid([poster_tile(movie_label(m), m.get("poster_path"),
+                                         f'<div class="poster-stats"><b>TMDB {m["vote_average"]:.1f}/10</b>{escape(reason)}</div>',
+                                         film_url(m["id"])) for m, reason in picks]))

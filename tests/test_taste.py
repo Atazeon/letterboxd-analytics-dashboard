@@ -96,24 +96,19 @@ class TasteTests(unittest.TestCase):
                        recommend_pair(("a", "b"), [profile, profile], get, mood="Feel-good")):
             self.assertEqual([m["id"] for m in result["movies"]], [4])
 
-    def test_cinema_personality_requires_enough_ratings_and_cites_examples(self):
+    def test_preferences_shrink_small_samples_and_skip_rare_genres(self):
         import pandas as pd
-        from diary_insights import cinema_personality
+        from diary_insights import favorites_by_category
 
         films = pd.DataFrame({
-            "Name": [f"Film {i}" for i in range(10)],
-            "Rating": [5] * 5 + [3] * 5,
-            "Genres": ["Horror, Thriller"] * 5 + ["Comedy"] * 5,
-            "Views": [2] * 3 + [1] * 7,
+            "Rating": [5] * 2 + [4.5] * 3 + [4.25] * 20 + [1] * 20,
+            "Genres": ["Western"] * 2 + ["Comedy"] * 3 + ["Drama"] * 20 + ["Horror"] * 20,
+            "Year": [2000] * 45, "Runtime": [120] * 45,
         })
-        self.assertEqual(cinema_personality(films.iloc[:9]), [])
-        observations = dict(cinema_personality(films))
-        self.assertIn("Film 0 (5 ★)", observations["You rate horror higher"])
-        self.assertIn("5.00 stars across 5 horror films", observations["You rate horror higher"])
-        self.assertNotIn("Films you return to", observations)
-        distinct = dict(cinema_personality(films, {"Film 0", "Film 1"}))
-        self.assertNotIn("Film 0", distinct["You rate horror higher"])
-        self.assertIn("Film 2", distinct["You rate horror higher"])
+        favorites = favorites_by_category(films)
+        self.assertEqual(favorites["Genre"], ("Drama", 4.25, 20))
+        self.assertEqual(favorites["Decade"][0], "2000s")
+        self.assertEqual(favorites["Runtime"][0], "120–149 min")
 
     def test_rating_personality_uses_only_films_with_both_ratings(self):
         import pandas as pd

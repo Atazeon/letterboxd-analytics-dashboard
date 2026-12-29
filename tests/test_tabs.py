@@ -66,12 +66,13 @@ class NavigationTests(TestCase):
         self.assertEqual(sum(b.label == "Seen it" for b in app.button), 8)
         self.assertFalse(any(b.label == "More recommendations" for b in app.button))
         self.enterContext(patch("movie_metadata.fetch_movie_metadata", return_value={"Actors": '{"1":"Alex"}', "Keywords": "[]"}))
+        self.enterContext(patch("world_cinema.tmdb_get", return_value={"results": []}))
         app.session_state["dashboard_tabs"] = "Your taste"
         app.run()
         def control(key):
             return next(c for c in app.get("button_group") if c.key == key)
 
-        self.assertEqual([h.value for h in app.tabs[1].subheader][:3], ["Your cinema personality", "Your rating patterns", "Films that define you"])
+        self.assertEqual([h.value for h in app.tabs[1].subheader][:3], ["Your cinema personality", "What you love", "Your signature films"])
         self.assertFalse(app.exception)
         self.assertTrue(any('class="taste-scales"' in h.value for h in app.get("html")))
         self.assertFalse(app.tabs[1].expander)

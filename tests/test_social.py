@@ -8,7 +8,7 @@ from streamlit.testing.v1 import AppTest
 from franchise_tracker import build_series, franchise_progress, series_card, sort_series
 from compatibility_card import compatibility_card
 from presentation import PALETTES
-from wrapped_story import story_png
+from wrapped_story import personality_png, story_png
 
 
 class SocialTests(TestCase):
@@ -34,6 +34,22 @@ class SocialTests(TestCase):
                         colors = {color for _, color in image.getcolors(65536)}
                         for color in (palette.panel, palette.line, palette.accent):
                             self.assertIn(ImageColor.getrgb(color), colors)
+
+    def test_personality_card_preserves_branding_and_posters(self):
+        from types import SimpleNamespace
+        palette = PALETTES["Lavender"]
+        picks = [(SimpleNamespace(Poster_URL="example", Name="Example"), "Favorite genre")]
+        def render(handle):
+            png = personality_png("The Explorer", {"Genre": ("Drama", 4, 10)}, picks,
+                                  [("Friendship", 4, 10, [])], handle, palette)
+            return Image.open(BytesIO(png))
+        with patch("wrapped_story.poster", return_value=Image.new("RGB", (262, 393), "red")):
+            anonymous, named = render(""), render("@viewer")
+        self.assertEqual(named.size, (1080, 1080))
+        self.assertEqual(named.getpixel((0, 0)), ImageColor.getrgb(palette.background))
+        self.assertEqual(named.getpixel((540, 600)), (255, 0, 0))
+        self.assertEqual(named.crop((0, 0, 500, 120)).tobytes(), anonymous.crop((0, 0, 500, 120)).tobytes())
+        self.assertNotEqual(named.tobytes(), anonymous.tobytes())
 
     def test_username_keeps_story_branding(self):
         def render(handle):

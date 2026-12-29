@@ -7,7 +7,9 @@ from html import escape
 import pandas as pd
 import streamlit as st
 
-from presentation import share_highlights, film_url, poster_grid, poster_tile, summary_cards
+from wrapped_story import personality_preview
+from world_cinema import show_blind_spots
+from presentation import film_url, poster_grid, poster_tile, summary_cards
 from movie_metadata import title_key, MetadataError, parallel_lookup, rated_movie, tmdb_get
 
 
@@ -288,69 +290,33 @@ def render_gems(favorites, api_key):
     st.html(poster_grid(cards, ranked=True))
 
 
-def cinema_personality(films, excluded=()):
-    rated = films.dropna(subset=["Rating"])
-    if len(rated) < 10:
-        return []
-    excluded = {title_key(name.split(": ", 1)[0]) for name in excluded}
-    minimum = min(20, max(5, len(rated) // 20))
-    observations = []
-    genres = rated["Genres"].dropna().str.split(", ").explode()
-    groups = {"genre": genres}
-    if "Year" in rated:
-        groups["decade"] = (rated["Year"].dropna() // 10 * 10).astype(int).astype(str) + "s"
-    if "Runtime" in rated:
-        runtime = rated["Runtime"].dropna()
-        groups["length"] = runtime[runtime > 0].ge(120).map({True: "2 hours or longer", False: "under 2 hours"})
-    for kind, labels in groups.items():
-        pool = rated.loc[rated.index.isin(labels.index)]
-        candidates = []
-        for label, index in labels.groupby(labels).groups.items():
-            mask = pool.index.isin(index)
-            inside, outside = pool[mask], pool[~mask]
-            if min(len(inside), len(outside)) < minimum:
-                continue
-            a, b = inside["Rating"], outside["Rating"]
-            lift = a.mean() - b.mean()
-            if lift < max(.15, 1.5 * (a.sem() ** 2 + b.sem() ** 2) ** .5):
-                continue
-            subject = {"genre": str(label).lower(), "decade": f"films from the {label}",
-                       "length": f"films {label}"}[kind]
-            title = f"You rate {subject} higher" if kind != "length" else f"You prefer {'longer' if label.startswith('2') else 'shorter'} films"
-            detail = f"{a.mean():.2f} stars across {len(a)} {subject + ' films' if kind == 'genre' else subject}, compared with {b.mean():.2f} for the other {len(b)}."
-            if kind == "genre":
-                titles = inside["Name"].str.split(": ", n=1).str[0].map(title_key)
-                picks = inside[~titles.isin(excluded)].sort_values("Rating", ascending=False, kind="stable")
-                picks = picks.loc[~titles.loc[picks.index].duplicated()].head(2)
-                if not picks.empty:
-                    detail += " " + ", ".join(f"{r.Name} ({r.Rating:g} ★)" for r in picks.itertuples()) + "."
-            candidates.append((lift * len(a) / (len(a) + minimum), title, detail))
-        if candidates:
-            observations.append(max(candidates, key=lambda item: item[0])[1:])
-    scores = rated["Rating"]
-    if "TMDB_Rating" in rated:
-        gaps = compare_ratings(rated)["Gap"].dropna()
-        if len(gaps) >= 10:
-            close = gaps.abs().le(.5).sum()
-            observations.append(("Where you agree with TMDB",
-                                 f"{close / len(gaps):.0%} of your ratings are within half a star of the TMDB average ({close} of {len(gaps)})."))
-    if len(observations) < 3 and not genres.empty:
-        best = genres.value_counts()
-        observations.append((f"{best.index[0]} leads your rated films",
-                             f"{best.iloc[0]} of {genres.index.nunique()} films with known genres are tagged {best.index[0].lower()}."))
-    if len(observations) < 3:
-        common = scores.value_counts()
-        observations.append(("Your most used score", f"You gave {common.index[0]:g} stars to {common.iloc[0]} of {len(scores)} films ({common.iloc[0]/len(scores):.0%})."))
-    if len(observations) < 3:
-        high = scores.ge(4).sum()
-        observations.append(("Four stars and up", f"{high} of {len(scores)} films earned at least 4 stars ({high/len(scores):.0%})."))
-    if len(observations) < 3:
-        median = scores.median()
-        observations.append(("Your rating range", f"Your scores span {scores.min():g} to {scores.max():g} stars, with a median of {median:g}."))
-    return observations
+def runtime_band(minutes):
+    if minutes < 90:
+        return "Under 90 min"
+    if minutes < 120:
+        return "90–119 min"
+    return "120–149 min" if minutes < 150 else "150+ min"
+
+
+def favorites_by_category(rated):
+    genres = rated["Genres"].dropna().astype(str).str.split(", ").explode()
+    decades = (rated["Year"].dropna() // 10).astype(int).astype(str) + "0s"
+    lengths = rated["Runtime"].dropna().map(runtime_band)
+    preferences = {}
+    for kind, labels in [("Genre", genres), ("Decade", decades), ("Runtime", lengths)]:
+        stats = rated["Rating"].reindex(labels.index).groupby(labels, observed=True).agg(["mean", "size"])
+        stats = stats[stats["size"] >= 3].copy()
+        if stats.empty:
+            continue
+        stats["score"] = (stats["mean"] * stats["size"] + 5 * rated["Rating"].mean()) / (stats["size"] + 5)
+        best = stats.sort_values(["score", "size"], ascending=False).iloc[0]
+        preferences[kind] = (str(best.name), best["mean"], int(best["size"]))
+    return preferences
 
 
 THEMES = {
+    "psychological thrillers": ("psychological thriller", "mind game", "psychological manipulation", "paranoia"),
+    "moral dilemmas": ("moral dilemma", "ethical dilemma", "moral ambiguity", "crisis of conscience"),
     "superheroes": ("superhero", "masked superhero", "super power", "secret identity", "superhero team"),
     "space exploration": ("space travel", "outer space", "space exploration", "astronaut", "spaceship"),
     "coming of age": ("coming of age", "teenage life", "growing up", "adolescence"),
@@ -358,7 +324,8 @@ THEMES = {
     "second chances": ("redemption", "second chance", "starting over"),
     "crime and justice": ("organized crime", "mafia", "gangster", "criminal underworld"),
     "survival": ("survival", "stranded", "post-apocalyptic future", "wilderness survival"),
-    "time and memory": ("time travel", "time loop", "memory loss", "amnesia"),
+    "time travel": ("time travel", "time loop", "time machine", "changing the past"),
+    "memory and identity": ("memory loss", "amnesia", "false memory", "memory manipulation"),
     "identity and belonging": ("identity crisis", "self discovery", "self-discovery", "double life", "alienation"),
     "revenge": ("revenge", "vengeance", "revenge plot", "vigilante"),
     "artificial intelligence": ("artificial intelligence (a.i.)", "artificial intelligence", "android", "sentient machine"),
@@ -378,18 +345,15 @@ def film_themes(value):
     if pd.isna(value):
         return set()
     terms = {word.strip().casefold() for word in json.loads(value)}
-    return {THEME_NAMES.get(term, term) for term in terms if term in THEME_NAMES or term in THEMES or term in {
-        "space", "city", "hero", "love", "war", "betrayal", "romance", "loyalty", "courage", "motherhood",
-        "fatherhood", "isolation", "loneliness", "rebellion", "sacrifice", "forgiveness", "destiny", "justice",
-        "jealousy", "rivalry", "fate", "guilt", "nostalgia", "freedom", "cultural identity", "immortality",
-    }}
+    return {THEME_NAMES.get(term, term) for term in terms if term in THEME_NAMES or term in THEMES}
 
 
-def series_key(row):
+def series_keys(row):
+    keys = {title_key(row.Name.split(": ", 1)[0])}
     collection = getattr(row, "Collection", None)
     if pd.notna(collection):
-        return int(collection)
-    return title_key(row.Name.split(": ", 1)[0])
+        keys.add(int(collection))
+    return keys
 
 
 def personality_profile(films, rated):
@@ -445,82 +409,92 @@ def personality_profile(films, rated):
     return max(types)[1:], axes
 
 
-def taste_dna(films):
-    totals = Counter()
-    examples = defaultdict(list)
-    covered = favorites = 0
-    series = {}
-    for row in films.dropna(subset=["Keywords"]).sort_values("Rating", ascending=False, kind="stable").itertuples():
-        themes = film_themes(row.Keywords)
-        if not themes and not json.loads(row.Keywords):
+def favorite_themes(films):
+    groups = defaultdict(list)
+    for row in films.dropna(subset=["Keywords"]).itertuples():
+        for theme in sorted(film_themes(row.Keywords)):
+            groups[theme].append(row)
+    baseline = films["Rating"].mean()
+    candidates = []
+    for theme, rows in groups.items():
+        rated = [r for r in rows if pd.notna(r.Rating)]
+        favorites = [r for r in rated if r.Rating >= 4]
+        if len(favorites) < 3:
             continue
-        covered += 1
-        totals.update(themes)
-        if pd.notna(row.Rating) and row.Rating >= 4:
-            series.setdefault(row.Name, series_key(row))
-            favorites += 1
-            for theme in themes:
-                examples[theme].append(row.Name)
-    if covered < 10 or favorites < 3:
-        return []
-    baseline = favorites / covered
-
-    def lift(theme):
-        return (len(examples[theme]) - baseline * totals[theme]) / (totals[theme] + 5)
-
+        average = sum(r.Rating for r in rated) / len(rated)
+        if average < baseline:
+            continue
+        score = (average * len(rated) + 5 * baseline) / (len(rated) + 5)
+        candidates.append((score, theme, average, len(rows), favorites))
     patterns = []
-    selected = []
     used = set()
-    for theme in sorted(examples, key=lambda term: (term not in THEMES, -lift(term), term)):
-        titles = examples[theme]
-        if len(titles) < min(8, max(3, favorites // 30)) or lift(theme) < .05:
+    covered = []
+    for _, theme, average, total, favorites in sorted(candidates, reverse=True):
+        ids = {r.Index for r in favorites}
+        if any(2 * len(ids & other) >= min(len(ids), len(other)) for other in covered):
             continue
-        names = set(titles)
-        if any(2 * len(names & other) >= min(len(names), len(other)) for other in selected):
-            continue
-        picks = {}
-        for title in titles:
-            key = series[title]
-            if key not in used:
-                picks.setdefault(key, title)
+        picks = []
+        reserved = used.copy()
+        for row in sorted(favorites, key=lambda r: -r.Rating):
+            keys = series_keys(row)
+            if keys.isdisjoint(reserved):
+                picks.append(row)
+                reserved.update(keys)
             if len(picks) == 2:
+                used = reserved
+                covered.append(ids)
+                patterns.append((theme.capitalize(), average, total, picks))
                 break
-        if len(picks) < 2:
-            continue
-        used.update(picks)
-        selected.append(names)
-        patterns.append((theme, len(titles), totals[theme], list(picks.values())))
         if len(patterns) == 3:
             break
     return patterns
 
 
-def defining_films(rated, themes, used):
-    genres = rated["Genres"].dropna().str.split(", ").explode()
-    stats = rated["Rating"].reindex(genres.index).groupby(genres).agg(["mean", "size"])
-    affinity = ((stats["mean"] - rated["Rating"].mean()) * stats["size"] / (stats["size"] + 5)).to_dict()
+def signature_films(rated, preferences, patterns):
+    used = set().union(*(series_keys(r) for _, _, _, examples in patterns for r in examples))
+    themes = [name.lower() for name, *_ in patterns]
+    genre = preferences.get("Genre", (None,))[0]
+    decade = preferences.get("Decade", (None,))[0]
+    directors = Counter(name for value in rated.loc[rated.Rating >= 4, "Directors"].dropna()
+                        for name in json.loads(value).values())
     candidates = []
-    floor = min(3, rated["Rating"].median())
+    floor = rated.Rating.quantile(.6)
     for row in rated.itertuples():
-        if series_key(row) in used or row.Rating < floor:
+        if row.Rating < floor or series_keys(row) & used:
             continue
-        tags = set(row.Genres.split(", ")) if pd.notna(row.Genres) else set()
-        match = film_themes(row.Keywords) & themes
-        gap = max(0, min(1, row.Gap)) if pd.notna(row.Gap) else 0
-        score = row.Rating + .5 * gap + max((affinity[g] for g in tags), default=0) + .35 * bool(match)
-        candidates.append((score, tags | match, row))
-    selected = []
-    covered = set()
-    while candidates and len(selected) < 5:
-        _, tags, row = max(candidates, key=lambda item: item[0] + .4 * min(2, len(item[1] - covered))
-                           + .5 * pd.notna(item[2].Poster_URL))
-        selected.append(row)
-        covered.update(tags)
-        candidates = [item for item in candidates if series_key(item[2]) != series_key(row)]
-    return selected
+        reasons = []
+        if pd.notna(row.Directors):
+            reasons.extend(f"Frequent favorite · {name}" for name in json.loads(row.Directors).values() if directors[name] >= 3)
+        tags = film_themes(row.Keywords)
+        reasons.extend(name.capitalize() for name in themes if name in tags)
+        if genre and pd.notna(row.Genres) and genre in row.Genres.split(", "):
+            reasons.append(f"Favorite genre · {genre}")
+        if decade and pd.notna(row.Year) and f"{int(row.Year) // 10}0s" == decade:
+            reasons.append(f"Favorite decade · {decade}")
+        if pd.notna(row.Runtime) and runtime_band(row.Runtime) == preferences.get("Runtime", (None,))[0]:
+            reasons.append(f"Favorite length · {int(row.Runtime)} min")
+        if pd.notna(row.Gap) and row.Gap >= .5:
+            reasons.append(f"{row.Gap:.1f} ★ above TMDB")
+        score = row.Rating + .2 * min(len(reasons), 3)
+        candidates.append((score, row, reasons or ["One of your top ratings"], series_keys(row)))
+    picks = []
+    labels = set()
+    while candidates and len(picks) < 6:
+        _, row, reasons, keys = max(candidates, key=lambda item: item[0] + .35 * bool(set(item[2]) - labels))
+        reason = next((r for r in reasons if r not in labels), reasons[0])
+        picks.append((row, reason))
+        labels.add(reason)
+        candidates = [c for c in candidates if c[3].isdisjoint(keys)]
+    return picks
 
 
-def render_cinema_personality(films):
+def personality_tile(row, reason=""):
+    title = row.Name + (f" ({int(row.Year)})" if pd.notna(row.Year) else "")
+    details = f'<div class="poster-stats"><b>{row.Rating:g} ★</b>{escape(reason)}</div>'
+    return poster_tile(title, row.Poster_URL if pd.notna(row.Poster_URL) else None, details, getattr(row, "Film_URL", None))
+
+
+def render_cinema_personality(films, profile, api_key, feedback_key, username):
     st.subheader("Your cinema personality", anchor=False)
     rated = compare_ratings(films)
     if len(rated) < 10:
@@ -535,33 +509,30 @@ def render_cinema_personality(films):
     st.html(f'<section class="taste-profile"><h3>{identity}</h3>{escape(reason)}'
             f'<div class="taste-scales">{scales}</div></section>')
 
-    if st.button("Share cinema personality"):
-        highlights = [(detail, f"{left}  /  {right}") for left, right, _, detail in axes[:5]]
-        share_highlights(identity, highlights or [("Films rated", str(len(rated)))], "personality.png")
+    preferences = favorites_by_category(rated)
+    if preferences:
+        st.subheader("What you love", anchor=False, help="At least three ratings per group. Larger samples carry more weight.")
+        cards = [f'<section>{kind}<strong>{escape(name)}</strong><b>{average:.2f} ★</b> · {count} films</section>'
+                 for kind, (name, average, count) in preferences.items()]
+        st.html(summary_cards(cards, "taste-favorites"))
 
-    patterns = taste_dna(films)
-    examples = {name for _, _, _, names in patterns for name in names}
-    by_name = {}
-    for row in rated[rated["Name"].isin(examples)].sort_values("Rating", ascending=False, kind="stable").itertuples():
-        by_name.setdefault(row.Name, row)
-    picks = defining_films(rated, {theme for theme, *_ in patterns}, {series_key(r) for r in by_name.values()})
-    observations = cinema_personality(films, examples | {r.Name for r in picks})
-    st.subheader("Your rating patterns", anchor=False)
-    st.html(summary_cards([f"<section><strong>{escape(title)}</strong>{escape(text)}</section>"
-                           for title, text in observations], "personality"))
+    patterns = favorite_themes(films)
+    picks = signature_films(rated, preferences, patterns)
     if picks:
-        st.subheader("Films that define you", anchor=False)
-        st.html(poster_grid([poster_tile(f"{r.Name} ({int(r.Year)})" if pd.notna(r.Year) else r.Name,
-                                         r.Poster_URL if pd.notna(r.Poster_URL) else None,
-                                         f'<div class="poster-stats"><b>{r.Rating:g} ★</b></div>', getattr(r, 'Film_URL', None)) for r in picks]))
+        st.subheader("Your signature films", anchor=False)
+        st.html(poster_grid([personality_tile(row, reason) for row, reason in picks], ranked=True))
     if patterns:
-        st.subheader("Taste DNA", anchor=False)
+        st.subheader("Your favorite themes", anchor=False)
         cards = []
-        for theme, count, total, names in patterns:
-            tiles = "".join(poster_card(r.Name, r.Year, r.Poster_URL, link=getattr(r, "Film_URL", None)) for r in (by_name[name] for name in names))
-            cards.append(f'<section><strong>{escape(theme.capitalize())}</strong>'
-                         f'{count} of {total} watched earned 4+ stars<div class="poster-grid">{tiles}</div></section>')
+        for theme, average, count, examples in patterns:
+            tiles = poster_grid([personality_tile(row) for row in examples])
+            cards.append(f'<section><strong>{escape(theme)}</strong>'
+                         f'<b>{average:.2f} ★</b> · {count} watched{tiles}</section>')
         st.html(f'<div class="theme-cards">{"".join(cards)}</div>')
+    if api_key:
+        show_blind_spots(films, profile, api_key, feedback_key)
+    if st.button("Share cinema personality", width="stretch"):
+        personality_preview(identity, preferences, picks, patterns, username)
 
 
 def load_favorites(profile, context, api_key):

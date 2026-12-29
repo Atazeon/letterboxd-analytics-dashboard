@@ -3,7 +3,7 @@ from unittest.mock import patch
 
 import pandas as pd
 
-from diary_insights import calendar_html, movie_records, rating_gaps, render_gaps, render_gems, render_top_weekday, taste_dna, viewing_chart
+from diary_insights import calendar_html, movie_records, rating_gaps, render_gaps, render_gems, render_top_weekday, favorite_themes, viewing_chart
 from pairing_ui import genre_averages, render_genres
 from saved_profile_ui import profile_changes
 from test_recommendations import film
@@ -57,23 +57,24 @@ class InsightTests(unittest.TestCase):
         self.assertTrue(all(len(ties) == 2 for _, _, ties in records))
         self.assertEqual(movie_records(films, diary.iloc[:0]), records[:2])
 
-    def test_dna_counts_each_film_once_and_ignores_missing_keywords(self):
-        films = pd.DataFrame({"Name": list("ABCDEFGHIJK"), "Rating": [5] * 3 + [4] + [2] * 6 + [None],
-                              "Keywords": ['["space","space","city"]'] * 3 + ['["city"]'] * 7 + [None]})
-        self.assertEqual(taste_dna(films), [("space", 3, 3, ["A", "B"])])
-        self.assertEqual(taste_dna(films.iloc[:5]), [])
+    def test_themes_ignore_incidental_keywords_and_count_each_film_once(self):
+        films = pd.DataFrame({"Name": list("ABCDE"), "Rating": [5, 4, 4.5, 2, None],
+                              "Keywords": ['["time travel","time loop","city"]'] * 3 + ['["city"]', '["time travel"]']})
+        themes = favorite_themes(films)
+        self.assertEqual([t[:3] for t in themes], [("Time travel", 4.5, 4)])
+        self.assertEqual([r.Name for r in themes[0][3]], ["A", "C"])
+        self.assertEqual(favorite_themes(films.assign(Keywords='["city","hero","new york city"]')), [])
 
-    def test_dna_skips_overlapping_themes_and_repeated_examples(self):
+    def test_themes_skip_overlap_and_repeated_franchises(self):
         films = pd.DataFrame({
-            "Name": ["Spider-Man: A", "Spider-Man: B", "Other", "Third", "Fourth", "Fifth"] + list("abcdef"),
-            "Rating": [5] * 6 + [2] * 6,
-            "Keywords": ['["hero","mask","city"]', '["hero","mask"]', '["hero","mask"]',
-                         '["hero"]', '["city"]', '["city"]'] + ['["drama"]'] * 6,
+            "Name": ["Spider-Man: A", "Spider-Man: B", "Other", "Third", "Fourth", "Fifth"],
+            "Rating": [5] * 6, "Collection": [123, 321, None, None, None, None],
+            "Keywords": ['["superhero","friendship","revenge"]'] + ['["superhero","friendship"]'] * 3 +
+                        ['["revenge"]'] * 2,
         })
-        self.assertEqual(taste_dna(films), [
-            ("hero", 4, 4, ["Spider-Man: A", "Other"]),
-            ("city", 3, 3, ["Fourth", "Fifth"]),
-        ])
+        themes = favorite_themes(films)
+        self.assertEqual(len(themes), 2)
+        self.assertEqual([r.Name for t in themes for r in t[3]], ["Spider-Man: A", "Other", "Fourth", "Fifth"])
 
     def test_rating_gaps_use_latest_rated_viewing_and_skip_missing_scores(self):
         frame = pd.DataFrame({
@@ -142,13 +143,13 @@ class PersonalityTests(unittest.TestCase):
         })
 
     def test_balanced_profile_and_sparse_metadata(self):
-        from diary_insights import cinema_personality, compare_ratings, personality_profile
+        from diary_insights import favorites_by_category, compare_ratings, personality_profile
         for films in (self.films, self.films.assign(Genres=None, Directors=None, Countries=None,
                                                   Votes=None, TMDB_Rating=None, Runtime=None, Year=None)):
             identity, axes = personality_profile(films, compare_ratings(films))
             self.assertEqual(identity[0], "The All-Rounder")
             self.assertTrue(all(0 <= value <= 1 for _, _, value, _ in axes))
-            self.assertGreaterEqual(len(cinema_personality(films)), 3)
+            self.assertEqual(len(favorites_by_category(films)), 3 if films.Year.notna().any() else 0)
 
     def test_unrated_views_count_for_director_and_era(self):
         from diary_insights import compare_ratings, personality_profile
@@ -159,18 +160,19 @@ class PersonalityTests(unittest.TestCase):
         self.assertEqual(len(axes), 5)
 
     def test_grouped_themes_and_distinct_posters(self):
-        from diary_insights import compare_ratings, defining_films
-        self.films.loc[[1, 3, 5], "Keywords"] = ['["time travel"]', '["time loop"]', '["memory loss"]']
+        from diary_insights import compare_ratings, favorites_by_category, signature_films
+        self.films.loc[[1, 3, 5], "Keywords"] = ['["time travel"]', '["time loop"]', '["time machine"]']
         self.films.loc[[1, 3], "Collection"] = 100
         self.films.loc[[7, 9], "Collection"] = 200
-        self.assertEqual(taste_dna(self.films), [("time and memory", 3, 3, ["Film 1", "Film 5"])])
-        picks = defining_films(compare_ratings(self.films), {"time and memory"}, {100, "film5"})
-        self.assertEqual(len(picks), 5)
-        self.assertFalse(any(r.Collection == 100 or r.Name == "Film 5" for r in picks))
-        self.assertLessEqual(sum(r.Collection == 200 for r in picks), 1)
-
-    def test_genre_insight_skips_series_already_on_posters(self):
-        from diary_insights import cinema_personality
-        self.films.loc[[1, 3], "Name"] = ["Spider-Man: A", "Spider-Man: B"]
-        insights = dict(cinema_personality(self.films, {"Spider-Man: C"}))
-        self.assertNotIn("Spider-Man", insights["You rate comedy higher"])
+        themes = favorite_themes(self.films)
+        self.assertEqual([r.Name for r in themes[0][3]], ["Film 1", "Film 5"])
+        rated = compare_ratings(self.films)
+        preferences = favorites_by_category(rated)
+        picks = signature_films(rated, preferences, themes)
+        self.assertEqual(len(picks), 6)
+        self.assertFalse(any(r.Collection == 100 or r.Name == "Film 5" for r, _ in picks))
+        self.assertLessEqual(sum(r.Collection == 200 for r, _ in picks), 1)
+        self.assertTrue(all(reason for _, reason in picks))
+        rated.loc[19, "Poster_URL"] = "poster"
+        self.assertEqual([r.Name for r, _ in picks],
+                         [r.Name for r, _ in signature_films(rated, preferences, themes)])

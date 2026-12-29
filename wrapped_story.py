@@ -6,7 +6,7 @@ import pandas as pd
 import requests
 import streamlit as st
 from presentation import DEFAULT_PALETTE, draw_line, png_bytes, selected_palette, story_canvas
-from PIL import Image, ImageOps
+from PIL import Image, ImageDraw, ImageOps
 
 
 @lru_cache(maxsize=64)
@@ -57,6 +57,14 @@ def story_png(period, username, stats, films, palette=DEFAULT_PALETTE):
     return png_bytes(image)
 
 
+def optional_handle(username, key):
+    if st.checkbox("Show username", key=key):
+        name = username or st.text_input("Letterboxd username", max_chars=31).strip().lstrip("@")
+        if name:
+            return "@" + name
+    return ""
+
+
 @st.dialog("Create a Story", width="large")
 def story_preview(entries, summary, period, username):
     controls, preview = st.columns([3, 2])
@@ -66,11 +74,7 @@ def story_preview(entries, summary, period, username):
             label = "Hours watched" if summary["known_runtimes"] == summary["viewings"] else "Known hours"
             options[label] = f"{summary['minutes'] / 60:,.1f}"
         stats = {label: value for label, value in options.items() if st.checkbox(label, value=True)}
-        handle = ""
-        if st.checkbox("Show username", key=f"story_username_{username}"):
-            name = username or st.text_input("Letterboxd username", max_chars=31).strip().lstrip("@")
-            if name:
-                handle = "@" + name
+        handle = optional_handle(username, f"story_username_{username}")
         titles = {}
         for row in pd.concat([summary["favorites"], summary["rewatches"], entries]).itertuples():
             title = row.Name + (f" ({row.Year})" if pd.notna(row.Year) else "")
@@ -82,3 +86,46 @@ def story_preview(entries, summary, period, username):
         png = story_png(period, handle, stats, [(title, titles[title]) for title in selected], selected_palette())
         st.download_button("Download Story PNG", png, file_name="film-wrapped.png", mime="image/png", on_click="ignore")
     preview.image(png, width="stretch")
+
+
+def personality_png(identity, preferences, picks, patterns, handle, palette):
+    image = Image.new("RGB", (1080, 1080), palette.background)
+    draw = ImageDraw.Draw(image)
+    line = partial(draw_line, draw)
+    white = "#eef3f7"
+    line(60, 73, "LETTERBOXD ANALYTICS", 29, 480, palette.accent)
+    if handle:
+        line(1020, 73, handle, 29, 470, white, "rm")
+    line(58, 178, identity, 76, 964, white)
+    for i, (kind, (name, average, _)) in enumerate(preferences.items()):
+        width = 980 // len(preferences)
+        x = 60 + i * width
+        draw.rounded_rectangle((x, 265, x + width - 20, 420), 20, fill=palette.panel)
+        line(x + 22, 302, kind.upper(), 22, width - 64, palette.accent)
+        line(x + 22, 351, name, 31, width - 64, white)
+        line(x + 22, 390, f"{average:.2f} / 5", 23, width - 64, white)
+    if picks:
+        line(60, 475, "SIGNATURE FILMS", 24, 960, palette.accent)
+        for i, (row, _) in enumerate(picks[:5]):
+            x = 60 + i * 196 + (5 - min(len(picks), 5)) * 98
+            artwork = poster(row.Poster_URL) if pd.notna(row.Poster_URL) else None
+            if artwork:
+                image.paste(artwork.resize((176, 264), Image.Resampling.LANCZOS), (x, 515))
+            else:
+                draw.rounded_rectangle((x, 515, x + 176, 779), 14, fill=palette.panel)
+                line(x + 88, 647, row.Name, 21, 154, white, "mm")
+    if patterns:
+        line(60, 841, "FAVORITE THEMES", 24, 960, palette.accent)
+        themes = "  ·  ".join(theme for theme, *_ in patterns)
+        line(60, 900, themes, min(30, 1550 // len(themes)), 960, white)
+    draw.line((60, 976, 1020, 976), fill=palette.line, width=2)
+    line(60, 1025, "letterboxdanalytics.streamlit.app", 25, 950, white)
+    return png_bytes(image)
+
+
+@st.dialog("Share cinema personality")
+def personality_preview(identity, preferences, picks, patterns, username):
+    handle = optional_handle(username, f"personality_username_{username}")
+    png = personality_png(identity, preferences, picks, patterns, handle, selected_palette())
+    st.image(png, width="stretch")
+    st.download_button("Download PNG", png, file_name="personality.png", mime="image/png", on_click="ignore")
