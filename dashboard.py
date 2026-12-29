@@ -32,30 +32,38 @@ st.set_page_config(page_title="Letterboxd Analytics", layout="wide")
 st.html(Path(__file__).with_name("dashboard.css"))
 
 
-def search_shortcut():
-    state = st.session_state
-    if searching:
-        state["dashboard_tabs"], state["discover_view"] = state.pop("search_origin", ("Discover", "Recommendations"))
-    else:
-        state["search_origin"] = (state.get("dashboard_tabs", "Overview"), state.get("discover_view", "Recommendations"))
-        state["dashboard_tabs"], state["discover_view"] = "Discover", "Search"
+PAGES = {
+    "Overview": {"Dashboard": "dashboard", "Achievements": "emoji_events", "Diary": "calendar_month"},
+    "Your taste": {"Personality": "fingerprint", "Preferences": "tune", "World Cinema": "public",
+                   "People": "groups", "Evolution": "timeline"},
+    "Discover": {"Recommendations": "auto_awesome", "Movie search": "search",
+                 "Watchlist": "bookmark", "Franchises": "collections"},
+    "Movie Night": {"Find a movie": "theaters", "Compatibility": "group"},
+}
+
+
+def navigate(page):
+    if page == "Movie search" and st.session_state.get("page") != page:
+        st.session_state["search_origin"] = st.session_state.get("page", "Dashboard")
+    st.session_state["page"] = page
 
 
 def similar_picks(seed):
     st.session_state["similar_seed"] = seed
-    st.session_state["discover_view"] = "Recommendations"
+    navigate("Recommendations")
 
 
 PROFILE_WIDGETS = ("filter_", "pair_use_loaded_", "watchlist_filter_", "recommendation_mood_", "pair_mood_",
                    "result_", "search_title_", "overview_", "series_", "world_", "wrapped_period_",
                    "wrapped_dates_", "taste_", "pair_input_")
-VIEW_KEYS = ("discover_view", "night_view", "search_kind")
+VIEW_KEYS = ("search_kind",)
 PROFILE_RESULTS = ("world_cache", "recommendation_cache", "parsed_export", "favorite_details", "diary_metadata", "prediction_history", "watchlist_ranking",
                    "movie_pair", "recommendations", "random_pick", "search_queries", "franchise_progress", "world_picks",
                    "compare_films", "similar_seed", "similar_results", "search_origin", "match_results")
 
 
 def reset_views():
+    st.session_state.pop("page", None)
     for key in list(st.session_state):
         if key in PROFILE_RESULTS + VIEW_KEYS or key.startswith(PROFILE_WIDGETS):
             st.session_state.pop(key)
@@ -64,15 +72,17 @@ def reset_views():
 sync_profile_memory()
 sync_theme()
 opened = "diary_source" in st.session_state
-searching = st.session_state.get("dashboard_tabs") == "Discover" and st.session_state.get("discover_view") == "Search"
-with st.container(horizontal=True, vertical_alignment="center", key="app_header"):
+if opened:
+    with st.sidebar:
+        st.markdown("**Letterboxd Analytics**")
+        account_slot = st.empty()
+        navigation = st.container(key="navigation", gap=None)
+        st.divider()
+else:
     st.title("Letterboxd Analytics")
-    if opened:
-        st.button("Back" if searching else "Search", key="search_shortcut", on_click=search_shortcut,
-                  icon=":material/arrow_back:" if searching else ":material/search:")
 
-    with st.popover("Colors", icon=":material/palette:", key="colors"):
-        palette = st.radio("Color theme", list(PALETTES), key="color_theme", on_change=remember_theme)
+with (st.sidebar if opened else st).popover("Colors", icon=":material/palette:", key="colors"):
+    palette = st.radio("Color theme", list(PALETTES), key="color_theme", on_change=remember_theme)
 
 background, panel, line, accent, stars = PALETTES[palette]
 st.html(f"""<style>
@@ -160,17 +170,17 @@ def enrich_upload(frame, fingerprint, matches, api_key, include_taste):
     return result
 
 
-picker = st.expander("Switch profile") if opened else st.container()
+picker = st.sidebar.expander("Switch profile") if opened else st.container()
 with picker, st.form("diary_input", clear_on_submit=True, border=not opened):
     if not opened:
         st.subheader("Open your diary", anchor=False)
-    upload_column, username_column = st.columns(2)
+    upload_column, username_column = (st.container(), st.container()) if opened else st.columns(2)
     with upload_column:
         upload = st.file_uploader("Letterboxd export ZIP", type=["zip"], help="Download your ZIP from Letterboxd under Settings → Data → Export your data. Limit 20 MB.")
         st.caption("[Export your data on Letterboxd](https://letterboxd.com/settings/data/)")
     with username_column:
         username = st.text_input("Saved Letterboxd username", help="This browser remembers the last saved profile you open. Select Forget this device to remove it.")
-    open_column, example_column = st.columns(2)
+    open_column, example_column = (st.container(), st.container()) if opened else st.columns(2)
     with open_column:
         submitted = st.form_submit_button("Open diary", type="primary", width="stretch")
     with example_column:
@@ -193,17 +203,15 @@ if try_example or submitted:
     st.query_params.pop("profile", None)
     if selection != st.session_state.get("diary_source"):
         reset_views()
-        st.session_state.pop("dashboard_tabs", None)
         st.session_state.pop("match_edits", None)
         st.session_state.pop("challenge", None)
     st.session_state["diary_source"] = selection
-    if not opened or searching:
-        st.rerun()
+    st.rerun()
 
 st.session_state.pop("export_location", None)
 selection = st.session_state.get("diary_source")
 if st.session_state.get("last_profile") or (selection and selection[0] == "saved"):
-    st.button("Forget this device", type="tertiary", on_click=forget_device,
+    (st.sidebar if opened else st).button("Forget this device", type="tertiary", on_click=forget_device,
               help="Clear the last username and verified update access in this browser.")
 
 api_key = setting("TMDB_API_KEY")
@@ -232,7 +240,7 @@ try:
         profile = read_profile(content, archive.name, df)
         context = "example-" + hashlib.sha256(content).hexdigest()
         feedback_key = "example"
-        st.caption("Example profile · Atazeon")
+        account_slot.caption("Atazeon · Example")
     elif source == "saved":
         if store is None:
             raise ValueError("Saved profiles are unavailable right now.")
@@ -254,8 +262,9 @@ try:
         if "profile" not in st.query_params and username.lower() != st.session_state.get("last_profile"):
             st.session_state["last_profile"] = username.lower()
             profile_memory(data={"action": "save", "username": username.lower()}, key="profile_load")
-        render_profile_summary(username, profile, updated)
-        manage_profile(store, username, updated)
+        account_slot.caption(f"@{username}")
+        with st.sidebar:
+            manage_profile(store, username, updated)
     else:
         content, filename = selection[1:]
         if not filename.lower().endswith(".zip"):
@@ -268,7 +277,9 @@ try:
         df, profile, identity = st.session_state["parsed_export"]
         st.session_state["export_location"] = identity.location
         feedback_key = "profile-" + identity.username if identity.username else "upload-" + context
-        offer_save_profile(store, identity, profile, df, context, filename, get=lookup)
+        account_slot.text(f"@{identity.username}" if identity.username else "Uploaded diary")
+        with st.sidebar:
+            offer_save_profile(store, identity, profile, df, context, filename, get=lookup)
 except (ValueError, psycopg.Error) as error:
     message = str(error) if isinstance(error, ValueError) else "Could not load the saved profile. Try again shortly."
     if source == "saved":
@@ -283,7 +294,7 @@ except (ValueError, psycopg.Error) as error:
 
 if df is None:
     df = normalize_diary(pd.DataFrame(columns=["Name", "Year", "Rating", "Watched Date"]), allow_empty=True)
-elif df.empty:
+elif df.empty and st.session_state.get("page", "Dashboard") == "Dashboard":
     st.info("This export has no diary entries yet.")
 
 for key in list(st.session_state):
@@ -298,10 +309,36 @@ if source == "upload":
     apply_matches(profile, matches)
 if matches:
     context += hashlib.sha256(str(sorted(matches.items())).encode()).hexdigest()[:12]
-overview, taste, discover, night = st.tabs(
-    ["Overview", "Your taste", "Discover", "Movie Night"], key="dashboard_tabs", on_change="rerun"
-)
-if overview.open or taste.open:
+page = st.session_state.setdefault("page", "Dashboard")
+with navigation:
+    for group, links in PAGES.items():
+        st.html(f'<div class="nav-group">{group}</div>')
+        for label, icon in links.items():
+            st.button(label, icon=f":material/{icon}:", key=f"nav_{icon}", width="stretch",
+                      type="primary" if page == label else "tertiary", on_click=navigate, args=(label,))
+
+st.html("""
+<script>
+if (!window.letterboxdNavigation) {
+    window.letterboxdNavigation = true;
+    document.addEventListener("click", event => {
+        if (!event.target.closest(".st-key-navigation button")) return;
+        document.querySelector('[data-testid="stMain"]')?.scrollTo(0, 0);
+        if (matchMedia("(max-width: 760px)").matches) {
+            document.querySelector('[data-testid="stSidebarCollapseButton"] button')?.click();
+        }
+    });
+}
+</script>
+""", unsafe_allow_javascript=True)
+if page not in ("Personality", "World Cinema", "Recommendations", "Franchises", "Watchlist"):
+    st.title(page)
+if page == "Dashboard" and source == "saved":
+    render_profile_summary(username, profile, updated)
+
+overview = page in PAGES["Overview"]
+taste = page in PAGES["Your taste"]
+if (overview and page != "Diary") or taste:
     handle = "Atazeon" if source == "example" else None
     if feedback_key.startswith("profile-"):
         handle = feedback_key.removeprefix("profile-")
@@ -317,23 +354,25 @@ if overview.open or taste.open:
             mask = [film_key(row.Name, row.Year) in matches for row in df.itertuples()]
             df = df.copy()
             df.loc[mask, METADATA_COLUMNS] = pd.NA
-    if source != "example" or (taste.open and api_key):
-        films = enrich_upload(films, context, matches, api_key, taste.open)
+    if source != "example" or (taste and api_key):
+        films = enrich_upload(films, context, matches, api_key, taste)
     df = add_known_metadata(df, films)
 
-if overview.open:
-    with overview:
-        full_diary = df
+if overview:
+    full_diary = df
+    years = sorted(df["Watched Date"].dropna().dt.year.unique(), reverse=True)
+    year = "All time"
+    if years:
+        year = st.selectbox("Overview period", ["All time", *map(str, years)], key=f"overview_year_{context}", width=190)
+        if year != "All time":
+            df = df[df["Watched Date"].dt.year.eq(int(year))]
+    if page != "Diary":
         library = films
-        years = sorted(df["Watched Date"].dropna().dt.year.unique(), reverse=True)
-        year = "All time"
-        if years:
-            year = st.selectbox("Overview period", ["All time", *map(str, years)], key=f"overview_year_{context}", width=190)
-            if year != "All time":
-                df = df[df["Watched Date"].dt.year.eq(int(year))]
-                films = diary_films(df)
-        ratings = films["Rating"].dropna()
+        if year != "All time":
+            films = diary_films(df)
         minutes = (films["Runtime"] * films["Views"]).sum(min_count=1)
+    if page == "Dashboard":
+        ratings = films["Rating"].dropna()
         with st.container(key="overview_metrics"):
             col1, col2, col3, col4, col5 = st.columns(5, gap="small")
             col1.metric("Total viewings", int(films["Views"].sum()), border=True)
@@ -375,23 +414,24 @@ if overview.open:
             if len(df) > len(dates):
                 st.caption(f"Date-based stats exclude {len(df) - len(dates):,} entries without a viewing date.")
 
-        if not films.empty:
-            st.subheader("Viewing achievements", anchor=False)
-            sections = ["Milestones", "Records"]
-            if years:
-                sections.append("Challenges")
-            st.session_state.setdefault("overview_achievements", "Milestones")
-            section = st.segmented_control("Achievements", sections, required=True,
-                                           key="overview_achievements", label_visibility="collapsed", width="stretch")
-            if section == "Milestones":
-                render_viewing_milestones(df, films, minutes, year)
-            elif section == "Records":
-                render_movie_records(films, df)
-            else:
-                render_challenges(full_diary, year)
-
         render_posters(films, df)
         render_film_wrapped(full_diary, context, handle, filtered=year != "All time")
+        if source != "example" and api_key:
+            review_matches(library, profile, api_key, context, store,
+                           (username, updated) if source == "saved" else None)
+
+    elif page == "Achievements":
+        if films.empty:
+            st.info("Watch a film to start tracking achievements.")
+        else:
+            st.subheader("Milestones", anchor=False)
+            render_viewing_milestones(df, films, minutes, year)
+            st.subheader("Records", anchor=False)
+            render_movie_records(films, df)
+            if years:
+                st.subheader("Challenges", anchor=False)
+                render_challenges(full_diary, year)
+    else:
         if not df.empty:
             st.subheader(f"All diary entries ({len(df):,})", anchor=False)
             display = df[["Name", "Year", "Rating", "Watched Date"]].copy()
@@ -401,59 +441,43 @@ if overview.open:
             table = display.fillna("—").to_html(index=False, border=0, classes="film-table")
             st.html(f'<div class="diary-table" tabindex="0" role="region" aria-label="All diary entries">{table}</div>')
 
-        if source != "example" and api_key:
-            review_matches(library, profile, api_key, context, store,
-                           (username, updated) if source == "saved" else None)
-
-if taste.open:
-    with taste:
-        with st.container(horizontal=True):
-            view = st.selectbox("Your taste view", ["Personality", "Preferences", "World Cinema", "People", "Evolution"],
-                                key="taste_view", label_visibility="collapsed", width=150)
-            if view == "Preferences":
-                metric = st.selectbox("Compare by", ["Most watched", "Highest rated", "Most favorites"],
-                                      key="taste_metric", label_visibility="collapsed", width=150)
-            elif view == "People":
-                role = st.selectbox("Credits", ["Directors", "Actors"], key="taste_role",
-                                    label_visibility="collapsed", width=160)
-        if view == "Personality":
-            render_cinema_personality(films, profile, api_key, feedback_key, handle)
-        elif view == "Preferences":
-            render_taste(films, metric)
-        elif view == "World Cinema":
-            render_world_cinema(films, profile, context, api_key, feedback_key)
-        elif view == "People":
-            render_people(films, profile, api_key, role)
         else:
-            render_evolution(diary=df, films=films, profile=profile, context=context, api_key=api_key)
+            st.info("No diary entries for this period.")
 
-if discover.open:
-    with discover:
-        st.session_state.setdefault("discover_view", "Recommendations")
-        view = st.segmented_control("Discover view", ["Recommendations", "Search", "Watchlist", "Franchises"],
-                                    required=True, key="discover_view",
-                                    label_visibility="collapsed", width="stretch")
-        if view == "Search":
-            seed = render_movie_search(profile, context, api_key)
-            comparison_controls(seed, profile, context, api_key, similar_picks)
-        elif view == "Franchises":
-            render_franchises(profile, context, api_key, feedback_key, df)
-        elif view == "Watchlist":
-            if not profile["watchlist"]:
-                st.info("Your watchlist is empty.")
-            elif not api_key:
-                st.info("Watchlist ranking needs a TMDB connection.")
-            else:
-                render_watchlist(profile, context, api_key, read_feedback(feedback_key))
-        else:
-            similar = st.session_state.get("similar_seed")
-            if similar:
-                st.button("Back to regular picks", on_click=similar_picks, args=(None,))
-            render_recommendations(profile, context, api_key, feedback_key, read_feedback(feedback_key), similar)
-
-if night.open:
-    with night:
-        render_pairing(api_key, username if source == "saved" else None)
+elif page == "Personality":
+    render_cinema_personality(films, profile, api_key, feedback_key, handle)
+elif page == "Preferences":
+    metric = st.selectbox("Compare by", ["Most watched", "Highest rated", "Most favorites"],
+                          key="taste_metric", width=200)
+    render_taste(films, metric)
+elif page == "World Cinema":
+    render_world_cinema(films, profile, context, api_key, feedback_key)
+elif page == "People":
+    role = st.selectbox("Credits", ["Directors", "Actors"], key="taste_role", width=160)
+    render_people(films, profile, api_key, role)
+elif page == "Evolution":
+    render_evolution(diary=df, films=films, profile=profile, context=context, api_key=api_key)
+elif page == "Movie search":
+    st.button("Back", icon=":material/arrow_back:", on_click=navigate,
+              args=(st.session_state.get("search_origin", "Dashboard"),))
+    seed = render_movie_search(profile, context, api_key)
+    comparison_controls(seed, profile, context, api_key, similar_picks)
+elif page == "Franchises":
+    render_franchises(profile, context, api_key, feedback_key, df)
+elif page == "Watchlist":
+    if not profile["watchlist"]:
+        st.info("Your watchlist is empty.")
+    elif not api_key:
+        st.info("Watchlist ranking needs a TMDB connection.")
+    else:
+        render_watchlist(profile, context, api_key, read_feedback(feedback_key))
+elif page == "Recommendations":
+    similar = st.session_state.get("similar_seed")
+    if similar:
+        st.button("Back to regular picks", on_click=similar_picks, args=(None,))
+    render_recommendations(profile, context, api_key, feedback_key, read_feedback(feedback_key), similar)
+else:
+    render_pairing(api_key, username if source == "saved" else None, view=page)
 
 flush_movies()
 st.divider()

@@ -122,7 +122,7 @@ class MovieSearchTests(TestCase):
                 patch("recommendation_ui.tmdb_get", return_value={}), patch.dict("os.environ", {"TMDB_API_KEY": "test"}):
             app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "dashboard.py")).run()
             next(b for b in app.button if b.label == "Try Atazeon’s example").click().run()
-            app.button(key="search_shortcut").click().run()
+            app.button(key="nav_search").click().run()
             next(c for c in app.get("button_group") if c.key == "search_kind").set_value("Actors and directors").run()
             next(t for t in app.text_input if t.label == "Name").set_value("Sam")
             next(b for b in app.button if b.label == "Search").click().run()
@@ -131,9 +131,9 @@ class MovieSearchTests(TestCase):
             next(c for c in app.selectbox if c.label.startswith("Filmography")).select(7).run()
             self.assertFalse(app.exception)
             self.assertTrue(any("Choice (2000)" in h.value for h in app.get("html")))
-            app.button(key="search_shortcut").click().run()
-            self.assertEqual(app.session_state["dashboard_tabs"], "Overview")
-            app.button(key="search_shortcut").click().run()
+            next(b for b in app.button if b.label == "Back").click().run()
+            self.assertEqual(app.session_state["page"], "Dashboard")
+            app.button(key="nav_search").click().run()
             self.assertTrue(any("Choice (2000)" in h.value for h in app.get("html")))
 
     def test_search_with_remakes_and_no_results(self):
@@ -149,8 +149,8 @@ class MovieSearchTests(TestCase):
                 patch("recommendation_ui.tmdb_get", return_value={}), patch.dict("os.environ", {"TMDB_API_KEY": "test"}):
             app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "dashboard.py")).run()
             next(b for b in app.button if b.label == "Try Atazeon’s example").click().run()
-            app.button(key="search_shortcut").click().run()
-            self.assertEqual(app.session_state["discover_view"], "Search")
+            app.button(key="nav_search").click().run()
+            self.assertEqual(app.session_state["page"], "Movie search")
             self.assertFalse(any(b.label == "Find recommendations" for b in app.button))
             def search(value):
                 next(box for box in app.text_input if box.label == "Movie title").set_value(value)
@@ -170,7 +170,7 @@ class MovieSearchTests(TestCase):
                 next(b for b in app.button if b.label == "Show similar films").click().run()
                 self.assertEqual(picks.call_args.kwargs["similar"], (2, "Dune (1984)"))
             load.assert_called_once()
-            app.button(key="search_shortcut").click().run()
+            app.button(key="nav_search").click().run()
             self.assertTrue(any("Dune (1984)" in h.value for h in app.get("html")))
             search("Missing")
             self.assertTrue(any("No films found" in m.value for m in app.info))

@@ -151,7 +151,7 @@ def shared_posters(films, api_key):
     st.html(poster_grid(list(parallel_lookup(tile, films))))
 
 
-def render_pairing(api_key, loaded_username=None):
+def render_pairing(api_key, loaded_username=None, *, view=None):
     st.subheader("Who’s watching?", anchor=False)
     st.caption("Separate saved usernames with commas for a group.")
     use_loaded = False
@@ -205,14 +205,18 @@ def render_pairing(api_key, loaded_username=None):
             for column, name, record in zip(st.columns(2), names, records):
                 with column:
                     render_profile_summary(name, *record, share=False)
-        st.session_state.setdefault("night_view", "Compatibility")
-        view = st.segmented_control("Movie Night view", ["Compatibility", "Find a movie"],
+        if view is None:
+            st.session_state.setdefault("night_view", "Compatibility")
+            view = st.segmented_control("Movie Night view", ["Compatibility", "Find a movie"],
                                     required=True, key="night_view", label_visibility="collapsed", width="stretch")
         if view == "Compatibility":
             render_compatibility(profiles, names)
             st.subheader("Genre preferences", anchor=False)
             render_genres(profiles, names, api_key, pair.setdefault("genres", {}))
             return
+    elif view == "Compatibility":
+        st.info("Compatibility compares two profiles. Choose Find a movie for group picks.")
+        return
     else:
         st.subheader(f"Find a movie for {len(names)} people", anchor=False)
         st.caption(" · ".join(names))

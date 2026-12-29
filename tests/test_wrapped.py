@@ -31,17 +31,17 @@ class WrappedTests(TestCase):
         app = AppTest.from_file("../dashboard.py").run()
         next(button for button in app.button if button.label == "Try Atazeon’s example").click().run()
         self.assertEqual([h.value.split(" (")[0] for h in app.subheader], [
-            "Watching habits", "Viewing achievements", "Five-star favorites", "Most watched",
-            "Film Wrapped", "All diary entries",
+            "Watching habits", "Five-star favorites", "Most watched",
+            "Film Wrapped",
         ])
         blocks = [block.value for block in app.get("html")]
         positions = [next(i for i, block in enumerate(blocks) if key in block)
-                     for key in ("top-weekday", "viewing-calendar", "milestones", "poster-grid")]
+                     for key in ("top-weekday", "viewing-calendar", "poster-grid")]
         self.assertEqual(positions, sorted(positions))
-        for section, expected in [("Records", "movie-records"), ("Challenges", "Explore new countries"),
-                                  ("Milestones", "Directors discovered")]:
-            next(c for c in app.get("button_group") if c.key == "overview_achievements").set_value(section).run()
+        app.button(key="nav_emoji_events").click().run()
+        for expected in ("movie-records", "Explore new countries", "Directors discovered"):
             self.assertTrue(any(expected in block.value for block in app.get("html")))
+        app.button(key="nav_dashboard").click().run()
         for mode in ("Full year", "Custom dates", "Year to date"):
             next(c for c in app.get("button_group") if c.key.startswith("wrapped_period_")).set_value(mode).run()
             self.assertFalse(app.exception)

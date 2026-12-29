@@ -108,13 +108,10 @@ class UpgradeTests(TestCase):
         filtered = int(app.metric[0].value)
         self.assertLess(filtered, total)
         self.assertFalse(any(b.label == "Find recommendations" for b in app.button))
-        app.session_state["dashboard_tabs"] = "Discover"
-        app.run()
+        app.button(key="nav_auto_awesome").click().run()
         next(c for c in app.checkbox if c.label == "Allow rewatches").check().run()
-        app.session_state["dashboard_tabs"] = "Overview"
-        app.run()
+        app.button(key="nav_dashboard").click().run()
         self.assertEqual(int(app.metric[0].value), filtered)
-        app.session_state["dashboard_tabs"] = "Discover"
-        app.run()
+        app.button(key="nav_auto_awesome").click().run()
         self.assertTrue(next(c for c in app.checkbox if c.label == "Allow rewatches").value)
         self.assertFalse(app.exception)

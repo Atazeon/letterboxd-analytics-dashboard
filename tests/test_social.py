@@ -143,10 +143,9 @@ class SocialTests(TestCase):
         self.assertTrue(app.get("download_button"))
         self.assertFalse(app.checkbox(key="story_username_Atazeon").value)
         self.enterContext(patch("recommendation_ui.tmdb_get", return_value={}))
-        app.session_state["dashboard_tabs"] = "Discover"
-        app.run()
+        app.button(key="nav_auto_awesome").click().run()
         track.assert_not_called()
-        next(c for c in app.get("button_group") if c.key == "discover_view").set_value("Franchises").run()
+        app.button(key="nav_collections").click().run()
         self.assertIn("Up next", cards())
         self.assertIn('class="poster-link" href="https://letterboxd.com/tmdb/2"', cards())
         self.assertEqual(cards().count('href="https://letterboxd.com/tmdb/2"'), 1)

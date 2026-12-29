@@ -146,8 +146,7 @@ class SavedProfileTests(unittest.TestCase):
             self.assertEqual(metrics["Watchlist films"], "0")
             self.assertTrue(any(caption.value.startswith("Last updated ") for caption in app.caption))
             store.load.assert_called_once_with("example", get=unittest.mock.ANY)
-            app.session_state["dashboard_tabs"] = "Discover"
-            app.run()
+            app.button(key="nav_auto_awesome").click().run()
             self.assertTrue(any(button.label == "Find recommendations" for button in app.button))
 
     def test_returning_viewer_can_forget_without_owner_access(self):

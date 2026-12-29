@@ -10,18 +10,7 @@
     border-color: var(--line);
 }
 .st-key-colors button { color: var(--accent); }
-@media (max-width: 600px) {
-    .st-key-app_header button { width: 44px; height: 44px; padding: 0; }
-    .st-key-colors button > div > div[aria-hidden="true"] { display: none; }
-    .st-key-app_header button p {
-        position: absolute;
-        width: 1px;
-        height: 1px;
-        overflow: hidden;
-        clip-path: inset(50%);
-    }
-}
-[data-testid="stMainBlockContainer"], [role="dialog"] {
+[data-testid="stMainBlockContainer"], [data-testid="stSidebar"], [role="dialog"] {
     --muted: #b8c6d4;
     --corner: .65rem;
     --inset: 1rem;
@@ -35,26 +24,34 @@
 [data-testid="stMainBlockContainer"] :is(button[data-testid^="stBaseButton"], [role="combobox"], [data-testid="stLinkButton"] a) {
     min-height: 44px;
 }
-.st-key-app_header[data-testid="stHorizontalBlock"] {
-    flex-wrap: nowrap;
-    gap: .5rem;
-}
-.st-key-app_header h1 { padding-block: .5rem; }
-.st-key-search_shortcut button { white-space: nowrap; }
-:is(.st-key-discover_view, .st-key-night_view) [role="radiogroup"] {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-:is(.st-key-discover_view, .st-key-night_view) button[role="radio"] {
+[data-testid="stSidebar"] { background: var(--panel); border-right: 1px solid var(--line); }
+[data-testid="stSidebarUserContent"] { padding: 0 1rem 1rem; }
+.st-key-navigation button > div, .st-key-navigation [data-has-shortcut] {
     width: 100%;
+    justify-content: flex-start;
 }
-.st-key-overview_achievements [role="radiogroup"] { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-@media (min-width: 681px) {
-    .st-key-discover_view [role="radiogroup"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.st-key-navigation .nav-group {
+    padding: .85rem .7rem .3rem;
+    font-weight: 600;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: .08em;
+    font-size: .75rem;
 }
-@media (max-width: 420px) {
-    :is(.st-key-discover_view, .st-key-overview_achievements) button[role="radio"] { padding-inline: .15rem; }
-    :is(.st-key-discover_view, .st-key-overview_achievements) button p { font-size: .8rem; }
+.st-key-navigation button {
+    justify-content: flex-start;
+    min-height: 2.35rem;
+    padding: .3rem .7rem;
+    border-radius: .55rem;
+}
+.st-key-navigation button:hover { background: color-mix(in srgb, var(--accent) 9%, transparent); color: var(--accent); }
+.st-key-navigation button[data-testid="stBaseButton-primary"] {
+    background: color-mix(in srgb, var(--accent) 15%, transparent);
+    color: var(--accent);
+    border-color: transparent;
+}
+@media (max-width: 760px) {
+    .st-key-navigation button { min-height: 44px; }
 }
 [data-testid="stBaseButton-primary"], [data-testid="stBaseButton-primaryFormSubmit"] {
     color: #10151c;

@@ -9,28 +9,28 @@ Explore your viewing history, find your next film, or pick something to watch to
 - **New here?** Download your ZIP from Letterboxd under [Settings → Data → Export your data](https://letterboxd.com/settings/data/). Upload it and select **Open diary**, or select **Try Atazeon’s example** to explore without an export.
 - **Share a saved profile** with **Share profile** beside the username. Copy the link to open its analytics directly. Opening a link leaves the browser’s remembered profile unchanged.
 - **Already saved a profile?** Enter your saved username and select **Open diary**. The browser reopens your last saved profile when available. Use **Switch profile** to change diaries or [**Forget this device**](#saved-profiles) to clear local access.
-- **Watching together?** Open [**Movie Night**](#movie-night) directly from the opening screen or from the tabs above your diary.
+- **Watching together?** Open [**Movie Night**](#movie-night) directly from the opening screen or from the sidebar.
 
 ## Explore the dashboard
 
-| Tab | What you’ll find |
+| Sidebar section | What you’ll find |
 | --- | --- |
-| **Overview** | **Watching habits**, **Viewing achievements**, favorites, most-watched films, **Film Wrapped** and your diary entries. |
+| **Overview** | **Dashboard** shows your watching habits, favorites, most-watched films and Film Wrapped. Open **Achievements** for milestones, records and challenges or **Diary** for individual entries. |
 | **Your taste** | **Personality** shows your rating habits, signature films, favorite themes and cinema blind spots. **Preferences** covers genres, decades, runtime and original languages. Choose [World Cinema](#world-cinema) for countries or **People** for directors and actors. **Evolution** compares viewing periods, highlights rating differences with TMDB and lists hidden gems. |
 | **Discover** | Get **Recommendations**, **Search** for films and people, rank your **Watchlist** or see what’s next in **Franchises**. |
-| **Movie Night** | Pairs start in **Compatibility**. Switch to **Find a movie** for shared watchlists and picks. Groups go straight to **Find a movie**. |
+| **Movie Night** | Choose **Compatibility** for two profiles or **Find a movie** for shared watchlists and picks for two or more people. |
 
-Use **Search** beside the title to look up a film from any tab. Select **Back** to return to the view you came from.
+Open the sidebar with the arrow in the upper left. Select **Movie search** to look up a film from any page. Select **Back** to return to the view you came from.
 
 ### Overview
 
 Choose **All time** for your full library or select a year for dated diary entries. Tap a rating under a most-watched film to see its viewing date. **All diary entries** shows each viewing in the selected period.
 
-Under **Viewing achievements**, switch between **Milestones**, **Records** and **Challenges**. The annual challenge tracker counts new production countries, release decades and films outside your most watched genre from earlier years. If there’s no earlier genre history, the goal is to explore ten genres. Progress uses distinct films logged in the selected year, or the latest diary year under **All time**.
+Open **Achievements** for **Milestones**, **Records** and **Challenges**. The annual challenge tracker counts new production countries, release decades and films outside your most watched genre from earlier years. If there’s no earlier genre history, the goal is to explore ten genres. Progress uses distinct films logged in the selected year, or the latest diary year under **All time**.
 
 Download square PNGs from **Share milestones**, **Share cinema personality** and **Share director rankings**. These use the dashboard colors and reflect the selected period or ranking filters.
 
-For a shareable recap, choose a period under **Film Wrapped** and select **Create a Story**. Its dates are independent of the Overview filter. Choose **Colors** in the header to change the dashboard, Film Wrapped and Movie Night cards. This browser remembers your choice across visits and profiles.
+For a shareable recap, choose a period under **Film Wrapped** and select **Create a Story**. Its dates are independent of the Overview filter. Choose **Colors** in the sidebar to change the dashboard, Film Wrapped and Movie Night cards. This browser remembers your choice across visits and profiles.
 
 ### World cinema
 
@@ -46,7 +46,7 @@ Under **Your taste → People**, select a director or actor by portrait, table r
 
 ## Discover
 
-**Recommendations** opens by default. About once every three batches, **Try something different** features one well-rated film from a genre that makes up less than 5% of your matched ratings. It respects your filters and skips the suggestion when there’s no suitable film. Movie Night, country discovery, similar films and watchlist-only searches keep their usual selection rules.
+Open **Discover → Recommendations** to find films. About once every three batches, **Try something different** features one well-rated film from a genre that makes up less than 5% of your matched ratings. It respects your filters and skips the suggestion when there’s no suitable film. Movie Night, country discovery, similar films and watchlist-only searches keep their usual selection rules.
 
 Recommendations exclude TV adaptations and spin-offs identified by TMDB keywords or known film and collection IDs. Incomplete metadata can let some through. Select **Not interested** or **Seen it** to hide a pick in this browser.
 
@@ -56,13 +56,13 @@ Recommendations exclude TV adaptations and spin-offs identified by TMDB keywords
 
 **Discover → Watchlist** ranks your watchlist by predicted stars. Pick a country to see streaming availability, then choose subscriptions or include free films to filter the list. **Compare subscriptions** ranks services by how many distinct unwatched films they include in that country, with add-ons listed separately. The comparison uses the entire watchlist. Listings can be incomplete, and large lists take longer to check.
 
-In **Search**, select **Add to comparison** for two or three films, then **Compare films** to compare predictions, runtimes and viewing options for your selected country. Switching profiles clears the comparison.
+In **Movie search**, select **Add to comparison** for two or three films, then **Compare films** to compare predictions, runtimes and viewing options for your selected country. Switching profiles clears the comparison.
 
 With one to four related ratings, the estimated range extends half a star below and above the prediction, bounded by 0.5 and 5 stars.
 
 Recommendation cards show your predicted stars separately from TMDB’s score. Movie Night shows a prediction for each username. When there are no related ratings, the card says “Not enough data”.
 
-In **Search**, choose **Actors and directors** to look up a person. Choose a title from their filmography to see your predicted rating, viewing options and similar films. Films with acting and directing credits appear once with both roles.
+In **Movie search**, choose **Actors and directors** to look up a person. Choose a title from their filmography to see your predicted rating, viewing options and similar films. Films with acting and directing credits appear once with both roles.
 
 Choose **Films** to search for a title like `Dune` and choose the version you want, or enter `Dune (1984)` directly. **Predicted rating** estimates what you might give the film, rounded to the nearest half star. It uses your ratings for films that share a director, cast member or genre. Directors and cast carry more weight than genres. Your average rating helps keep estimates stable when there are few close matches. When the film has at least 50 TMDB votes and you’ve rated at least five other films with that many votes, the prediction uses 20% of this personal estimate and 80% of the TMDB average adjusted by your usual rating difference. Otherwise the personal estimate is the starting point. The app then checks whether you tend to rate films with similar themes higher or lower than usual relative to TMDB. Shared TMDB keywords drive this adjustment, with more weight for films that also share genres. If you’ve already rated the film, you’ll see your actual rating alongside the prediction. The app excludes that film from all calculations and skips the estimate if no other films overlap.
 
@@ -98,7 +98,7 @@ On a personal device, **Remember this browser** allows updates for 30 days. Load
 
 1. Save a profile for each person.
 2. Open **Movie Night**. Enter your username or select **Use my loaded profile**. Enter one friend’s username for a pair, or separate several with commas for a group. Select **Load profiles**.
-3. Pairs open on **Compatibility** with shared favorites, rating differences and genre comparisons. Select **Create compatibility card** to preview a Story (1080 × 1920) or square PNG. Usernames are hidden unless you select **Show usernames**. The download matches the preview.
+3. Choose **Compatibility** for shared favorites, rating differences and genre comparisons. Select **Create compatibility card** to preview a Story (1080 × 1920) or square PNG. Usernames are hidden unless you select **Show usernames**. The download matches the preview.
 4. Open **Find a movie** to review the shared watchlist, adjust filters and select **Find movie-night picks**. The shared watchlist shows up to five posters, followed by a table of the remaining titles. Groups go straight to this view. Scores and compatibility cards are for pairs only.
 
 Compatibility measures rating agreement across films you both rated. A match scores 100% and a 4½-star gap scores 0%, averaged across shared films. Below the score you’ll see shared favorites (both rated at least four stars) and the five biggest rating differences among the remaining films.
@@ -127,7 +127,7 @@ Average rating, rating distribution, five-star favorites and TMDB comparisons us
 
 **Unique films** counts each film once. **Total viewings** includes rewatches. All-time totals count watched and rated films without diary dates once. Year filters use dated diary entries.
 
-Open **Review film matches** in Overview to check flagged titles or search for the correct TMDB entry. Corrections on uploads are kept when you save the export. Corrections on saved profiles require a remembered browser or email verification.
+Open **Review film matches** on Dashboard to check flagged titles or search for the correct TMDB entry. Corrections on uploads are kept when you save the export. Corrections on saved profiles require a remembered browser or email verification.
 
 Hours watched and genre counts include each watched or rated film once, plus additional diary viewings. They use available TMDB runtimes and genres. Only diary entries contribute to the monthly chart, calendar, most watched films and rating history.
 

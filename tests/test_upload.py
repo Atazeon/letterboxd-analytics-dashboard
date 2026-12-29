@@ -76,8 +76,9 @@ class DiaryTests(unittest.TestCase):
         self.assertIn('enter a saved Letterboxd username', app.info[0].value)
         next(button for button in app.button if button.label == "Try Atazeon’s example").click().run()
         self.assertFalse(app.exception)
-        self.assertIn('All diary entries (81)', [h.value for h in app.subheader])
         self.assertEqual(app.metric[1].value, '3.66 / 5')
+        app.button(key="nav_calendar_month").click().run()
+        self.assertIn("All diary entries (81)", [h.value for h in app.subheader])
         other = AppTest.from_file(str(Path(__file__).resolve().parents[1] / 'dashboard.py')).run()
         self.assertEqual(len(other.metric), 0)
 
