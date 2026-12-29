@@ -86,6 +86,7 @@ class NavigationTests(TestCase):
         self.assertLess(favorites_table.iloc[0]["Films"], actors.iloc[0]["Films"])
         details.assert_not_called()
         control("taste_view").set_value("Evolution").run()
+        self.assertEqual([h.value for h in app.tabs[1].subheader][-2:], ["Biggest rating differences with TMDB", "Hidden gems"])
         self.assertEqual(control("taste_period").value, "Quarter")
         dates = pd.to_datetime(pd.read_csv(Path(__file__).resolve().parents[1] / "diary.csv")["Watched Date"])
         for period, frequency in [("Month", "M"), ("Year", "Y"), ("Quarter", "Q")]:

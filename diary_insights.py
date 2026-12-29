@@ -582,9 +582,9 @@ def load_favorites(profile, context, api_key):
 def render_evolution(diary, films, profile, context, api_key):
     st.subheader("Your evolution", anchor=False)
     render_timeline(diary)
-    st.markdown("**Biggest rating differences with TMDB**")
+    st.subheader("Biggest rating differences with TMDB", anchor=False)
     render_gaps(compare_ratings(films))
-    st.markdown("**Hidden gems**")
+    st.subheader("Hidden gems", anchor=False)
     favorites = load_favorites(profile, context, api_key)
     if favorites:
         render_gems(favorites, api_key)
