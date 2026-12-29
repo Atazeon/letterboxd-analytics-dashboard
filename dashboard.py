@@ -477,7 +477,7 @@ elif page == "Recommendations":
         st.button("Back to regular picks", on_click=similar_picks, args=(None,))
     render_recommendations(profile, context, api_key, feedback_key, read_feedback(feedback_key), similar)
 else:
-    render_pairing(api_key, username if source == "saved" else None, view=page)
+    render_pairing(api_key, username if source == "saved" else None)
 
 flush_movies()
 st.divider()

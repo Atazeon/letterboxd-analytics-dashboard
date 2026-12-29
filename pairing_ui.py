@@ -151,7 +151,8 @@ def shared_posters(films, api_key):
     st.html(poster_grid(list(parallel_lookup(tile, films))))
 
 
-def render_pairing(api_key, loaded_username=None, *, view=None):
+def render_pairing(api_key, loaded_username=None):
+    view = st.session_state.get("page") if "diary_source" in st.session_state else None
     st.subheader("Who’s watching?", anchor=False)
     st.caption("Separate saved usernames with commas for a group.")
     use_loaded = False

@@ -197,6 +197,17 @@ class PairingTests(unittest.TestCase):
             self.assertFalse(app.exception)
             self.assertEqual(app.session_state["movie_pair"]["names"], ("alex", "sam"))
 
+            self.assertIn("Genre preferences", [h.value for h in app.subheader])
+            with patch("recommendation_ui.tmdb_get", return_value={}):
+                app.button(key="nav_theaters").click().run()
+                self.assertFalse(app.exception)
+                self.assertIn("Find movie-night picks", [b.label for b in app.button])
+                self.assertFalse(any(c.key == "night_view" for c in app.get("button_group")))
+                app.button(key="nav_group").click().run()
+                self.assertFalse(app.exception)
+                self.assertIn("Genre preferences", [h.value for h in app.subheader])
+                self.assertNotIn("Find movie-night picks", [b.label for b in app.button])
+
     def test_group_shares_lookups_and_reuses_predictions_across_age_changes(self):
         from recommendation_ui import progress_reporter
         names = ("alex", "sam", "lee")
