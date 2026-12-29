@@ -7,7 +7,7 @@ import streamlit as st
 from movie_metadata import MetadataError, parallel_lookup, title_key, tmdb_get
 from recommendation_feedback import clear_feedback, record_feedback
 from recommendations import AGE_RATINGS, MOODS, confidence, matched_films, predict_rating, rank_watchlist, rating_history, matches_mood, movie_age_rating, random_watchlist_pick, franchise_note, recommend, recommendation_batch, watched_index
-from presentation import poster_grid, poster_limit, poster_html, poster_tile
+from presentation import letterboxd_link, poster_grid, poster_limit, poster_html, poster_tile
 from streaming_preferences import remember_streaming
 
 
@@ -597,8 +597,7 @@ def movie_card(movie, watched, api_key, region=None, prediction=None, histories=
                 <details><summary aria-label="Synopsis for {title}">Synopsis</summary><p>{synopsis}</p></details>
                 {availability}
                 <div class="movie-site-links">
-                    <a href="https://letterboxd.com/tmdb/{movie_id}" target="_blank"
-                       rel="noopener noreferrer" aria-label="Letterboxd – {title} (opens in a new tab)">Letterboxd <span aria-hidden="true">↗</span></a>
+                    {letterboxd_link(movie_id, title)}
                     <a href="https://www.themoviedb.org/movie/{movie_id}" target="_blank"
                        rel="noopener noreferrer" aria-label="TMDB – {title} (opens in a new tab)">TMDB <span aria-hidden="true">↗</span></a>
                 </div>

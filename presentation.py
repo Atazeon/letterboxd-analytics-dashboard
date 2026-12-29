@@ -5,6 +5,12 @@ import streamlit as st
 from PIL import Image, ImageDraw, ImageFont
 
 
+def letterboxd_link(movie_id, escaped_title):
+    return (f'<a class="letterboxd-link" href="https://letterboxd.com/tmdb/{int(movie_id)}" target="_blank" '
+            f'rel="noopener noreferrer" aria-label="Letterboxd – {escaped_title} (opens in a new tab)">'
+            'Letterboxd <span aria-hidden="true">↗</span></a>')
+
+
 def poster_html(url, css_class=""):
     if url:
         return f'<img class="{css_class}" src="{escape(url)}" loading="lazy" alt="">'

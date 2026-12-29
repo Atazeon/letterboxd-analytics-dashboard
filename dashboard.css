@@ -580,3 +580,13 @@
 .series-card details { margin-top: auto; }
 .series-card .movie-header > div { min-width: 0; }
 [role="dialog"] .poster-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 8rem), 1fr)); }
+
+.series-card .letterboxd-link, .poster-stats .letterboxd-link {
+    justify-self: start;
+    color: var(--accent);
+    font-size: .9rem;
+    font-weight: 600;
+    text-decoration: none;
+}
+.poster-stats .letterboxd-link { justify-self: center; }
+a.letterboxd-link:is(:hover, :focus-visible) { text-decoration: underline; }

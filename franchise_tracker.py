@@ -6,7 +6,7 @@ from statistics import mean
 import streamlit as st
 
 from movie_metadata import CANDIDATE_FIELDS, MetadataError, film_key, parallel_lookup, rated_movie, tmdb_get
-from presentation import poster_grid, poster_html, poster_tile, summary_cards
+from presentation import letterboxd_link, poster_grid, poster_html, poster_tile, summary_cards
 from recommendation_feedback import read_feedback, record_feedback
 from recommendation_ui import watch_options
 from recommendations import based_on_tv, predict_rating, rating_history
@@ -167,8 +167,9 @@ def series_dialog(row):
             status += " · Optional spin-off"
         rating = f'<b>{film["rating"]:g} ★</b>' if film["rating"] is not None else ""
         year = f" ({release[:4]})" if film["released"] else ""
+        link = letterboxd_link(film["id"], escape(film["title"] + year))
         cards.append(poster_tile(film["title"] + year, film.get("poster_path"),
-                                 f'<div class="poster-stats">{escape(status)}{rating}</div>'))
+                                 f'<div class="poster-stats">{escape(status)}{rating}{link}</div>'))
     st.html(poster_grid(cards))
 
 
@@ -188,6 +189,7 @@ def series_card(row, show_next, region, api_key):
         text += f'<strong>{"Earlier film missed" if row.gap else "Up next"}</strong><span>{title}</span>'
         if row.prediction is not None:
             text += f'<span>Predicted rating · <b>{row.prediction:g} ★</b></span>'
+        text += letterboxd_link(movie["id"], title)
         if region:
             options = watch_options(movie["id"], region, api_key, title=title)
     return f'<article class="movie-card series-card"><div class="movie-header">{image}<div>{text}</div></div>{options}</article>'
