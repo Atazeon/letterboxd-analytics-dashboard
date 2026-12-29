@@ -115,3 +115,41 @@ class InsightTests(unittest.TestCase):
         new = dict(old, rated=[film("A", rating=3)], watchlist=[film("C")])
         self.assertEqual(profile_changes(new, old), ["Ratings · 1 changed", "Watchlist · 1 added, 1 removed"])
         self.assertEqual(profile_changes(old, old), [])
+
+
+class PersonalityTests(unittest.TestCase):
+    def setUp(self):
+        self.films = pd.DataFrame({
+            "Name": [f"Film {i}" for i in range(20)], "Rating": [3.5, 4] * 10,
+            "Year": [2000, 2020] * 10, "Runtime": 110, "Genres": ["Drama", "Comedy"] * 10,
+            "Votes": 5000, "Collection": None, "TMDB_Rating": 7.5, "Directors": "{}",
+            "Countries": "US", "Keywords": '["city"]', "Poster_URL": None,
+        })
+
+    def test_balanced_profile_and_sparse_metadata(self):
+        from diary_insights import cinema_personality, compare_ratings, personality_profile
+        for films in (self.films, self.films.assign(Genres=None, Directors=None, Countries=None,
+                                                  Votes=None, TMDB_Rating=None, Runtime=None, Year=None)):
+            identity, axes = personality_profile(films, compare_ratings(films))
+            self.assertEqual(identity[0], "The All-Rounder")
+            self.assertTrue(all(0 <= value <= 1 for _, _, value, _ in axes))
+            self.assertGreaterEqual(len(cinema_personality(films)), 3)
+
+    def test_unrated_views_count_for_director_and_era(self):
+        from diary_insights import compare_ratings, personality_profile
+        self.films.loc[:5, ["Rating", "Directors"]] = [None, '{"1":"Director A"}']
+        identity, axes = personality_profile(self.films, compare_ratings(self.films))
+        self.assertEqual(identity[0], "The Auteur Fan")
+        self.assertIn("6 films", identity[1])
+        self.assertEqual(len(axes), 5)
+
+    def test_grouped_themes_and_distinct_posters(self):
+        from diary_insights import compare_ratings, defining_films
+        self.films.loc[[1, 3, 5], "Keywords"] = ['["time travel"]', '["time loop"]', '["memory loss"]']
+        self.films.loc[[1, 3], "Collection"] = 100
+        self.films.loc[[7, 9], "Collection"] = 200
+        self.assertEqual(taste_dna(self.films), [("time and memory", 3, 3, ["Film 1", "Film 5"])])
+        picks = defining_films(compare_ratings(self.films), {"time and memory"}, {100, "film5"})
+        self.assertEqual(len(picks), 5)
+        self.assertFalse(any(r.Collection == 100 or r.Name == "Film 5" for r in picks))
+        self.assertLessEqual(sum(r.Collection == 200 for r in picks), 1)

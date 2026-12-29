@@ -130,7 +130,7 @@ def enrich_upload(frame, fingerprint, matches, api_key, include_taste):
         st.button("Retry movie details", on_click=state.update, kwargs={"error": ""})
     elif pending and not api_key:
         st.warning("Movie details aren't configured on this app yet. Diary entries, ratings, and viewing trends are still available.")
-    result = frame.copy()
+    result = frame.astype({c: object for c in METADATA_COLUMNS if c in frame and c not in ("Runtime", "TMDB_Rating", "Votes", "Collection")})
     result["Review"] = ""
     for index, row in result.iterrows():
         if pd.isna(row["Year"]):

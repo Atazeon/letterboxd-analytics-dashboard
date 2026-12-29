@@ -72,6 +72,9 @@ class NavigationTests(TestCase):
             return next(c for c in app.get("button_group") if c.key == key)
 
         self.assertEqual([h.value for h in app.tabs[1].subheader], ["Your cinema personality"])
+        self.assertFalse(app.exception)
+        self.assertTrue(any('class="taste-scales"' in h.value for h in app.get("html")))
+        self.assertTrue(any("Films that define you" in m.value for m in app.markdown))
         self.assertFalse(app.tabs[1].expander)
         self.assertFalse(app.dataframe)
         control("taste_view").set_value("Preferences").run()

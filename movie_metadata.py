@@ -241,6 +241,8 @@ def fetch_movie_metadata(title, year, api_key, movie_id=None):
         "Runtime": details.get("runtime") or None,
         "Genres": ", ".join(g["name"] for g in details.get("genres", [])) or None,
         "Poster_URL": f"https://image.tmdb.org/t/p/w500{poster}" if poster else None,
+        "Votes": details.get("vote_count"),
+        "Collection": (details.get("belongs_to_collection") or {}).get("id"),
         "TMDB_Rating": details.get("vote_average"),
         "Language": details.get("original_language"),
     }

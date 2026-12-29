@@ -495,3 +495,32 @@
     outline-offset: 2px;
 }
 .viewing-calendar summary:focus-visible { outline-offset: -3px; }
+
+.taste-profile, .theme-cards section {
+    background: #19232e;
+    border: 1px solid #34485b;
+    border-radius: .75rem;
+    padding: 1rem;
+    overflow-wrap: anywhere;
+}
+.taste-profile h3 { color: #68d7b0; padding: 0 0 .25rem; }
+.taste-scales, .theme-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+    gap: 1rem;
+}
+.taste-scales { margin-top: 1.25rem; }
+.taste-scales > div > div:first-child { display: flex; justify-content: space-between; font-size: .9rem; }
+.taste-scales span { color: #b8c6d4; font-size: .875rem; }
+.taste-track { position: relative; height: .35rem; background: #415267; border-radius: 1rem; margin: .6rem .35rem; }
+.taste-track i {
+    position: absolute;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: .85rem;
+    height: .85rem;
+    border-radius: 50%;
+    background: #68d7b0;
+}
+.theme-cards strong { display: block; color: #68d7b0; }
+.theme-cards .poster-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); margin: .75rem auto 0; max-width: 20rem; }

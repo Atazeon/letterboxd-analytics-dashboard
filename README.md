@@ -97,7 +97,9 @@ Film matching checks the title, original title and alternate names within one ye
 
 **Movie records** lists the longest and oldest films in the selected period. Busiest days and consecutive-day streaks use dated diary entries. All ties are included.
 
-**Taste DNA** compares how often themes appear in films rated 4 stars or higher against all watched films with keyword data. It highlights up to three distinct themes with at least three favorites each. Each card shows how many films with that theme earned 4 stars or more, with two examples that appear only once.
+**Cinema personality** uses the full watched library for viewing habits and at least 10 rated films for scoring patterns. The strongest pattern gives the profile a name. Scales cover release era, TMDB vote counts, genre variety, generosity and rating spread when data is available. Comparisons by genre, decade and runtime account for sample size and rating variation.
+
+**Films that define you** picks up to five films using your ratings, genre preferences, themes and differences from TMDB. **Taste DNA** groups related keywords and looks for themes that appear disproportionately often in films rated at least 4 stars. The two sections avoid repeating examples from the same known franchise.
 
 Select a highlighted date in **Viewing calendar** to see the films you logged. **Biggest rating differences with TMDB** shows your rating, the TMDB average on a five-star scale and the difference below each poster. A positive gap means you rated the film higher.
 
