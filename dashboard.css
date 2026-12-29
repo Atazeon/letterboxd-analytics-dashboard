@@ -573,3 +573,10 @@
 }
 
 .movie-card .explore-genre { color: var(--accent); }
+
+.series-card progress { width: 100%; height: .6rem; accent-color: var(--accent); }
+.series-card b { color: var(--stars); white-space: nowrap; }
+.series-card strong { color: var(--accent); margin-top: .25rem; }
+.series-card details { margin-top: auto; }
+.series-card .movie-header > div { min-width: 0; }
+[role="dialog"] .poster-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 8rem), 1fr)); }

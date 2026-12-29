@@ -402,7 +402,7 @@ if discover.open:
             if seed:
                 st.button("Find similar films", on_click=similar_picks, args=(seed,), width="stretch")
         elif view == "Franchises":
-            render_franchises(profile, context, api_key, feedback_key)
+            render_franchises(profile, context, api_key, feedback_key, df)
         elif view == "Watchlist":
             if not profile["watchlist"]:
                 st.info("Your watchlist is empty.")

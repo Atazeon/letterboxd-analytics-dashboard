@@ -1,127 +1,242 @@
+from dataclasses import dataclass
 from datetime import date
 from html import escape
+from statistics import mean
 
 import streamlit as st
 
-from movie_metadata import MetadataError, parallel_lookup, rated_movie, tmdb_get
-from movie_search import predicted_card
+from movie_metadata import CANDIDATE_FIELDS, MetadataError, film_key, parallel_lookup, rated_movie, tmdb_get
+from presentation import poster_grid, poster_html, poster_tile, summary_cards
 from recommendation_feedback import read_feedback, record_feedback
+from recommendation_ui import watch_options
+from recommendations import based_on_tv, predict_rating, rating_history
 
 
-def franchise_progress(watched, get, today):
+OPTIONAL = {384018: "Hobbs & Shaw", 786892: "Furiosa", 49040: "The Bourne Legacy"}
+SORTS = ["Recommended", "Almost finished", "Recently watched", "Highest rated", "Alphabetical"]
+
+
+@dataclass
+class Series:
+    id: int
+    name: str
+    parts: list
+    total: int
+    remaining: int
+    average: float | None
+    recent: str
+    upcoming: dict | None
+    gap: bool
+    prediction: float | None = None
+
+
+def build_series(collection, seen, today):
+    parts = []
+    included = set()
+    for movie in sorted(collection.get("parts", []), key=lambda m: m.get("release_date") or "9999"):
+        mid = movie.get("id")
+        if not mid or mid in included or not movie.get("title") or movie.get("adult"):
+            continue
+        included.add(mid)
+        released = bool(movie.get("release_date") and movie["release_date"] <= today)
+        optional = mid in OPTIONAL or (movie.get("overview") or "").lower().startswith(
+            ("a spin-off", "spin-off", "a spinoff", "a spin off")
+        )
+        parts.append({**movie, "seen": mid in seen, "rating": seen.get(mid, (None, ""))[0],
+                      "released": released, "optional": optional})
+    main = [p for p in parts if p["released"] and not p["optional"]]
+    watched = [p for p in main if p["seen"]]
+    if not watched or len(main) < 2:
+        return None
+    remaining = [p for p in main if not p["seen"]]
+    ratings = [p["rating"] for p in watched if p["rating"] is not None]
+    latest = max(seen[p["id"]][1] for p in watched)
+    next_part = remaining[0] if remaining else None
+    gap = bool(next_part and next_part["release_date"] < watched[-1]["release_date"])
+    return Series(collection["id"], collection["name"].removesuffix(" Collection"), parts,
+                  len(main), len(remaining), mean(ratings) if ratings else None, latest, next_part, gap)
+
+
+def franchise_progress(profile, get, today, dates):
     def resolve(film):
         try:
-            movie = rated_movie(film["title"], film["year"], get, film.get("tmdb_id"))
-            return movie.get("id"), movie.get("belongs_to_collection")
+            return rated_movie(film["title"], film["year"], get, film.get("tmdb_id"))
         except MetadataError:
-            return None, None
+            return {}
 
-    seen, collections = set(), set()
-    missing = 0
-    for movie_id, collection in parallel_lookup(resolve, watched):
-        if movie_id:
-            seen.add(movie_id)
-        else:
-            missing += 1
-        if collection:
-            collections.add(collection["id"])
-
-    def lookup(key):
+    def lookup(path, **params):
         try:
-            return get(f"collection/{key}")
+            return get(path, **params)
         except MetadataError:
             return None
 
-    results = []
-    for collection in parallel_lookup(lookup, sorted(collections)):
-        if not collection:
+    ratings = {film_key(f["title"], f["year"]): f["rating"] for f in profile["rated"]}
+    watched = profile["watched"]
+    seen, rated, collections = {}, {}, set()
+    missing = 0
+    for film, movie in zip(watched, parallel_lookup(resolve, watched)):
+        if not movie.get("id"):
             missing += 1
             continue
-        parts = sorted((m for m in collection["parts"] if m.get("release_date") and m["release_date"] <= today),
-                       key=lambda m: m["release_date"])
-        if len(parts) < 2:
-            continue
-        remaining = [m["id"] for m in parts if m["id"] not in seen]
-        if len(remaining) < len(parts):
-            results.append((collection["id"], collection["name"].removesuffix(" Collection"), len(parts), remaining))
-    return sorted(results, key=lambda row: row[1]), missing
+        mid = movie["id"]
+        key = film_key(film["title"], film["year"])
+        score = ratings.get(key)
+        seen[mid] = (score, dates.get(key, ""))
+        if score is not None:
+            rated[mid] = (movie, score)
+        if movie.get("belongs_to_collection"):
+            collections.add(movie["belongs_to_collection"]["id"])
+
+    rows = []
+    for data in parallel_lookup(lambda key: lookup(f"collection/{key}"), sorted(collections)):
+        if not data:
+            missing += 1
+        elif row := build_series(data, seen, today):
+            rows.append(row)
+
+    history = rating_history(rated.values())
+    active = [row for row in rows if row.upcoming]
+
+    def details(row):
+        return lookup(f"movie/{row.upcoming['id']}", append_to_response=CANDIDATE_FIELDS)
+
+    for row, movie in zip(active, parallel_lookup(details, active)):
+        if not movie:
+            row.upcoming = None
+            missing += 1
+        elif based_on_tv(movie):
+            row.upcoming = None
+        elif history:
+            row.prediction = predict_rating(movie, history).stars
+    return rows, missing
 
 
-def load_franchises(profile, context, api_key):
+def load_franchises(profile, context, api_key, diary):
     if not api_key or not profile["watched"]:
         st.caption("A watched film and TMDB access are needed to find series.")
         return []
+    today = date.today().isoformat()
     cached = st.session_state.get("franchise_progress")
-    if not cached or cached[0] != context:
-        if not st.button("Find my franchises", type="primary", width="stretch", key=f"track_{context}"):
-            return []
-        with st.spinner("Checking watched films and series…", show_time=True):
-            rows, missing = franchise_progress(profile["watched"], lambda path, **kw: tmdb_get(path, api_key, **kw),
-                                                date.today().isoformat())
-            st.session_state["franchise_progress"] = (context, rows, missing)
-    _, rows, missing = st.session_state["franchise_progress"]
+    if not cached or cached[:2] != (context, today):
+        dates = {}
+        for title, year, day in diary[["Name", "Year", "Watched Date"]].dropna().itertuples(index=False, name=None):
+            key = film_key(title, int(year))
+            dates[key] = max(dates.get(key, ""), day.date().isoformat())
+        with st.spinner("Finding your franchises…"):
+            rows, missing = franchise_progress(profile, lambda path, **kw: tmdb_get(path, api_key, **kw), today, dates)
+        cached = st.session_state["franchise_progress"] = (context, today, rows, missing)
+    _, _, rows, missing = cached
     if missing:
-        st.caption(f"Missing film or series details for {missing} lookups. Progress may be incomplete.")
-        if st.button("Retry franchise lookup"):
-            del st.session_state["franchise_progress"]
-            st.rerun()
+        st.caption("Some films couldn’t be matched. Progress may be incomplete.")
+        st.button("Retry franchise lookup", on_click=st.session_state.pop, args=("franchise_progress", None))
     if not rows:
         st.info("No series with multiple released films found.")
-        return []
     return rows
 
 
-def render_franchises(profile, context, api_key, profile_key):
+def sort_series(rows, order):
+    def value(row):
+        average = row.average or 0
+        if order == "Almost finished":
+            return -row.remaining
+        if order == "Recently watched":
+            return row.recent
+        if order == "Highest rated":
+            return average
+        if order == "Recommended":
+            scores = [s for s in (row.average, row.prediction) if s is not None]
+            return mean(scores) if scores else 0
+        return 0
+
+    return sorted(sorted(rows, key=lambda r: r.name.casefold()), key=value, reverse=True)
+
+
+@st.dialog("All films", width="large")
+def series_dialog(row):
+    st.subheader(row.name, anchor=False)
+    cards = []
+    for film in row.parts:
+        release = film.get("release_date")
+        if film["seen"]:
+            status = "Watched"
+        elif not film["released"]:
+            status = f"Upcoming · {release}" if release else "Release date unknown"
+        else:
+            status = "Unwatched"
+        if film["optional"]:
+            status += " · Optional spin-off"
+        rating = f'<b>{film["rating"]:g} ★</b>' if film["rating"] is not None else ""
+        year = f" ({release[:4]})" if film["released"] else ""
+        cards.append(poster_tile(film["title"] + year, film.get("poster_path"),
+                                 f'<div class="poster-stats">{escape(status)}{rating}</div>'))
+    st.html(poster_grid(cards))
+
+
+def series_card(row, show_next, region, api_key):
+    count = row.total - row.remaining
+    movie = row.upcoming if show_next else None
+    cover = movie or next(p for p in row.parts if p["seen"] and not p["optional"])
+    poster = cover.get("poster_path")
+    image = poster_html(f"https://image.tmdb.org/t/p/w342{poster}" if poster else None, "movie-poster")
+    text = f'<h3>{escape(row.name)}</h3><span>{count} of {row.total} watched · {count/row.total:.0%}</span>'
+    text += f'<progress value="{count}" max="{row.total}" aria-label="Franchise progress"></progress>'
+    if row.average is not None:
+        text += f'<span>Your average · <b>{row.average:.2f} ★</b></span>'
+    options = ""
+    if movie:
+        title = f'{escape(movie["title"])} ({movie["release_date"][:4]})'
+        text += f'<strong>{"Earlier film missed" if row.gap else "Up next"}</strong><span>{title}</span>'
+        if row.prediction is not None:
+            text += f'<span>Predicted rating · <b>{row.prediction:g} ★</b></span>'
+        if region:
+            options = watch_options(movie["id"], region, api_key, title=title)
+    return f'<article class="movie-card series-card"><div class="movie-header">{image}<div>{text}</div></div>{options}</article>'
+
+
+def render_franchises(profile, context, api_key, profile_key, diary):
     st.subheader("Franchise tracker", anchor=False)
-    st.caption("Abandoned series stay hidden on this device until you resume them.")
-    rows = load_franchises(profile, context, api_key)
+    rows = load_franchises(profile, context, api_key, diary)
     if not rows:
         return
     key = "series-" + profile_key
-    abandoned = read_feedback(key)
-    groups = {"Started": [], "Completed": [], "Abandoned": []}
+    hidden = read_feedback(key)
+    dismissed = read_feedback(profile_key)
+    groups = {"In progress": [], "Completed": [], "Hidden": []}
     for row in rows:
-        category = "Completed" if not row[3] else "Abandoned" if row[0] in abandoned else "Started"
+        category = "Hidden" if row.id in hidden else "In progress" if row.remaining else "Completed"
         groups[category].append(row)
-    category = st.segmented_control("Series status", list(groups), format_func=lambda name: f"{name} · {len(groups[name])}",
-                                    default=next(name for name in groups if groups[name]), required=True, key=f"series_{context}")
-    if not groups[category]:
-        st.caption("No series in this group.")
-    for identifier, name, count, remaining in groups[category]:
-        with st.container(border=True):
-            info, action = st.columns([3, 1])
-            info.html(f"<strong>{escape(name)}</strong> · {count - len(remaining)} of {count}")
-            if remaining:
-                info.progress((count - len(remaining)) / count)
-                restore = identifier in abandoned
-                action.button("Resume" if restore else "Abandon", key=f"status_{identifier}",
-                              on_click=record_feedback, args=(key, identifier, None if restore else "abandoned"))
-
-    render_continue_watching(profile, context, api_key, rows, abandoned, read_feedback(profile_key))
-
-
-def render_continue_watching(profile, context, api_key, rows, abandoned, dismissed):
-    st.subheader("Continue watching", anchor=False)
-    picks = [(name, remaining[0]) for identifier, name, _, remaining in rows
-             if remaining and identifier not in abandoned and remaining[0] not in dismissed]
-    if not picks:
-        st.caption("No unfinished series with a new pick right now.")
+    active = groups["In progress"]
+    summary = {"In progress": len(active), "Completed": len(groups["Completed"]),
+               "Films remaining": sum(row.remaining for row in active)}
+    st.html(summary_cards([f"<section>{label}<strong>{count}</strong></section>" for label, count in summary.items()],
+                          "world-highlights"))
+    status_key = f"series_{context}"
+    st.session_state.setdefault(status_key, next(name for name in groups if groups[name]))
+    status = st.segmented_control("Series status", list(groups), format_func=lambda name: f"{name} · {len(groups[name])}",
+                                  required=True,
+                                  label_visibility="collapsed", width="stretch", key=status_key)
+    if not groups[status]:
+        st.caption("No franchises in this group.")
         return
-
-    def get(path, **params):
-        return tmdb_get(path, api_key, **params)
-
-    limit_key = f"series_limit_{context}"
-    limit = st.session_state.get(limit_key, 4)
-    cards = []
-    for name, movie_id in picks[:limit]:
-        try:
-            card, _ = predicted_card(movie_id, profile, context, api_key, get, series=name)
-            cards.append(card)
-        except MetadataError:
-            st.caption(f"Couldn’t load the next film in {name}.")
-    if cards:
-        st.html('<div class="movie-card-grid">' + "".join(cards) + "</div>")
-    if limit < len(picks) and st.button("Show more series", width="stretch"):
-        st.session_state[limit_key] = limit + 4
-        st.rerun()
+    sorts = SORTS if status == "In progress" else SORTS[2:]
+    order = st.selectbox("Sort by", sorts, key=f"series_sort_{context}_{status}", width=240)
+    ordered = sort_series(groups[status], order)
+    region = st.session_state.get("recommendation_watch_region") or st.session_state.get("preferred_streaming", {}).get("region")
+    limit_key = f"series_limit_{context}_{status}"
+    limit = st.session_state.get(limit_key, 6)
+    for i in range(0, min(limit, len(ordered)), 2):
+        with st.container(key=f"feedback_row_series_{i}"):
+            for column, row in zip(st.columns(2), ordered[i:i+2]):
+                with column:
+                    show = status == "In progress" and row.upcoming and row.upcoming["id"] not in dismissed
+                    st.html(series_card(row, show, region, api_key))
+                    view, toggle = st.columns(2)
+                    if view.button("View all films", key=f"view_films_{row.id}", width="stretch"):
+                        series_dialog(row)
+                    toggle.button("Unhide" if status == "Hidden" else "Hide franchise", key=f"status_{row.id}",
+                                  width="stretch", on_click=record_feedback,
+                                  args=(key, row.id, None if status == "Hidden" else "hidden"))
+    if limit < len(ordered):
+        if st.button("Show more franchises", width="stretch"):
+            st.session_state[limit_key] = limit + 6
+            st.rerun()

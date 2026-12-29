@@ -26,14 +26,12 @@ def movie_label(movie):
     return f"{label} · {movie['runtime']} min" if movie.get("runtime") else label
 
 
-def predicted_card(movie_id, profile, context, api_key, get, series=None):
+def predicted_card(movie_id, profile, context, api_key, get):
     movie = get(f"movie/{movie_id}", append_to_response="credits,alternative_titles,keywords,release_dates")
     history = prediction_history(profile, context, get)
     prediction = predict_rating(movie, history)
     reasons = prediction.reasons
-    if series:
-        reasons = [f"Next in {series}."]
-    elif movie_id not in history:
+    if movie_id not in history:
         if watched_movie(movie, watched_index(profile["watched"])):
             reasons.insert(0, "Already watched.")
         elif watched_movie(movie, watched_index(profile["watchlist"])):

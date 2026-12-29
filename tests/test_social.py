@@ -5,7 +5,7 @@ from unittest.mock import patch
 from PIL import Image
 from streamlit.testing.v1 import AppTest
 
-from franchise_tracker import franchise_progress
+from franchise_tracker import build_series, franchise_progress, series_card, sort_series
 from wrapped_story import story_png
 
 
@@ -27,55 +27,99 @@ class SocialTests(TestCase):
         self.assertEqual(named.crop(header).tobytes(), anonymous.crop(header).tobytes())
         self.assertNotEqual(named.tobytes(), anonymous.tobytes())
 
-    def test_series_uses_every_watched_film_and_excludes_future_parts(self):
+    def collection(self, identifier=10):
+        return {"id": identifier, "name": "Example Collection", "parts": [
+            {"id": i, "title": f"Part {i}", "release_date": f"202{i}-01-01",
+             "poster_path": f"/{i}.jpg"} for i in (3, 1, 2)
+        ]}
+
+    def test_series_tracks_all_watched_but_only_uses_real_diary_dates(self):
         def get(path, **params):
             if path.startswith("movie/"):
-                return {"id": int(path.split("/")[1]), "belongs_to_collection": {"id": 10}}
-            return {"id": 10, "name": "Example Collection", "parts": [
-                {"id": i, "title": str(i), "release_date": f"202{i}-01-01"} for i in range(1, 4)
-            ]}
+                mid = int(path.split("/")[1])
+                return {"id": mid, "title": f"Part {mid}", "belongs_to_collection": {"id": 10},
+                        "genres": [{"id": 1, "name": "Adventure"}]}
+            return self.collection()
         watched = [{"title": str(i), "year": 2020+i, "tmdb_id": i} for i in (1, 2)]
-        self.assertEqual(franchise_progress(watched, get, "2022-12-01"), ([(10, "Example", 2, [])], 0))
-        self.assertEqual(franchise_progress(watched, get, "2023-02-01")[0][0][3], [3])
+        profile = {"watched": watched, "rated": [dict(watched[0], rating=4)]}
+        rows, missing = franchise_progress(profile, get, "2022-12-01", {"1:2021": "2022-01-01"})
+        self.assertEqual(missing, 0)
+        series = rows[0]
+        self.assertEqual((series.total, series.remaining, series.average), (2, 0, 4))
+        self.assertEqual(series.recent, "2022-01-01")
+        self.assertIsNone(series.upcoming)
+        rows, _ = franchise_progress(profile, get, "2023-02-01", {})
+        self.assertEqual(rows[0].upcoming["id"], 3)
+        self.assertIsNotNone(rows[0].prediction)
+        self.assertEqual(rows[0].recent, "")
+
+    def test_matched_original_is_not_suggested_again(self):
+        films = [{"title": f"Part {i}", "year": 2020+i} for i in (1, 2)]
+        def resolve(title, year, *args):
+            return {"id": year - 2020, "belongs_to_collection": {"id": 10},
+                    "review_reason": "Multiple candidates" if year == 2021 else ""}
+
+        with patch("franchise_tracker.rated_movie", side_effect=resolve):
+            rows, missing = franchise_progress({"watched": films, "rated": []},
+                                               lambda path: self.collection(), "2022-12-01", {})
+        self.assertEqual((missing, rows[0].remaining), (0, 0))
+
+    def test_gaps_optional_and_duplicate_parts(self):
+        data = self.collection()
+        data["parts"].extend([data["parts"][0], {"id": 384018, "title": "Hobbs & Shaw", "release_date": "2019-08-02"},
+                              {"id": 5, "title": "Future", "release_date": ""}])
+        series = build_series(data, {2: (4, "")}, "2025-01-01")
+        self.assertEqual((series.total, series.remaining, len(series.parts)), (3, 2, 5))
+        self.assertTrue(series.gap)
+        self.assertEqual(series.upcoming["id"], 1)
+        self.assertIn("Earlier film missed", series_card(series, True, None, None))
+        self.assertNotIn("Part 1", series_card(series, False, None, None))
+        self.assertIsNone(build_series(data, {99: (5, "")}, "2025-01-01"))
+
+    def test_series_ordering(self):
+        first = build_series(self.collection(), {1: (3, "2024-01-01")}, "2025-01-01")
+        second = build_series(self.collection(20), {1: (4, ""), 2: (5, "")}, "2025-01-01")
+        first.prediction, second.prediction = 5, 2
+        second.name = "Another"
+        for order, expected in [("Recommended", first), ("Recently watched", first), ("Almost finished", second),
+                                ("Highest rated", second), ("Alphabetical", second)]:
+            self.assertIs(sort_series([first, second], order)[0], expected)
 
     def test_story_dialog_and_series_controls(self):
         self.enterContext(patch("wrapped_story.poster", return_value=None))
         self.enterContext(patch("diary_insights.favorite_details", return_value=[]))
         self.enterContext(patch.dict("os.environ", {"TMDB_API_KEY": "test"}))
-        self.enterContext(patch("franchise_tracker.franchise_progress", return_value=(
-            [(1, "First", 2, [22]), (2, "Complete", 2, [])], 0)))
+        first = build_series(self.collection(), {1: (4, "")}, "2022-12-01")
+        complete = build_series(self.collection(20), {1: (4, ""), 2: (5, "")}, "2022-12-01")
+        complete.name = "Complete"
+        track = self.enterContext(patch("franchise_tracker.franchise_progress", return_value=([first, complete], 0)))
         app = AppTest.from_file("../dashboard.py", default_timeout=10).run()
+
         def click(label):
             next(b for b in app.button if b.label == label).click().run()
             self.assertFalse(app.exception)
+
+        def cards():
+            return "".join(h.value for h in app.get("html") if "movie-card series-card" in h.value)
+
         click("Try Atazeon’s example")
         click("Create a Story")
         self.assertTrue(app.get("download_button"))
         self.assertFalse(app.checkbox(key="story_username_Atazeon").value)
         self.enterContext(patch("recommendation_ui.tmdb_get", return_value={}))
-        card = self.enterContext(patch("franchise_tracker.predicted_card", return_value=("<p>Next film</p>", 4)))
         app.session_state["dashboard_tabs"] = "Discover"
         app.run()
-        card.assert_not_called()
+        track.assert_not_called()
         next(c for c in app.get("button_group") if c.key == "discover_view").set_value("Franchises").run()
-        click("Find my franchises")
-        card.assert_called_once()
-        click("Abandon")
-        app.get("button_group")[-1].set_value("Abandoned").run()
-        card.reset_mock()
-        click("Resume")
-        card.assert_called_once()
-        self.assertEqual(card.call_args.args[0], 22)
-        self.assertEqual(card.call_args.kwargs["series"], "First")
-
-    def test_continue_watching_skips_hidden_and_abandoned_series(self):
-        def render():
-            from franchise_tracker import render_continue_watching
-            rows = [(1, "Abandoned", 2, [11]), (2, "Hidden", 3, [21, 22]), (3, "Active", 3, [31, 32])]
-            render_continue_watching({"watched": [1]}, "example", "test", rows, {1}, {21})
-
-        card = self.enterContext(patch("franchise_tracker.predicted_card", return_value=("<p>Film</p>", 4)))
-        app = AppTest.from_function(render).run()
-        self.assertFalse(app.exception)
-        card.assert_called_once()
-        self.assertEqual(card.call_args.args[0], 31)
+        self.assertIn("Up next", cards())
+        click("View all films")
+        self.assertTrue(any("Upcoming" in h.value and "4 ★" in h.value for h in app.get("html")))
+        click("Hide franchise")
+        app.get("button_group")[-1].set_value("Hidden").run()
+        self.assertIn("Example", cards())
+        self.assertNotIn("Up next", cards())
+        click("Unhide")
+        app.get("button_group")[-1].set_value("Completed").run()
+        self.assertIn("Complete", cards())
+        self.assertNotIn("Up next", cards())
+        track.assert_called_once()
