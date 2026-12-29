@@ -225,6 +225,7 @@ def rated_movie(title, year, get, movie_id=None):
         return {}
 
 
+@cached(TTLCache(maxsize=4096, ttl=86400), condition=Condition())
 def fetch_movie_metadata(title, year, api_key, movie_id=None):
     details = rated_movie(title, year, lambda path, **params: tmdb_get(path, api_key, **params), movie_id)
     if not details:
@@ -232,6 +233,9 @@ def fetch_movie_metadata(title, year, api_key, movie_id=None):
     poster = details.get("poster_path")
     return {
         "Review": details["review_reason"],
+        "TMDB_ID": details.get("id"),
+        "Release": details.get("release_date"),
+        "Popularity": details.get("popularity"),
         "Directors": json.dumps({str(p["id"]): p["name"] for p in details.get("credits", {}).get("crew", [])
                                  if p.get("job") == "Director" and p.get("id")}, ensure_ascii=False),
         "Actors": json.dumps({str(p["id"]): p["name"] for p in details.get("credits", {}).get("cast", [])

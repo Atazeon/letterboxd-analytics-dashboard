@@ -11,7 +11,7 @@ import streamlit as st
 from wrapped_story import personality_preview
 from world_cinema import show_blind_spots, favorite_posters, rated_tile
 from presentation import film_url, poster_grid, poster_tile, summary_cards
-from movie_metadata import title_key, MetadataError, parallel_lookup, rated_movie, tmdb_get
+from movie_metadata import film_key, title_key, MetadataError, parallel_lookup, rated_movie, tmdb_get
 
 
 def compare_ratings(frame):
@@ -182,13 +182,14 @@ def movie_records(films, diary):
 
 
 def render_movie_records(films, diary):
-    records = movie_records(films, diary)
+    records = cached_movie_records(films, diary)
     if records:
         cards = (f"<section><strong>{label}</strong><b>{value}</b><div>{'<br>'.join(map(escape, ties))}</div></section>"
                  for label, value, ties in records)
         st.html(summary_cards(cards, "movie-records"))
 
 
+@st.fragment
 def render_calendar(frame):
     years = sorted(frame["Watched Date"].dropna().dt.year.unique(), reverse=True)
     with st.container(horizontal=True, vertical_alignment="center"):
@@ -197,7 +198,7 @@ def render_calendar(frame):
                             label_visibility="collapsed") if len(years) > 1 else years[0]
         if len(years) == 1:
             st.caption(str(year))
-    st.html(calendar_html(frame, int(year)))
+    st.html(cached_calendar_html(frame, int(year)))
 
 
 def hidden_gems(favorites, trending=(), today=None):
@@ -214,8 +215,17 @@ def hidden_gems(favorites, trending=(), today=None):
     )
 
 
-def favorite_details(rated, api_key):
+def favorite_details(rated, api_key, films=None):
+    known = {}
+    if films is not None and "TMDB_ID" in films:
+        for row in films.dropna(subset=["TMDB_ID", "Year", "Release", "Popularity", "Votes"]).itertuples():
+            known[film_key(row.Name, row.Year)] = dict(id=int(row.TMDB_ID), release_date=row.Release,
+                popularity=row.Popularity, vote_count=row.Votes, poster_path=row.Poster_URL if pd.notna(row.Poster_URL) else None)
+
     def lookup(film):
+        found = known.get(film_key(film["title"], film["year"]))
+        if found and (not film.get("tmdb_id") or film["tmdb_id"] == found["id"]):
+            return found
         return rated_movie(film["title"], film["year"], lambda path, **params: tmdb_get(path, api_key, **params), film.get("tmdb_id"))
 
     favorites = [film for film in rated if film["rating"] >= 4]
@@ -244,10 +254,14 @@ def language_name(code):
     return language.name if language else code.upper()
 
 
-def preference_stats(films, labels, metric):
+def group_counts(films, labels):
     ratings = films["Rating"].reindex(labels.index)
     stats = ratings.groupby(labels, observed=True).agg(Films="size", Rated="count", Average="mean")
     stats["Favorites"] = ratings.ge(4).groupby(labels, observed=True).sum()
+    return stats
+
+
+def preference_stats(stats, metric):
     if metric == "Average":
         stats = stats[stats.Rated >= 3]
     elif metric == "Favorites":
@@ -255,14 +269,21 @@ def preference_stats(films, labels, metric):
     return stats.sort_values([metric, "Rated"], ascending=False, kind="stable")
 
 
-def render_taste(films, order):
-    films = films.reset_index(drop=True)
+def breakdown(films):
+    languages = films["Language"].dropna().replace(["", "xx", "und"], pd.NA).dropna().map(language_name)
+    return [(kind, labels, group_counts(films, labels))
+            for kind, labels in [*preference_groups(films), ("Language", languages)]]
+
+
+@st.fragment
+def render_taste(films, groups):
+    order = st.selectbox("Compare by", ["Most watched", "Highest rated", "Most favorites"],
+                         key="taste_metric", width=200)
     metrics = {"Most watched": "Films", "Highest rated": "Average", "Most favorites": "Favorites"}
     metric = metrics[order]
-    languages = films["Language"].dropna().replace(["", "xx", "und"], pd.NA).dropna().map(language_name)
     shown = False
-    for kind, labels in [*preference_groups(films), ("Language", languages)]:
-        stats = preference_stats(films, labels, metric)
+    for kind, labels, counts in groups:
+        stats = preference_stats(counts, metric)
         if stats.empty:
             continue
         shown = True
@@ -341,16 +362,19 @@ def runtime_band(minutes):
     return "120–149 min" if minutes < 150 else "150+ min"
 
 
-def favorites_by_category(rated):
+def favorites_by_category(rated, groups=None):
     preferences = {}
-    for kind, labels in preference_groups(rated):
-        stats = rated["Rating"].reindex(labels.index).groupby(labels, observed=True).agg(["mean", "size"])
-        stats = stats[stats["size"] >= 3].copy()
+    if groups is None:
+        groups = [(kind, labels, group_counts(rated, labels)) for kind, labels in preference_groups(rated)]
+    for kind, _, counts in groups:
+        if kind == "Language":
+            continue
+        stats = counts[counts.Rated >= 3]
         if stats.empty:
             continue
-        stats["score"] = (stats["mean"] * stats["size"] + 5 * rated["Rating"].mean()) / (stats["size"] + 5)
-        best = stats.sort_values(["score", "size"], ascending=False).iloc[0]
-        preferences[kind] = (str(best.name), best["mean"], int(best["size"]))
+        scores = (stats.Average * stats.Rated + 5 * rated["Rating"].mean()) / (stats.Rated + 5)
+        best = stats.assign(score=scores).sort_values(["score", "Rated"], ascending=False).iloc[0]
+        preferences[kind] = (str(best.name), best.Average, int(best.Rated))
     return preferences
 
 
@@ -528,13 +552,20 @@ def signature_films(rated, preferences, patterns):
     return picks
 
 
-def render_cinema_personality(films, profile, api_key, feedback_key, username):
+@st.cache_resource(scope="session", max_entries=1, ttl=3600, show_spinner=False)
+def signature_summary(films, rated, _groups):
+    preferences = favorites_by_category(rated, _groups)
+    patterns = favorite_themes(films)
+    return preferences, patterns, signature_films(rated, preferences, patterns)
+
+
+def render_cinema_personality(films, profile, api_key, feedback_key, username, groups=None):
     st.subheader("Your cinema personality", anchor=False)
-    rated = compare_ratings(films)
+    rated = cached_compare_ratings(films)
     if len(rated) < 10:
         st.caption("Rate at least 10 different films to see patterns in your ratings.")
         return
-    (identity, reason), axes = personality_profile(films, rated)
+    (identity, reason), axes = cached_personality_profile(films, rated)
     scales = "".join(
         f'<div><div><strong>{left}</strong><strong>{right}</strong></div>'
         f'<div class="taste-track"><i style="left:{value:.1%}"></i></div><span>{detail}</span></div>'
@@ -543,15 +574,13 @@ def render_cinema_personality(films, profile, api_key, feedback_key, username):
     st.html(f'<section class="taste-profile"><h3>{identity}</h3>{escape(reason)}'
             f'<div class="taste-scales">{scales}</div></section>')
 
-    preferences = favorites_by_category(rated)
+    preferences, patterns, picks = signature_summary(films, rated, groups)
     if preferences:
         st.subheader("What you love", anchor=False, help="At least three ratings per group. Larger samples carry more weight.")
         cards = [f'<section>{kind}<strong>{escape(name)}</strong><b>{average:.2f} ★</b> · {count} films</section>'
                  for kind, (name, average, count) in preferences.items()]
         st.html(summary_cards(cards, "taste-favorites"))
 
-    patterns = favorite_themes(films)
-    picks = signature_films(rated, preferences, patterns)
     if picks:
         st.subheader("Your signature films", anchor=False)
         st.html(poster_grid([rated_tile(row, reason) for row, reason in picks], ranked=True))
@@ -569,7 +598,7 @@ def render_cinema_personality(films, profile, api_key, feedback_key, username):
         personality_preview(identity, preferences, picks, patterns, username)
 
 
-def load_favorites(profile, context, api_key):
+def load_favorites(profile, context, api_key, films):
     if not api_key:
         st.info("Movie details are unavailable right now.")
         return
@@ -577,7 +606,7 @@ def load_favorites(profile, context, api_key):
     if not saved or saved[0] != context:
         try:
             with st.spinner("Looking up your highest-rated films…"):
-                saved = (context, favorite_details(profile["rated"], api_key))
+                saved = (context, favorite_details(profile["rated"], api_key, films))
                 st.session_state["favorite_details"] = saved
         except MetadataError as error:
             st.warning(str(error))
@@ -591,9 +620,9 @@ def load_favorites(profile, context, api_key):
 def render_evolution(diary, films, profile, context, api_key):
     render_timeline(diary)
     st.subheader("Biggest rating differences with TMDB", anchor=False)
-    render_gaps(compare_ratings(films))
+    render_gaps(cached_compare_ratings(films))
     st.subheader("Hidden gems", anchor=False)
-    favorites = load_favorites(profile, context, api_key)
+    favorites = load_favorites(profile, context, api_key, films)
     if favorites:
         render_gems(favorites, api_key)
 
@@ -635,6 +664,7 @@ def taste_timeline(rows):
     return f'<div class="taste-timeline" tabindex="0" role="region" aria-label="Taste over time">{"".join(cards)}</div>'
 
 
+@st.fragment
 def render_timeline(diary):
     dates = diary["Watched Date"].dropna()
     st.subheader("Taste over time", anchor=False)
@@ -648,4 +678,12 @@ def render_timeline(diary):
         st.session_state.setdefault("taste_period", default)
         default = st.selectbox("Group viewings by", periods, width=150, key="taste_period",
                                        label_visibility="collapsed")
-    st.html(taste_timeline(taste_periods(diary, options[default])))
+    st.html(taste_timeline(cached_taste_periods(diary, options[default])))
+
+
+cache_analysis = st.cache_data(scope="session", max_entries=3, show_spinner=False)
+cached_compare_ratings = cache_analysis(compare_ratings)
+cached_calendar_html = cache_analysis(calendar_html)
+cached_movie_records = cache_analysis(movie_records)
+cached_personality_profile = cache_analysis(personality_profile)
+cached_taste_periods = cache_analysis(taste_periods)

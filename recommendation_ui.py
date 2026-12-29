@@ -1,7 +1,9 @@
 from collections import Counter
+from datetime import date
 from html import escape
 from random import randrange
 
+from cachetools import TTLCache
 import requests
 import streamlit as st
 
@@ -10,6 +12,7 @@ from recommendation_feedback import clear_feedback, record_feedback
 from recommendations import AGE_RATINGS, MOODS, confidence, matched_films, predict_rating, rank_watchlist, rating_history, matches_mood, movie_age_rating, random_watchlist_pick, franchise_note, recommend, recommendation_batch, watched_index
 from presentation import film_url, poster_grid, poster_limit, poster_html, poster_tile
 from streaming_preferences import remember_streaming
+from saved_profile_ui import saved_result
 
 
 def region_from_location(location, names):
@@ -274,6 +277,13 @@ def mood_filter(key):
     return None if choice == "Any mood" else choice
 
 
+def pool_cache(state, key):
+    cache = state.setdefault(key, {})
+    if "shared" not in cache:
+        cache["shared"] = st.session_state.setdefault("shared_tastes", TTLCache(maxsize=6, ttl=3600))
+    return cache
+
+
 def lookup_button(label, cache, settings):
     if cache.get("failed") == settings:
         st.warning(cache["error"])
@@ -352,13 +362,21 @@ def render_watchlist_ranking(profile, context, api_key, streaming=(None, (), Fal
     def get(path, **params):
         return tmdb_get(path, api_key, **params)
 
+    key = (context, date.today())
     saved = st.session_state.get("watchlist_ranking")
-    if not saved or saved[0] != context:
+    if not saved or saved[0] != key:
         try:
-            history = prediction_history(profile, context, get)
-            with st.spinner("Ranking your watchlist…", show_time=True):
-                saved = (context, rank_watchlist(watchlist, history, get))
-                st.session_state["watchlist_ranking"] = saved
+            rows = saved_result("watchlist")
+            if rows is None:
+                history = prediction_history(profile, context, get)
+                with st.spinner("Ranking your watchlist…", show_time=True):
+                    rows = rank_watchlist(watchlist, history, get)
+                if not any(row.get("retry") for row in rows):
+                    saved_result("watchlist", rows)
+            else:
+                for row in rows:
+                    row["key"] = tuple(row["key"])
+            saved = st.session_state["watchlist_ranking"] = (key, rows)
         except MetadataError:
             st.warning("Couldn’t load your ratings. Try again in a moment.")
             st.button("Retry watchlist lookup")
@@ -367,7 +385,10 @@ def render_watchlist_ranking(profile, context, api_key, streaming=(None, (), Fal
     failed = [row["retry"] for row in rows if row.get("retry")]
     if failed and st.button("Retry watchlist lookup"):
         history = prediction_history(profile, context, get)
-        st.session_state["watchlist_ranking"] = (context, rank_watchlist(failed, history, get, rows))
+        rows = rank_watchlist(failed, history, get, rows)
+        st.session_state["watchlist_ranking"] = (key, rows)
+        if not any(row.get("retry") for row in rows):
+            saved_result("watchlist", rows)
         st.rerun()
     region, services, free = streaming
     if region:
@@ -436,6 +457,11 @@ def render_watchlist(profile, context, api_key, dismissed):
                  help="Ranked by predicted rating. Ranges indicate fewer than five related ratings. Unscored films appear last.")
     streaming = streaming_filters(api_key, "recommendation_watch_region")
     render_watchlist_ranking(profile, context, api_key, streaming)
+    random_pick_controls(profile, context, api_key, dismissed, streaming)
+
+
+@st.fragment
+def random_pick_controls(profile, context, api_key, dismissed, streaming):
     region, services, free = streaming
     st.subheader("Random watchlist pick", anchor=False)
     with st.container(border=True):
@@ -491,7 +517,7 @@ def render_recommendations(profile, context, api_key, feedback_key, dismissed, s
         exclude_watchlist = bool(profile["watchlist"]) and watchlist_filter == "Exclude watchlist films"
         allow_rewatches = not similar and st.checkbox("Allow rewatches", key=f"filter_rewatch_{context}")
         settings = (context, age_rating, mood, watchlist_filter, allow_rewatches, region, services, include_free, similar)
-        cache = st.session_state.setdefault("recommendation_cache", {})
+        cache = pool_cache(st.session_state, "recommendation_cache")
         submitted = lookup_button("Show similar films" if similar else "Find recommendations", cache, settings)
     result_key = "similar_results" if similar else "recommendations"
     if submitted:

@@ -239,6 +239,16 @@ class PairingTests(unittest.TestCase):
             card_predict.assert_not_called()
             get.assert_not_called()
 
+    def test_new_groups_reuse_only_unchanged_ratings(self):
+        import recommendations
+        shared = {}
+        with patch("recommendations.build_taste", wraps=recommendations.build_taste) as build:
+            self.results(cache={"shared": shared})
+            self.assertEqual(build.call_count, 2)
+            self.profiles[1]["rated"][0]["rating"] = 4
+            self.results(cache={"shared": shared})
+            self.assertEqual(build.call_count, 3)
+
     def test_filter_region_and_profile_changes_invalidate_cached_work(self):
         self.catalog[5]["watch/providers"] = {"results": {"US": {"link": "us"}, "CA": {"link": "ca"}}}
         cache = {}

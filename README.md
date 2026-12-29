@@ -156,6 +156,14 @@ For Streamlit Community Cloud, use `dashboard.py` as the entry point and configu
 
 To refresh the bundled example, replace `diary.csv` and `example-export.zip` with matching data, then run `python api_test.py` to regenerate `final_enriched_diary.csv` and `example-watched.csv`.
 
+### Performance
+
+The app reuses saved profiles for up to 30 seconds per server. Saves, corrections, email changes, undo and deletion clear that server’s copy immediately. A profile change on a different server may take up to 30 seconds to appear. The app checks permissions again when you make changes.
+
+Opening Watchlist or Franchises can save the results alongside a saved profile in PostgreSQL. Results are reused for the same profile version, calendar day and prediction model. Uploads without a save stay in the session. Streaming availability is checked separately.
+
+Set `PERFORMANCE_LOG=1` to log server timings for each full page run. The logs include the page name and milliseconds spent loading the profile, preparing the library and navigation, and rendering. They exclude browser rendering and network transfer to the viewer.
+
 GitHub Actions runs the tests on pushes and pull requests with a temporary PostgreSQL database. Set TEST_DATABASE_URL to a disposable local database to include the saved profile tests locally.
 
 ```bash

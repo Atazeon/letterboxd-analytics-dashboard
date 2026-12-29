@@ -1,4 +1,6 @@
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
+from time import perf_counter, monotonic
 from pathlib import Path
 from zipfile import ZipFile
 
@@ -9,7 +11,7 @@ from dotenv import load_dotenv
 
 from app_settings import setting
 from diary_data import diary_films, METADATA_COLUMNS, add_known_metadata, film_library, normalize_diary, read_export
-from diary_insights import viewing_chart, render_movie_records, render_calendar, render_top_weekday, render_posters, render_cinema_personality, render_taste, render_evolution
+from diary_insights import breakdown, viewing_chart, render_movie_records, render_calendar, render_top_weekday, render_posters, render_cinema_personality, render_taste, render_evolution
 from export_profile import read_profile
 from franchise_tracker import render_franchises
 from recommendation_feedback import read_feedback
@@ -26,6 +28,7 @@ from saved_profiles import export_identity
 from streaming_preferences import sync_streaming_preferences
 from saved_profile_ui import clear_last_profile, forget_device, profile_memory, sync_profile_memory, manage_profile, offer_save_profile, profile_store, render_profile_summary
 
+started = perf_counter()
 load_dotenv(Path(__file__).with_name(".env"))
 
 st.set_page_config(page_title="Letterboxd Analytics", layout="wide")
@@ -57,7 +60,7 @@ PROFILE_WIDGETS = ("filter_", "pair_use_loaded_", "watchlist_filter_", "recommen
                    "result_", "search_title_", "overview_", "series_", "world_", "wrapped_period_",
                    "wrapped_dates_", "taste_", "pair_input_")
 VIEW_KEYS = ("search_kind",)
-PROFILE_RESULTS = ("world_cache", "recommendation_cache", "parsed_export", "favorite_details", "diary_metadata", "prediction_history", "watchlist_ranking",
+PROFILE_RESULTS = ("shared_tastes", "world_cache", "recommendation_cache", "parsed_export", "favorite_details", "diary_metadata", "prediction_history", "watchlist_ranking",
                    "movie_pair", "recommendations", "random_pick", "search_queries", "franchise_progress", "world_picks",
                    "compare_films", "similar_seed", "similar_results", "search_origin", "match_results")
 
@@ -109,30 +112,47 @@ def example_table(path, modified):
     return pd.read_csv(path, dtype={"Countries": "string"}, keep_default_na=False, na_values=[""])
 
 
-@st.cache_data
+@st.cache_data(max_entries=1, show_spinner=False)
+def example_diary(path, modified):
+    return normalize_diary(example_table(path, modified))
+
+
+@st.cache_data(show_spinner=False)
 def example_links(archive, modified):
     with ZipFile(archive) as export:
         links = pd.read_csv(export.open("watched.csv"), usecols=["Name", "Year", "Letterboxd URI"])
     return links.rename(columns={"Letterboxd URI": "Film_URL"}).drop_duplicates(["Name", "Year"])
 
 
-def enrich_upload(frame, fingerprint, matches, api_key, include_taste):
-    state = st.session_state.get("diary_metadata")
-    if state is None or state["fingerprint"] != fingerprint:
-        state = {"fingerprint": fingerprint, "movies": {}, "error": ""}
-        st.session_state["diary_metadata"] = state
+@st.cache_data(max_entries=1, show_spinner=False)
+def example_profile(archive, modified, _df):
+    content = archive.read_bytes()
+    return read_profile(content, archive.name, _df), "example-" + hashlib.sha256(content).hexdigest()
+
+
+@st.cache_data(scope="session", max_entries=1, show_spinner=False)
+def saved_diary(context, _entries):
+    columns = ["Name", "Year", "Rating", "Watched Date"]
+    return normalize_diary(pd.DataFrame(_entries, columns=columns), allow_empty=True)
+
+
+FIELDS = {
+    "Dashboard": ["Genres", "Runtime", "Poster_URL"],
+    "Achievements": ["Runtime", "Directors", "Countries", "Genres"],
+    "Preferences": ["Genres", "Runtime", "Language", "Poster_URL"],
+    "Personality": ["Genres", "Runtime", "Poster_URL", "TMDB_Rating", "Countries", "Directors", "Keywords"],
+    "World Cinema": ["Countries", "Poster_URL"],
+    "Evolution": ["Poster_URL", "TMDB_Rating"],
+}
+
+
+def enrich_upload(frame, state, matches, api_key, required):
     metadata = state["movies"]
-    required = ["Directors", "Countries", "Poster_URL", "Runtime", "Genres", "TMDB_Rating"]
-    if include_taste:
-        required.extend(["Actors", "Keywords", "Language"])
-    pending = list(dict.fromkeys(
-        (row["Name"], int(row["Year"])) for _, row in frame.iterrows()
-        if pd.notna(row["Year"])
-        and any(pd.isna(row[field]) for field in required)
-        and (row["Name"], int(row["Year"])) not in metadata
-    ))
+    needed = frame[required].isna().any(axis=1) & frame.Year.notna()
+    pending = [(name, int(year)) for name, year in frame.loc[needed, ["Name", "Year"]].itertuples(index=False)
+               if (name, int(year)) not in metadata]
     if api_key and pending and not state["error"]:
-        progress = st.progress(0, text="Finding movie details…")
+        progress = st.progress(0, text=f"Finding movie details · {len(pending)} films")
         def lookup(key):
             movie_id = matches.get(film_key(*key))
             try:
@@ -158,16 +178,65 @@ def enrich_upload(frame, fingerprint, matches, api_key, include_taste):
         st.button("Retry movie details", on_click=state.update, kwargs={"error": ""})
     elif pending and not api_key:
         st.warning("Movie details aren't configured on this app yet. Diary entries, ratings, and viewing trends are still available.")
+    if not pending or not metadata:
+        return frame
     result = frame.astype({c: object for c in METADATA_COLUMNS if c in frame and c not in ("Runtime", "TMDB_Rating", "Votes", "Collection")})
     result["Review"] = ""
-    for index, row in result.iterrows():
-        if pd.isna(row["Year"]):
-            continue
-        details = metadata.get((row["Name"], int(row["Year"])), {})
+    for index, name, year in result[["Name", "Year"]].dropna().itertuples():
+        details = metadata.get((name, int(year)), {})
         for column, value in details.items():
-            if column == "Review" or (pd.isna(row[column]) and value is not None):
+            if column == "Review" or (pd.isna(result.at[index, column]) and value is not None):
                 result.at[index, column] = value
     return result
+
+
+@st.cache_resource
+def analysis_worker():
+    return ThreadPoolExecutor(max_workers=1)
+
+
+@st.cache_data(scope="session", max_entries=3, show_spinner=False)
+def render_charts(dates, ratings, films, accent):
+    charts = st.columns(1 if dates.empty else 2)
+    if not dates.empty:
+        with charts[0].container(border=True):
+            st.markdown("**Entries by month**")
+            months = dates.dt.to_period("M").value_counts().sort_index()
+            months = months.reindex(pd.period_range(months.index.min(), months.index.max(), freq="M"), fill_value=0)
+            months.index = months.index.strftime("%b %y" if months.index[0].year != months.index[-1].year else "%b")
+            viewing_chart(months, "Month", accent=accent)
+    with charts[-1].container(border=True):
+        st.markdown("**Films by star rating**")
+        if ratings.empty:
+            st.info("No rated films yet.")
+        else:
+            counts = ratings.value_counts().reindex([i / 2 for i in range(1, 11)], fill_value=0)
+            counts.index = [f"{value:g}" for value in counts.index]
+            viewing_chart(counts, "Rating", accent=accent)
+    if films["Genres"].notna().any():
+        with st.container(border=True):
+            st.markdown("**Most watched genres**")
+            genres = films.assign(Genre=films["Genres"].str.split(", ")).explode("Genre")
+            counts = genres.groupby("Genre")["Views"].sum().nlargest(10)
+            viewing_chart(counts, "Genre", accent=accent, horizontal=True)
+
+
+def base_library(df, profile, matches):
+    example = example_diary(example_path, example_path.stat().st_mtime_ns)
+    extra = example_path.with_name("example-watched.csv")
+    supplement = example_table(extra, extra.stat().st_mtime_ns)
+    known = pd.concat([example.reindex(columns=["Name", "Year", *METADATA_COLUMNS]), supplement], ignore_index=True)
+    known = known.drop(columns="Film_URL").merge(example_links(archive, archive.stat().st_mtime_ns), on=["Name", "Year"], how="left")
+    films = add_known_metadata(film_library(df, profile), known)
+    if source != "example" and matches and not films.empty:
+        corrected = [film_key(row.Name, row.Year) in matches for row in films.itertuples()]
+        films.loc[corrected, METADATA_COLUMNS] = pd.NA
+        if not df.empty:
+            mask = [film_key(row.Name, row.Year) in matches for row in df.itertuples()]
+            df = df.copy()
+            df.loc[mask, METADATA_COLUMNS] = pd.NA
+    films["Review"] = ""
+    return films, df
 
 
 picker = st.sidebar.expander("Switch profile") if opened else st.container()
@@ -223,8 +292,9 @@ if selection is None:
     st.stop()
 
 source = selection[0]
+st.session_state.pop("saved_version", None)
 lookup = (lambda path, **params: tmdb_get(path, api_key, **params)) if api_key else None
-example = normalize_diary(example_table(example_path, example_path.stat().st_mtime_ns))
+
 archive = example_path.with_name("example-export.zip")
 df = None
 store = None
@@ -235,10 +305,8 @@ try:
         except psycopg.Error:
             st.info("Saved profiles are temporarily unavailable.")
     if source == "example":
-        content = archive.read_bytes()
-        df = example
-        profile = read_profile(content, archive.name, df)
-        context = "example-" + hashlib.sha256(content).hexdigest()
+        df = example_diary(example_path, example_path.stat().st_mtime_ns)
+        profile, context = example_profile(archive, archive.stat().st_mtime_ns, df)
         feedback_key = "example"
         account_slot.caption("Atazeon · Example")
     elif source == "saved":
@@ -250,12 +318,13 @@ try:
         if saved is None:
             raise ValueError("No saved profile for that username.")
         profile, updated = saved
+        st.session_state["saved_version"] = (username.strip().lower(), updated)
         context = f"saved-{username.lower()}-{updated.isoformat()}"
         diary = profile.get("diary")
         if diary is not None:
-            df = normalize_diary(pd.DataFrame(diary, columns=["Name", "Year", "Rating", "Watched Date"]), allow_empty=True)
+            df = saved_diary(context, diary)
         elif username.lower() == "atazeon":
-            df = example
+            df = example_diary(example_path, example_path.stat().st_mtime_ns)
             st.caption("Showing Atazeon’s example diary alongside the saved profile.")
         else:
             st.info("This older profile has recommendations. Upload a fresh ZIP and save it to add diary charts.")
@@ -309,6 +378,7 @@ if source == "upload":
     apply_matches(profile, matches)
 if matches:
     context += hashlib.sha256(str(sorted(matches.items())).encode()).hexdigest()[:12]
+profile_ready = perf_counter()
 page = st.session_state.setdefault("page", "Dashboard")
 with navigation:
     for group, links in PAGES.items():
@@ -338,76 +408,75 @@ if page == "Dashboard" and source == "saved":
 
 overview = page in PAGES["Overview"]
 taste = page in PAGES["Your taste"]
+original_diary = df
+year = "All time"
+if overview:
+    years = sorted(df["Watched Date"].dropna().dt.year.unique(), reverse=True)
+    if years:
+        year = st.selectbox("Overview period", ["All time", *map(str, years)], key=f"overview_year_{context}", width=190)
+    if year != "All time":
+        df = df[df["Watched Date"].dt.year.eq(int(year))]
+
 if (overview and page != "Diary") or taste:
     handle = "Atazeon" if source == "example" else None
     if feedback_key.startswith("profile-"):
         handle = feedback_key.removeprefix("profile-")
-    extra = example_path.with_name("example-watched.csv")
-    supplement = example_table(extra, extra.stat().st_mtime_ns)
-    known = pd.concat([example.reindex(columns=["Name", "Year", *METADATA_COLUMNS]), supplement], ignore_index=True)
-    known = known.drop(columns="Film_URL").merge(example_links(archive, archive.stat().st_mtime_ns), on=["Name", "Year"], how="left")
-    films = add_known_metadata(film_library(df, profile), known)
-    if source != "example" and matches and not films.empty:
-        corrected = [film_key(row.Name, row.Year) in matches for row in films.itertuples()]
-        films.loc[corrected, METADATA_COLUMNS] = pd.NA
-        if not df.empty:
-            mask = [film_key(row.Name, row.Year) in matches for row in df.itertuples()]
-            df = df.copy()
-            df.loc[mask, METADATA_COLUMNS] = pd.NA
-    if source != "example" or (taste and api_key):
-        films = enrich_upload(films, context, matches, api_key, taste)
-    df = add_known_metadata(df, films)
+    state = st.session_state.get("diary_metadata")
+    if not state or state["fingerprint"] != context or monotonic() >= state.get("expires", 0):
+        films, entries = base_library(original_diary, profile, matches)
+        state = {"fingerprint": context, "movies": {}, "error": "", "ready": set(),
+                 "films": films, "diary": entries, "expires": monotonic() + 3600}
+        st.session_state["diary_metadata"] = state
+    films = state["films"]
+    if page == "Dashboard":
+        visible = films if year == "All time" else diary_films(df)
+        ratings = visible["Rating"].dropna()
+        with st.container(key="overview_metrics"):
+            col1, col2, col3, col4, col5 = st.columns(5, gap="small")
+            col1.metric("Total viewings", int(visible["Views"].sum()), border=True)
+            col2.metric("Average rating", f"{ratings.mean():.2f} / 5" if not ratings.empty else "Not rated", border=True)
+            col3.metric("5-star films", int(ratings.eq(5).sum()), border=True)
+            hours = col4.empty()
+            if not state["ready"] and source != "example" and api_key:
+                hours.metric("Hours watched", "…", border=True)
+            col5.metric("Unique films", len(visible), border=True)
 
+    if page == "People":
+        role = st.selectbox("Credits", ["Directors", "Actors"], key="taste_role", width=160)
+        required = [role]
+    else:
+        required = FIELDS[page]
+    if not state["ready"].issuperset(required):
+        if source != "example" or (taste and api_key):
+            films = enrich_upload(films, state, matches, api_key, required)
+        state["films"] = films
+        state["entries"] = add_known_metadata(state["diary"], films)
+        if not state["error"] and (api_key or source == "example"):
+            state["ready"].update(required)
+    if page == "Evolution":
+        df = state["entries"]
+    if page in ("Dashboard", "Preferences", "Personality"):
+        columns = films[["Rating", "Genres", "Year", "Runtime", "Language"]]
+        if "groups" not in state or not columns.equals(state["group_fields"]):
+            state["group_fields"] = columns
+            state["groups"] = analysis_worker().submit(breakdown, columns)
+
+page_ready = perf_counter()
 if overview:
-    full_diary = df
-    years = sorted(df["Watched Date"].dropna().dt.year.unique(), reverse=True)
-    year = "All time"
-    if years:
-        year = st.selectbox("Overview period", ["All time", *map(str, years)], key=f"overview_year_{context}", width=190)
-        if year != "All time":
-            df = df[df["Watched Date"].dt.year.eq(int(year))]
     if page != "Diary":
+        full_diary = state["entries"]
         library = films
+        df = full_diary if year == "All time" else full_diary[full_diary["Watched Date"].dt.year.eq(int(year))]
         if year != "All time":
             films = diary_films(df)
         minutes = (films["Runtime"] * films["Views"]).sum(min_count=1)
     if page == "Dashboard":
-        ratings = films["Rating"].dropna()
-        with st.container(key="overview_metrics"):
-            col1, col2, col3, col4, col5 = st.columns(5, gap="small")
-            col1.metric("Total viewings", int(films["Views"].sum()), border=True)
-            col2.metric("Average rating", f"{ratings.mean():.2f} / 5" if not ratings.empty else "Not rated", border=True)
-            col3.metric("5-star films", int(ratings.eq(5).sum()), border=True)
-            col4.metric("Hours watched", f"{minutes / 60:.1f}" if pd.notna(minutes) else "Unavailable", border=True)
-            col5.metric("Unique films", len(films), border=True)
+        hours.metric("Hours watched", f"{minutes / 60:.1f}" if pd.notna(minutes) else "Unavailable", border=True)
 
         with st.container(key="diary_charts"):
             st.subheader("Watching habits", anchor=False)
             dates = df["Watched Date"].dropna()
-            charts = st.columns(1 if dates.empty else 2)
-            if not dates.empty:
-                with charts[0].container(border=True):
-                    st.markdown("**Entries by month**")
-                    months = dates.dt.to_period("M").value_counts().sort_index()
-                    months = months.reindex(pd.period_range(months.index.min(), months.index.max(), freq="M"), fill_value=0)
-                    months.index = months.index.strftime("%b %y" if months.index[0].year != months.index[-1].year else "%b")
-                    viewing_chart(months, "Month", accent=accent)
-            with charts[-1].container(border=True):
-                st.markdown("**Films by star rating**")
-                if ratings.empty:
-                    st.info("No rated films yet.")
-                else:
-                    bins = [i / 2 for i in range(1, 11)]
-                    counts = ratings.value_counts().reindex(bins, fill_value=0)
-                    counts.index = [f"{value:g}" for value in bins]
-                    viewing_chart(counts, "Rating", accent=accent)
-
-            if films["Genres"].notna().any():
-                with st.container(border=True):
-                    st.markdown("**Most watched genres**")
-                    genres = films.assign(Genre=films["Genres"].str.split(", ")).explode("Genre")
-                    counts = genres.groupby("Genre")["Views"].sum().nlargest(10)
-                    viewing_chart(counts, "Genre", accent=accent, horizontal=True)
+            render_charts(dates, ratings, films[["Genres", "Views"]], accent)
             if not dates.empty:
                 render_top_weekday(df)
                 render_calendar(df)
@@ -445,15 +514,12 @@ if overview:
             st.info("No diary entries for this period.")
 
 elif page == "Personality":
-    render_cinema_personality(films, profile, api_key, feedback_key, handle)
+    render_cinema_personality(films, profile, api_key, feedback_key, handle, state["groups"].result())
 elif page == "Preferences":
-    metric = st.selectbox("Compare by", ["Most watched", "Highest rated", "Most favorites"],
-                          key="taste_metric", width=200)
-    render_taste(films, metric)
+    render_taste(films, state["groups"].result())
 elif page == "World Cinema":
     render_world_cinema(films, profile, context, api_key, feedback_key)
 elif page == "People":
-    role = st.selectbox("Credits", ["Directors", "Actors"], key="taste_role", width=160)
     render_people(films, profile, api_key, role)
 elif page == "Evolution":
     render_evolution(diary=df, films=films, profile=profile, context=context, api_key=api_key)
@@ -483,3 +549,9 @@ flush_movies()
 st.divider()
 st.caption("This product uses the TMDB API but is not endorsed or certified by TMDB.")
 st.link_button("Movie information from TMDB", "https://www.themoviedb.org/")
+
+if setting("PERFORMANCE_LOG") == "1":
+    end = perf_counter()
+    print(f"{page} | profile {(profile_ready-started)*1000:.0f} ms | "
+          f"library and navigation {(page_ready-profile_ready)*1000:.0f} ms | "
+          f"render {(end-page_ready)*1000:.0f} ms", flush=True)

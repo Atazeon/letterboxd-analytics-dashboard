@@ -10,7 +10,7 @@ from compatibility_card import compatibility_card
 from presentation import film_url, poster_grid, poster_limit, poster_tile, selected_palette
 from movie_metadata import rated_movie, tmdb_get, MetadataError, RATED_FIELDS, find_movie, parallel_lookup
 from pairing import compare_ratings, recommend_pair, shared_unwatched
-from recommendation_ui import discovery_filters, lookup_button, lookup_failed, progress_reporter, render_movie_batches
+from recommendation_ui import discovery_filters, lookup_button, lookup_failed, pool_cache, progress_reporter, render_movie_batches
 from saved_profile_ui import profile_store, render_profile_summary
 from saved_profiles import username_key
 
@@ -182,7 +182,7 @@ def render_pairing(api_key, loaded_username=None):
             st.error("Enter one username per person. For group picks, open Find a movie.")
             return
         st.session_state.pop("night_view", None)
-        st.session_state.pop("movie_pair", None)
+        previous = st.session_state.pop("movie_pair", None)
         try:
             names = tuple(username_key(name) for name in [first_name, *friends.split(",")])
             if len(set(names)) != len(names):
@@ -198,7 +198,10 @@ def render_pairing(api_key, loaded_username=None):
             if missing:
                 st.info("No saved profile for " + ", ".join(missing) + ". Save a Letterboxd ZIP first.")
                 return
-            st.session_state["movie_pair"] = {"names": names, "records": records}
+            if previous and previous["names"] == names and previous["records"] == records:
+                st.session_state["movie_pair"] = previous
+            else:
+                st.session_state["movie_pair"] = {"names": names, "records": records}
         except ValueError as error:
             st.error(str(error))
             return
@@ -249,7 +252,7 @@ def render_pairing(api_key, loaded_username=None):
         rating, mood, region, services, include_free = discovery_filters(context, api_key, group=True)
         rewatch = st.checkbox("Allow a rewatch for one person", key=f"filter_pair_rewatch_{context}")
         settings = (rating, mood, rewatch, region, services, include_free)
-        cache = pair.setdefault("cache", {})
+        cache = pool_cache(pair, "cache")
         submitted = lookup_button("Find movie-night picks", cache, settings)
     if submitted:
         if not api_key:

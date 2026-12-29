@@ -12,7 +12,7 @@ from movie_metadata import CANDIDATE_FIELDS, MetadataError, parallel_lookup, tmd
 from movie_search import filmography, movie_label
 from presentation import film_url, poster_grid, poster_limit, poster_tile, share_highlights, summary_cards, selected_palette
 from recommendation_feedback import read_feedback
-from recommendation_ui import lookup_button, lookup_failed, progress_reporter, render_movie_batches
+from recommendation_ui import lookup_button, lookup_failed, pool_cache, progress_reporter, render_movie_batches
 from recommendations import based_on_tv, recommend, watched_index, watched_movie
 
 
@@ -34,6 +34,13 @@ def rankings(films, column):
     frame = pd.DataFrame(records, columns=["ID", "Name", "Rating"])
     return frame.groupby("ID").agg(Name=("Name", "first"), Films=("Name", "size"),
                                    Rated=("Rating", "count"), Average=("Rating", "mean"))
+
+
+credit_counts = st.cache_data(scope="session", max_entries=6, show_spinner=False)(rankings)
+
+
+def cached_rankings(films, column):
+    return credit_counts(films[[column, "Rating"]], column)
 
 
 def leaderboard(stats, label, by_rating, *, people_key=None, api_key=None):
@@ -72,7 +79,8 @@ def boundaries():
     return json.loads(Path(__file__).with_name("data").joinpath("countries-110m.json").read_text())
 
 
-def country_map(stats):
+@st.cache_data(scope="session", max_entries=2, show_spinner=False)
+def country_map(stats, palette):
     values = []
     for code, row in stats.iterrows():
         country = pycountry.countries.get(alpha_2=code)
@@ -90,7 +98,7 @@ def country_map(stats):
                                                      "clear": "pointerout", "fields": ["id"]}}],
             "encoding": {
                 "color": {"condition": {"test": "datum.Films > 0", "field": "Films", "type": "quantitative",
-                                        "scale": {"type": "sqrt", "range": [selected_palette().line, selected_palette().accent]},
+                                        "scale": {"type": "sqrt", "range": [palette.line, palette.accent]},
                                         "legend": {"orient": "bottom"}}, "value": "#364553"},
                 "strokeWidth": {"condition": {"param": "hover", "empty": False, "value": 2}, "value": 0.5},
                 "tooltip": [{"field": "properties.name", "type": "nominal", "title": "Country"}] +
@@ -135,7 +143,7 @@ def country_picker(countries, profile, context, api_key, feedback_key, films=Non
         if not api_key:
             return
         key = f"world_{context}_{country}"
-        cache = st.session_state.setdefault("world_cache", {})
+        cache = pool_cache(st.session_state, "world_cache")
         find, random_pick = st.columns(2) if len(fresh) > 1 else (st.container(), None)
         with find:
             submitted = lookup_button(f"Find films from {COUNTRIES[country]}", cache, key)
@@ -164,7 +172,7 @@ def render_world_cinema(films, profile, context, api_key, feedback_key):
     if films.empty:
         return
     st.subheader("World cinema", anchor=False)
-    countries = rankings(films, "Countries")
+    countries = cached_rankings(films, "Countries")
     if not countries.empty:
         most = countries.sort_values(["Films", "Rated"], ascending=False).iloc[0]
         highlights = [f"<section>Countries explored<strong>{len(countries)}</strong></section>",
@@ -174,19 +182,23 @@ def render_world_cinema(films, profile, context, api_key, feedback_key):
             best = eligible.sort_values(["Average", "Rated"], ascending=False).iloc[0]
             highlights.append(f"<section>Highest rated<strong>{escape(best.Name)}</strong>{best.Average:.2f} ★ · {int(best.Rated)} rated</section>")
         st.html(summary_cards(highlights, "world-highlights"))
-        country_map(countries)
+        country_map(countries, selected_palette())
         render_rankings(films, countries, "Countries", api_key)
     country_picker(countries, profile, context, api_key, feedback_key, films)
 
 
-def people_cards(rows, key, api_key):
+@st.cache_data(max_entries=128, ttl=86400, show_spinner=False)
+def portraits(people, _api_key):
     def photo(person):
         try:
-            return tmdb_get(f"person/{person}", api_key).get("profile_path")
+            return tmdb_get(f"person/{person}", _api_key).get("profile_path")
         except MetadataError:
             return None
+    return list(parallel_lookup(photo, people))
 
-    photos = parallel_lookup(photo, rows.index.tolist()) if api_key else [None] * len(rows)
+
+def people_cards(rows, key, api_key):
+    photos = portraits(rows.index.tolist(), api_key) if api_key else [None] * len(rows)
     with st.container(key="people_grid"):
         for row, path in zip(rows.itertuples(), photos):
             with st.container(key=f"portrait_{row.Index}"):
@@ -207,13 +219,14 @@ def render_rankings(films, all_stats, role, api_key):
         sort = st.selectbox("Rank by", ["Films watched", "Average rating"], key=f"{prefix}_sort",
                             label_visibility="collapsed", width=175)
         favorites = st.checkbox("Favorites only · 4 stars and up", key=f"{prefix}_favorites")
-    stats = rankings(films[films.Rating >= 4], role) if favorites else all_stats
+    stats = cached_rankings(films[films.Rating >= 4], role) if favorites else all_stats
     return leaderboard(stats, "Country" if country else role[:-1], sort == "Average rating",
                        people_key=None if country else f"taste_{role[:-1].lower()}", api_key=api_key)
 
 
+@st.fragment
 def render_people(films, profile, api_key, role):
-    stats = rankings(films, role)
+    stats = cached_rankings(films, role)
     ranked = render_rankings(films, stats, role, api_key)
     if stats.empty:
         return
@@ -302,13 +315,18 @@ def blind_spots(get, watched, directors, dismissed, genres=()):
     return picks
 
 
+@st.cache_data(scope="session", max_entries=2, ttl=3600, show_spinner=False)
+def classic_picks(watched, directors, dismissed, genres, _api_key):
+    return blind_spots(lambda path, **kw: tmdb_get(path, _api_key, **kw), watched, directors, dismissed, genres)
+
+
 def show_blind_spots(films, profile, api_key, feedback_key):
     dismissed = read_feedback(feedback_key)
     genres = films["Genres"].dropna().astype(str).str.split(", ").explode()
     try:
         with st.spinner("Checking classic films…"):
-            picks = blind_spots(lambda path, **kw: tmdb_get(path, api_key, **kw), profile["watched"],
-                                set(rankings(films, "Directors").index), dismissed, genres)
+            picks = classic_picks(profile["watched"], set(cached_rankings(films, "Directors").index),
+                                  dismissed, set(genres), api_key)
     except MetadataError:
         st.caption("Cinema blind spots are temporarily unavailable.")
         return

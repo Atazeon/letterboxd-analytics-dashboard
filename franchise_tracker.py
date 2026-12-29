@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import date
 from html import escape
 from statistics import mean
@@ -7,6 +7,7 @@ import streamlit as st
 
 from movie_metadata import CANDIDATE_FIELDS, MetadataError, film_key, parallel_lookup, rated_movie, tmdb_get
 from presentation import film_url, poster_grid, poster_html, poster_tile, summary_cards
+from saved_profile_ui import saved_result
 from recommendation_feedback import read_feedback, record_feedback
 from recommendation_ui import watch_options
 from recommendations import based_on_tv, predict_rating, rating_history
@@ -118,12 +119,18 @@ def load_franchises(profile, context, api_key, diary):
     today = date.today().isoformat()
     cached = st.session_state.get("franchise_progress")
     if not cached or cached[:2] != (context, today):
-        dates = {}
-        for title, year, day in diary[["Name", "Year", "Watched Date"]].dropna().itertuples(index=False, name=None):
-            key = film_key(title, int(year))
-            dates[key] = max(dates.get(key, ""), day.date().isoformat())
-        with st.spinner("Finding your franchises…"):
-            rows, missing = franchise_progress(profile, lambda path, **kw: tmdb_get(path, api_key, **kw), today, dates)
+        stored = saved_result("franchises")
+        if stored is not None:
+            rows, missing = [Series(**row) for row in stored], 0
+        else:
+            dates = {}
+            for title, year, day in diary[["Name", "Year", "Watched Date"]].dropna().itertuples(index=False, name=None):
+                key = film_key(title, int(year))
+                dates[key] = max(dates.get(key, ""), day.date().isoformat())
+            with st.spinner("Finding your franchises…"):
+                rows, missing = franchise_progress(profile, lambda path, **kw: tmdb_get(path, api_key, **kw), today, dates)
+            if not missing:
+                saved_result("franchises", [asdict(row) for row in rows])
         cached = st.session_state["franchise_progress"] = (context, today, rows, missing)
     _, _, rows, missing = cached
     if missing:

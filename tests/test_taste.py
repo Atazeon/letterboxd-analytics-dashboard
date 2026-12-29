@@ -2,7 +2,7 @@ import unittest
 from datetime import date
 from unittest.mock import patch
 
-from diary_insights import favorite_details, hidden_gems, preference_stats, preference_groups, language_name
+from diary_insights import favorite_details, hidden_gems, preference_stats, group_counts, preference_groups, language_name
 from pairing import recommend_pair
 from recommendations import matches_mood, recommend
 from test_recommendations import film, movie
@@ -27,12 +27,12 @@ class TasteTests(unittest.TestCase):
                               "Genres": ["Drama, Comedy", "Drama", "Horror", "Comedy"], "Views": [3, 1, 1, 2]})
         films["Runtime"] = [89, 90, 120, 150]
         groups = dict(preference_groups(films))
-        stats = preference_stats(films, groups["Genre"], "Films")
+        stats = preference_stats(group_counts(films, groups["Genre"]), "Films")
         self.assertEqual(stats.loc["Comedy", "Films"], 2)
         self.assertEqual(stats.loc["Comedy", "Rated"], 1)
         self.assertEqual(stats.loc["Drama", "Favorites"], 2)
-        self.assertTrue(preference_stats(films, groups["Genre"], "Average").empty)
-        self.assertEqual(preference_stats(films, groups["Decade"], "Favorites").index.tolist(), ["1990s"])
+        self.assertTrue(preference_stats(group_counts(films, groups["Genre"]), "Average").empty)
+        self.assertEqual(preference_stats(group_counts(films, groups["Decade"]), "Favorites").index.tolist(), ["1990s"])
         self.assertEqual(groups["Runtime"].nunique(), 4)
         self.assertEqual(language_name("ja"), "Japanese")
 

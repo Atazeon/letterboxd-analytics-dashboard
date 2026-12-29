@@ -17,6 +17,57 @@ class ProfileUpdateTests(unittest.TestCase):
         with self.store.connect() as db:
             db.execute("DELETE FROM letterboxd_profiles WHERE username = %s", (self.name,))
 
+    def test_cached_results_follow_profile_version(self):
+        from unittest.mock import patch
+        version = self.store.save(self.name, {"watched": []}, verified_email=self.email)
+        self.store.load(self.name)[0]["watched"].append("local edit")
+        with patch.object(self.store, "connect", side_effect=AssertionError("Unexpected database call")):
+            self.assertEqual(self.store.load(self.name)[0]["watched"], [])
+        for key in ("watchlist", "franchises"):
+            self.store.result(self.name, version, key, "today", [{"id": 1}])
+            self.assertEqual(self.store.result(self.name, version, key, "today"), [{"id": 1}])
+            self.assertIsNone(self.store.result(self.name, version, key, "tomorrow"))
+        self.store.save_matches(self.name, version, self.email, {})
+        current = self.store.load(self.name)[1]
+        self.store.result(self.name, version, "watchlist", "today", [{"id": 2}])
+        self.assertIsNone(self.store.result(self.name, current, "watchlist", "today"))
+
+    def test_rankings_survive_a_second_session(self):
+        from unittest.mock import patch
+        from streamlit.testing.v1 import AppTest
+        from franchise_tracker import build_series
+
+        def render():
+            import pandas as pd
+            import streamlit as st
+            from recommendation_ui import render_watchlist_ranking
+            from franchise_tracker import load_franchises
+
+            profile = {"watched": [{"title": "First", "year": 2000}], "rated": [],
+                       "watchlist": [{"title": "Next", "year": 2001}]}
+            render_watchlist_ranking(profile, "test", "key")
+            series = load_franchises(profile, "test", "key", pd.DataFrame(columns=["Name", "Year", "Watched Date"]))
+            st.text(series[0].upcoming["title"])
+
+        version = self.store.save(self.name, {}, verified_email=self.email)
+        row = {"Film": "Next (2001)", "Predicted rating": 4, "Estimated range": "",
+               "key": ("next", 2001), "id": 2, "poster": None}
+        parts = [{"id": 1, "title": "First", "release_date": "2000-01-01"},
+                 {"id": 2, "title": "Next", "release_date": "2001-01-01"}]
+        series = build_series({"id": 3, "name": "Films", "parts": parts}, {1: (4, "")}, "2026-01-01")
+        with patch("saved_profile_ui.profile_store", return_value=self.store), \
+                patch("recommendation_ui.rank_watchlist", return_value=[row]) as rank, \
+                patch("franchise_tracker.franchise_progress", return_value=([series], 0)) as track:
+            for _ in range(2):
+                app = AppTest.from_function(render)
+                app.session_state["saved_version"] = (self.name, version)
+                app.run()
+                self.assertFalse(app.exception)
+                self.assertEqual(app.text[0].value, "Next")
+                self.assertEqual(app.session_state["watchlist_ranking"][1], [row])
+        rank.assert_called_once()
+        track.assert_called_once()
+
     def test_update_and_undo_are_versioned(self):
         first = self.store.save(self.name, {"watched": []}, verified_email=self.email)
         original, _ = self.store.load(self.name)

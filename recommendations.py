@@ -645,8 +645,12 @@ def candidate_pools(profiles, get, report, cache, streaming_region, **filters):
     identity = (MODEL, date.today(), tuple(tuple(fingerprint(profile[key]) for key in ("rated", "watched", "watchlist"))
                                           for profile in profiles))
     if cache.get("identity") != identity or monotonic() >= cache["expires"]:
+        shared = cache.get("shared")
         cache.clear()
-        cache.update(identity=identity, expires=monotonic() + 3600, tastes=[{} for _ in profiles])
+        tastes = [shared.setdefault((MODEL, films[0]), {}) if shared is not None else {} for films in identity[2]]
+        cache.update(identity=identity, expires=monotonic() + 3600, tastes=tastes)
+        if shared is not None:
+            cache["shared"] = shared
     key = (filters, streaming_region)
     if cache.get("key") == key:
         return cache["pools"]

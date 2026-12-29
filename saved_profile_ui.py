@@ -1,4 +1,5 @@
 import json
+from datetime import date
 
 import psycopg
 import streamlit as st
@@ -7,6 +8,7 @@ from app_settings import setting
 from email_verification import code_form, device_token, remember_browser, send_code
 from metadata_cache import MovieCache
 from movie_metadata import title_key, use_movie_cache
+from recommendations import MODEL
 from saved_profiles import ProfileStore, export_timestamp, older_export_warning, username_key
 
 
@@ -77,7 +79,7 @@ def forget_device():
 
 
 @st.cache_resource
-def open_verified_store(url):
+def open_profile_store(url):
     store = ProfileStore(url)
     store.initialize()
     try:
@@ -89,7 +91,7 @@ def open_verified_store(url):
 
 def profile_store():
     url = setting("PROFILE_DATABASE_URL")
-    return open_verified_store(url) if url else None
+    return open_profile_store(url) if url else None
 
 
 def render_profile_summary(username, profile, updated, *, share=True):
@@ -165,8 +167,9 @@ def offer_save_profile(store, account, profile, diary, context, filename, get=No
                 st.success("Save undone.")
             timestamp = export_timestamp(filename)
             warning = older_export_warning(timestamp, diary, previous[0]) if previous else None
-            owner = store.owner(username) if previous else None
-            email = owner or account.email
+            if previous and st.session_state.get("owner_version") != (username, version):
+                st.session_state["has_owner"] = bool(store.owner(username))
+                st.session_state["owner_version"] = (username, version)
             action = ("save", username, context, version)
             challenge = st.session_state.get("challenge")
             remember = False
@@ -189,7 +192,7 @@ def offer_save_profile(store, account, profile, diary, context, filename, get=No
                     if warning:
                         st.warning(warning)
                         overwrite = st.checkbox("Replace the saved profile with this older export")
-                    if owner:
+                    if previous and st.session_state["has_owner"]:
                         st.caption("Updates require a code sent to the verified address unless this browser is remembered.")
                     else:
                         st.caption("Verify the email in your ZIP to link it to this profile. Future codes go to that address.")
@@ -199,6 +202,8 @@ def offer_save_profile(store, account, profile, diary, context, filename, get=No
                 if warning and not overwrite:
                     st.info("Confirm the replacement or upload a newer ZIP.")
                     return
+                owner = store.owner(username) if previous else None
+                email = owner or account.email
                 if not owner or not store.trusted(username, token):
                     return send_code(store, action, email)
             entries = diary[["Name", "Year", "Rating", "Watched Date"]].copy()
@@ -221,14 +226,17 @@ def offer_save_profile(store, account, profile, diary, context, filename, get=No
             st.error("Could not save the profile. Try again shortly.")
 
 
+def saved_result(section, value=None):
+    current = st.session_state.get("saved_version")
+    if current:
+        stamp = f"{MODEL}:{date.today()}"
+        return profile_store().result(*current, section, stamp, value)
+
+
 def manage_profile(store, username, version):
     username = username_key(username)
     with st.expander("Manage profile"):
         try:
-            owner = store.owner(username)
-            if not owner:
-                st.caption("Upload your Letterboxd ZIP and verify your email under Save this profile first.")
-                return
             challenge = st.session_state.get("challenge")
             if not challenge or challenge.action[:3] != ("manage", username, version):
                 with st.form(f"manage_{username}_{version}", clear_on_submit=True):
@@ -237,6 +245,12 @@ def manage_profile(store, username, version):
                     change = st.form_submit_button("Change email")
                     confirm = st.checkbox("Permanently delete this profile, its backup and saved predictions")
                     delete = st.form_submit_button("Delete profile")
+                if not (change or delete):
+                    return
+                owner = store.owner(username)
+                if not owner:
+                    st.info("Upload your Letterboxd ZIP and verify your email under Save this profile first.")
+                    return
                 if change:
                     if not new:
                         raise ValueError("Enter a new email address.")
@@ -246,6 +260,7 @@ def manage_profile(store, username, version):
                         raise ValueError("Confirm deletion first.")
                     send_code(store, ("manage", username, version, None, "current"), owner)
                 return
+            owner = store.owner(username)
             new, stage = challenge.action[3:]
             if new:
                 st.caption("Verify your new address." if stage == "new" else "Verify your current address first.")

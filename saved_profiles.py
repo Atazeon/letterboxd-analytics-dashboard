@@ -9,6 +9,7 @@ import re
 from datetime import datetime
 from zipfile import BadZipFile, ZipFile
 
+from cachetools import TTLCache
 import psycopg
 from psycopg.types.json import Jsonb
 
@@ -103,6 +104,8 @@ class ProfileStore:
         self.worker = ThreadPoolExecutor(max_workers=1)
         self.pending = set()
         self.lock = Lock()
+        self.recent = TTLCache(maxsize=64, ttl=30)
+        self.revision = 0
 
     def connect(self):
         return psycopg.connect(self.url, connect_timeout=5, options="-c statement_timeout=5000")
@@ -133,6 +136,7 @@ class ProfileStore:
             """)
 
             db.execute("ALTER TABLE letterboxd_profiles ADD COLUMN IF NOT EXISTS owner_email TEXT")
+            db.execute("ALTER TABLE letterboxd_profiles ADD COLUMN IF NOT EXISTS results JSONB")
             db.execute("""
                 CREATE TABLE IF NOT EXISTS profile_devices (
                     username TEXT REFERENCES letterboxd_profiles(username) ON DELETE CASCADE,
@@ -192,7 +196,41 @@ class ProfileStore:
                 raise ValueError("Profile changed. Reload it and verify again.")
             db.execute("DELETE FROM profile_devices WHERE username = %s", (name,))
 
+        self.invalidate(name)
+
+    def invalidate(self, name):
+        with self.lock:
+            self.revision += 1
+            for public in (False, True):
+                self.recent.pop((name, public), None)
+
+    def result(self, name, version, section, stamp, value=None):
+        try:
+            with self.connect() as db:
+                if value is None:
+                    row = db.execute("""
+                        SELECT results -> %s::text FROM letterboxd_profiles
+                        WHERE username = %s AND updated_at = %s
+                    """, (section, name, version)).fetchone()
+                    if row and row[0] and row[0]["stamp"] == stamp:
+                        return row[0]["data"]
+                else:
+                    db.execute("""
+                        UPDATE letterboxd_profiles SET results = COALESCE(results, '{}'::jsonb) || %s
+                        WHERE username = %s AND updated_at = %s
+                    """, (Jsonb({section: {"stamp": stamp, "data": value}}), name, version))
+        except psycopg.Error:
+            return None
+
     def load(self, username, get=None):
+        name = username_key(username)
+        key = (name, get is not None)
+        with self.lock:
+            revision = self.revision
+            hit = self.recent.get(key)
+        if hit:
+            return deepcopy(hit)
+
         with self.connect() as db:
             row = db.execute(
                 "SELECT films, updated_at FROM letterboxd_profiles WHERE username = %s",
@@ -207,7 +245,11 @@ class ProfileStore:
         if profile.get("matches"):
             apply_matches(profile, profile["matches"])
         if get and processed != MODEL:
-            self.queue_predictions(username_key(username), version, profile, records, get)
+            self.queue_predictions(name, version, profile, records, get)
+        snapshot_row = deepcopy(row)
+        with self.lock:
+            if self.revision == revision:
+                self.recent[key] = snapshot_row
         return row
 
     def queue_predictions(self, name, version, profile, records, get):
@@ -242,11 +284,13 @@ class ProfileStore:
         with self.connect() as db:
             changed = db.execute("""
                 UPDATE letterboxd_profiles
-                SET films = jsonb_set(films - '_model', '{matches}', %s), updated_at = now()
+                SET results = NULL, films = jsonb_set(films - '_model', '{matches}', %s), updated_at = now()
                 WHERE username = %s AND updated_at = %s AND owner_email = %s
             """, (Jsonb(matches), username_key(username), version, email))
             if changed.rowcount != 1:
                 raise ValueError("This profile changed. Reload it before saving matches.")
+
+        self.invalidate(username_key(username))
 
     def save(self, username, profile, *, diary=None, exported_at=None, expected_update=None, verified_email, remember_token=None, get=None):
         if not verified_email:
@@ -277,7 +321,7 @@ class ProfileStore:
             else:
                 result = db.execute("""
                     UPDATE letterboxd_profiles
-                    SET previous_films = films,
+                    SET results = NULL, previous_films = films,
                         films = jsonb_strip_nulls(jsonb_build_object('_predictions', films->'_predictions')) || %s,
                         updated_at = now(), owner_email = %s
                     WHERE username = %s AND updated_at = %s AND (owner_email IS NULL OR owner_email = %s)
@@ -291,14 +335,18 @@ class ProfileStore:
                 """, (name, sha256(remember_token.encode()).hexdigest()))
         if not result:
             raise ValueError("The saved profile changed. Review the latest preview and try again.")
+        self.invalidate(name)
         if get:
             self.queue_predictions(name, result[0], profile, result[1] or {}, get)
         return result[0]
 
     def undo_save(self, username, updated):
         with self.connect() as db:
-            return db.execute("""
+            changed = db.execute("""
                 UPDATE letterboxd_profiles
-                SET films = previous_films, previous_films = NULL, updated_at = now()
+                SET results = NULL, films = previous_films, previous_films = NULL, updated_at = now()
                 WHERE username = %s AND updated_at = %s AND previous_films IS NOT NULL
             """, (username_key(username), updated)).rowcount == 1
+        if changed:
+            self.invalidate(username_key(username))
+        return changed
