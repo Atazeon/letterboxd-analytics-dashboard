@@ -100,8 +100,7 @@ def country_picker(countries, profile, context, api_key, feedback_key):
 
     with st.container(border=True):
         st.markdown("**Explore a country**")
-        st.caption("Countries marked New are outside your watched library. Picks start with your taste, then popular and highly rated films.")
-        country = st.selectbox("Country", options, index=options.index(fresh[0] if fresh else "JP"),
+        country = st.selectbox("Country", options, help="New means no watched films from that country.", index=options.index(fresh[0] if fresh else "JP"),
                                format_func=label, key=picker, label_visibility="collapsed")
         key = f"world_{context}_{country}"
         cache = st.session_state.setdefault("world_cache", {})

@@ -116,10 +116,9 @@ def render_genres(profiles, names, api_key, known):
         return known.get(key)
 
     (left, a), (right, b) = [genre_averages(p["rated"], lookup) for p in profiles]
-    st.caption(
-        f"Films compared · {names[0]} {a}/{len(profiles[0]['rated'])} · "
-        f"{names[1]} {b}/{len(profiles[1]['rated'])}"
-    )
+    if a < len(profiles[0]["rated"]) or b < len(profiles[1]["rated"]):
+        st.caption(f"Genre data available for {a} of {len(profiles[0]['rated'])} films by {names[0]} "
+                   f"and {b} of {len(profiles[1]['rated'])} by {names[1]}.")
     common = left.keys() & right.keys()
     if not common:
         st.caption("No rated genres in common yet.")
@@ -154,7 +153,7 @@ def shared_posters(films, api_key):
 
 def render_pairing(api_key, loaded_username=None):
     st.subheader("Who’s watching?", anchor=False)
-    st.caption("Use saved profiles. For a group, separate friends’ usernames with commas.")
+    st.caption("Separate saved usernames with commas for a group.")
     use_loaded = False
     if loaded_username:
         key = f"pair_use_loaded_{loaded_username.lower()}"

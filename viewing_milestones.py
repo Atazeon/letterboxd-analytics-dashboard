@@ -101,10 +101,10 @@ def render_challenges(diary, period):
     if dates.empty:
         return
     year = dates.dt.year.max() if period == "All time" else int(period)
-    st.subheader(f"Film challenges · {year}", anchor=False)
+    st.markdown(f"**{year} film challenges**")
     cards = []
     for title, count, target in challenges(diary, year):
-        status = "Completed" if count >= target else f"{target - count} to go"
-        cards.append(f'<section><strong>{escape(title)}</strong><b>{count} of {target} · {status}</b>'
+        status = f"{count} · Goal of {target} reached" if count >= target else f"{count} of {target}"
+        cards.append(f'<section><strong>{escape(title)}</strong><b>{status}</b>'
                      f'<progress aria-label="{escape(title)}" value="{min(count, target)}" max="{target}"></progress></section>')
     st.html(summary_cards(cards, "milestones"))

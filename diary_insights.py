@@ -239,7 +239,7 @@ def favorite_details(rated, api_key):
 def render_taste(films):
     if not films["Rating"].ge(4).any():
         return
-    st.markdown("**Favorites · 4 stars and up**")
+    st.subheader("Favorites · 4 stars and up", anchor=False)
     cards = []
     for label, counts in taste_summary(films).items():
         lines = "".join(

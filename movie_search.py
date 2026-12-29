@@ -149,22 +149,24 @@ def compare_dialog(selected, profile, context, api_key):
                     st.rerun()
 
 
-def comparison_controls(seed, profile, context, api_key):
+def comparison_controls(seed, profile, context, api_key, similar_picks):
     selected = st.session_state.setdefault("compare_films", {})
     if seed:
         mid, label = seed
         added = mid in selected
-        if st.button("Remove from comparison" if added else "Add to comparison",
-                     disabled=not added and len(selected) >= 3, width="stretch"):
-            if added:
-                del selected[mid]
-            else:
-                selected[mid] = label
-            st.rerun()
+        with st.container(horizontal=True, key="search_actions"):
+            if added or len(selected) < 3:
+                if st.button("Remove from comparison" if added else "Add to comparison", width="stretch"):
+                    if added:
+                        del selected[mid]
+                    else:
+                        selected[mid] = label
+                    st.rerun()
+            st.button("Find similar films", on_click=similar_picks, args=(seed,), width="stretch")
     if selected:
-        st.caption("Comparing · " + " · ".join(selected.values()))
-        compare, clear = st.columns([3, 1])
-        if compare.button("Compare films" if len(selected) > 1 else "Search for another film",
-                          disabled=len(selected) < 2, width="stretch"):
-            compare_dialog(selected, profile, context, api_key)
-        clear.button("Clear", on_click=selected.clear, width="stretch")
+        with st.container(horizontal=True, vertical_alignment="center"):
+            if len(selected) == 1:
+                st.caption(f"Search for another film to compare with {next(iter(selected.values()))}.")
+            elif st.button("Compare films", type="primary", help=" · ".join(selected.values())):
+                compare_dialog(selected, profile, context, api_key)
+            st.button("Clear", on_click=selected.clear, type="tertiary")

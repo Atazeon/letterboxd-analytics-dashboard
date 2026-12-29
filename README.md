@@ -26,7 +26,7 @@ Use **Search** beside the title to look up a film from any tab. Select **Back** 
 
 Choose **All time** for your full library or select a year for dated diary entries. Tap a rating under a most-watched film to see its viewing date. **All diary entries** shows each viewing in the selected period.
 
-**Film challenges** tracks new production countries, release decades and films outside your most watched genre from earlier years. If there’s no earlier genre history, the goal is to explore ten genres. Progress uses distinct films logged in the selected year, or the latest diary year under **All time**.
+Under **Viewing achievements**, switch between **Milestones**, **Records** and **Challenges**. The annual challenge tracker counts new production countries, release decades and films outside your most watched genre from earlier years. If there’s no earlier genre history, the goal is to explore ten genres. Progress uses distinct films logged in the selected year, or the latest diary year under **All time**.
 
 Download square PNGs from **Share milestones**, **Share cinema personality** and **Share director rankings**. These use the dashboard colors and reflect the selected period or ranking filters.
 

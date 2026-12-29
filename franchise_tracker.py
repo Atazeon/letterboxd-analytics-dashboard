@@ -213,7 +213,8 @@ def render_franchises(profile, context, api_key, profile_key, diary):
                           "world-highlights"))
     status_key = f"series_{context}"
     st.session_state.setdefault(status_key, next(name for name in groups if groups[name]))
-    status = st.segmented_control("Series status", list(groups), format_func=lambda name: f"{name} · {len(groups[name])}",
+    status = st.segmented_control("Series status", list(groups),
+                                  format_func=lambda name: f"Hidden ({len(groups[name])})" if name == "Hidden" else name,
                                   required=True,
                                   label_visibility="collapsed", width="stretch", key=status_key)
     if not groups[status]:

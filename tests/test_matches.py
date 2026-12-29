@@ -79,7 +79,8 @@ class MatchTests(TestCase):
         blocks = [item.value for item in app.get("html")]
         self.assertTrue(any("Wednesdays and Thursdays" in block and "1 of 2" in block for block in blocks))
         self.assertTrue(any("4.0 of 50" in block and "1 of 50" in block for block in blocks))
-        self.assertTrue(any("Longest streak" in block and "2 days" in block for block in blocks))
+        next(c for c in app.get("button_group") if c.key == "overview_achievements").set_value("Records").run()
+        self.assertTrue(any("Longest streak" in h.value and "2 days" in h.value for h in app.get("html")))
         table = next(block for block in blocks if 'class="diary-table"' in block)
         self.assertEqual(table.split("<tbody>")[1].count("<tr>"), 2)
 

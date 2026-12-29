@@ -30,16 +30,20 @@ class WrappedTests(TestCase):
 
         app = AppTest.from_file("../dashboard.py").run()
         next(button for button in app.button if button.label == "Try Atazeon’s example").click().run()
-        self.assertEqual([h.value for h in app.subheader], [
-            "Watching habits", "Viewing achievements", f"Film challenges · {max(app.selectbox[0].options[1:])}", "Five-star favorites", "Most watched",
+        self.assertEqual([h.value.split(" (")[0] for h in app.subheader], [
+            "Watching habits", "Viewing achievements", "Five-star favorites", "Most watched",
             "Film Wrapped", "All diary entries",
         ])
         blocks = [block.value for block in app.get("html")]
         positions = [next(i for i, block in enumerate(blocks) if key in block)
-                     for key in ("top-weekday", "viewing-calendar", "milestones", "movie-records", "poster-grid")]
+                     for key in ("top-weekday", "viewing-calendar", "milestones", "poster-grid")]
         self.assertEqual(positions, sorted(positions))
+        for section, expected in [("Records", "movie-records"), ("Challenges", "Explore new countries"),
+                                  ("Milestones", "Directors discovered")]:
+            next(c for c in app.get("button_group") if c.key == "overview_achievements").set_value(section).run()
+            self.assertTrue(any(expected in block.value for block in app.get("html")))
         for mode in ("Full year", "Custom dates", "Year to date"):
-            app.get("button_group")[0].set_value(mode).run()
+            next(c for c in app.get("button_group") if c.key.startswith("wrapped_period_")).set_value(mode).run()
             self.assertFalse(app.exception)
             if mode != "Year to date":
                 self.assertTrue(any("wrapped-banner" in item.value and "Unique films" in item.value for item in app.get("html")))

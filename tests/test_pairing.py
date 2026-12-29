@@ -56,8 +56,9 @@ class PairingTests(unittest.TestCase):
         result = self.results()
         pick = result["movies"][0]
         card = movie_card(pick, None, None, histories=result["histories"])
-        self.assertIn("alex · Predicted rating", card)
-        self.assertIn("sam · Predicted rating", card)
+        self.assertEqual(card.count("Predicted ratings"), 1)
+        self.assertIn("<strong>alex</strong>", card)
+        self.assertIn("<strong>sam</strong>", card)
         self.assertEqual(card.count("/ 5 ★"), 2)
         self.assertIn("confidence", card)
         self.assertEqual(pick["title"], "Shared watchlist")
@@ -98,7 +99,7 @@ class PairingTests(unittest.TestCase):
         self.assertIn("On everyone’s watchlist.", result["movies"][0]["reasons"])
         card = movie_card(result["movies"][0], None, None, histories=result["histories"])
         for name in names:
-            self.assertIn(f"{name} · Predicted rating", card)
+            self.assertIn(f"<strong>{name}</strong>", card)
         third["watched"].extend([film("Shared watchlist", 2005), film("Series opener", 2003)])
         self.assertEqual(shared_unwatched(self.profiles), [])
         picks = recommend_pair(names, self.profiles, self.get)["movies"]
@@ -142,7 +143,7 @@ class PairingTests(unittest.TestCase):
                 next(b for b in app.button if b.label == "Find movie-night picks").click().run()
             self.assertFalse(app.exception)
             for name in ("alex", "sam", "lee"):
-                self.assertEqual(sum(block.value.count(f"{name} · Predicted rating") for block in app.get("html")), 4)
+                self.assertEqual(sum(block.value.count(f"<strong>{name}</strong>") for block in app.get("html")), 4)
             compare.assert_not_called()
 
     def test_pair_ui_loads_profiles_before_generating(self):

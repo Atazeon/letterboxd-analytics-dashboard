@@ -101,6 +101,10 @@ def render_profile_summary(username, profile, updated, *, share=True):
                     st.caption("Anyone with this link can view your saved films, ratings, diary and watchlist.")
                     st.code(f"https://letterboxdanalytics.streamlit.app/?profile={username_key(username)}", language=None, wrap_lines=True)
         st.caption(f"Last updated {updated:%b %d, %Y}")
+        if not share:
+            st.write(f"{len(profile['watched']):,} watched · {len(profile['rated']):,} rated · "
+                     f"{len(profile['watchlist']):,} on watchlist")
+            return
         watched, rated, watchlist = st.columns(3)
         watched.metric("Watched films", len(profile["watched"]))
         rated.metric("Rated films", len(profile["rated"]))

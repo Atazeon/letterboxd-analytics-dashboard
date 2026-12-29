@@ -374,9 +374,18 @@ if overview.open:
 
         if not films.empty:
             st.subheader("Viewing achievements", anchor=False)
-            render_viewing_milestones(df, films, minutes, year)
-            render_movie_records(films, df)
-            render_challenges(full_diary, year)
+            sections = ["Milestones", "Records"]
+            if years:
+                sections.append("Challenges")
+            st.session_state.setdefault("overview_achievements", "Milestones")
+            section = st.segmented_control("Achievements", sections, required=True,
+                                           key="overview_achievements", label_visibility="collapsed", width="stretch")
+            if section == "Milestones":
+                render_viewing_milestones(df, films, minutes, year)
+            elif section == "Records":
+                render_movie_records(films, df)
+            else:
+                render_challenges(full_diary, year)
 
         render_posters(films, df)
         handle = "Atazeon" if source == "example" else None
@@ -384,8 +393,7 @@ if overview.open:
             handle = feedback_key.removeprefix("profile-")
         render_film_wrapped(full_diary, context, handle, filtered=year != "All time")
         if not df.empty:
-            st.subheader("All diary entries", anchor=False)
-            st.caption("1 diary entry" if len(df) == 1 else f"{len(df):,} diary entries")
+            st.subheader(f"All diary entries ({len(df):,})", anchor=False)
             display = df[["Name", "Year", "Rating", "Watched Date"]].copy()
             display["Year"] = display["Year"].astype("string")
             display["Rating"] = display["Rating"].map(lambda value: f"{value:g} ★", na_action="ignore")
@@ -405,7 +413,6 @@ if taste.open:
         if view == "Personality":
             render_cinema_personality(films)
         elif view == "Preferences":
-            st.subheader("Your preferences", anchor=False)
             render_taste(films)
             render_world_cinema(films, profile, context, api_key, feedback_key)
         else:
@@ -419,9 +426,7 @@ if discover.open:
                                     label_visibility="collapsed", width="stretch")
         if view == "Search":
             seed = render_movie_search(profile, context, api_key)
-            comparison_controls(seed, profile, context, api_key)
-            if seed:
-                st.button("Find similar films", on_click=similar_picks, args=(seed,), width="stretch")
+            comparison_controls(seed, profile, context, api_key, similar_picks)
         elif view == "Franchises":
             render_franchises(profile, context, api_key, feedback_key, df)
         elif view == "Watchlist":

@@ -348,7 +348,6 @@ def render_watchlist_ranking(profile, context, api_key, streaming=(None, (), Fal
     watchlist = profile["watchlist"]
     if not watchlist or not api_key:
         return
-    st.subheader(f"Watchlist ({len(watchlist):,})", anchor=False)
 
     def get(path, **params):
         return tmdb_get(path, api_key, **params)
@@ -372,12 +371,12 @@ def render_watchlist_ranking(profile, context, api_key, streaming=(None, (), Fal
         st.rerun()
     region, services, free = streaming
     if region:
-        if (services or free) and st.checkbox("Show full watchlist regardless of streaming filters"):
+        if (services or free) and st.checkbox("Show full watchlist", help="Ignore streaming filters in the ranking only."):
             services, free = [], False
         with st.spinner("Checking streaming availability…"):
             rows, counts, errors = watchlist_availability(rows, profile.get("watched", []), region, services, free, get)
         if counts:
-            with st.popover("Compare subscriptions", width="stretch"):
+            with st.popover("Compare subscriptions"):
                 st.caption("Unwatched films included with each subscription · JustWatch")
                 main, channels = service_menus(counts)
                 for label, names in (("Subscription", main), ("Add-on channel", channels)):
@@ -388,7 +387,8 @@ def render_watchlist_ranking(profile, context, api_key, streaming=(None, (), Fal
         if errors:
             st.warning(f"Streaming lookups failed for {errors} films.")
             st.button("Retry availability")
-        st.caption(f"{len(rows)} of {len(watchlist)} films · Streaming data by [JustWatch](https://www.justwatch.com/)")
+        total = f"{len(rows)} of {len(watchlist)} films · " if len(rows) != len(watchlist) else ""
+        st.caption(f"{total}Streaming by [JustWatch](https://www.justwatch.com/)")
         if not rows:
             st.info("No matching films. Clear the streaming filters to see your full watchlist.")
             return
@@ -411,10 +411,6 @@ def render_watchlist_ranking(profile, context, api_key, streaming=(None, (), Fal
         st.html(poster_grid(cards))
     if table:
         st.dataframe(table, hide_index=True, width="stretch")
-    if any(row["Estimated range"] for row in rows):
-        st.caption("Ranges are rough estimates for films with fewer than five related ratings.")
-    if rows[-1]["Predicted rating"] is None:
-        st.caption("Films without a match or enough related ratings appear last.")
 
 
 def age_and_mood(context, group=False):
@@ -436,6 +432,8 @@ def discovery_filters(context, api_key, *, group=False):
 
 
 def render_watchlist(profile, context, api_key, dismissed):
+    st.subheader(f"Watchlist ({len(profile['watchlist']):,})", anchor=False,
+                 help="Ranked by predicted rating. Ranges indicate fewer than five related ratings. Unscored films appear last.")
     streaming = streaming_filters(api_key, "recommendation_watch_region")
     render_watchlist_ranking(profile, context, api_key, streaming)
     region, services, free = streaming
@@ -614,14 +612,17 @@ def movie_card(movie, watched, api_key, region=None, prediction=None, histories=
             predictions[name] = predict_rating(movie, history)
     if prediction is not None and prediction.stars is not None:
         predictions["Predicted rating"] = prediction
-    match = ""
+    group = len(predictions) > 1
+    match = "<strong>Predicted ratings</strong>" if group else ""
     for name, value in predictions.items():
         if movie.get("explore_genre") and value.stars is None:
             continue
-        label = f"{name} · Predicted rating" if len(predictions) > 1 else "Predicted rating"
+        label = escape(name) if group else "Predicted rating"
         stars = f"{value.stars:g} / 5 ★" if value.stars is not None else "Not enough data"
-        match += f'<div class="predicted-rating"><strong>{escape(label)}</strong><b>{stars}</b></div>'
-        if value.estimated_range:
+        if group and value.estimated_range:
+            stars += f' <small>({value.estimated_range})</small>'
+        match += f'<div class="predicted-rating"><strong>{label}</strong><b>{stars}</b></div>'
+        if value.estimated_range and not group:
             match += f'<p class="movie-meta">Estimated range · {value.estimated_range}</p>'
     poster = movie.get("poster_path")
     image = poster_html(f"https://image.tmdb.org/t/p/w500{poster}" if poster else None,

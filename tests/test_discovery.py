@@ -54,7 +54,7 @@ class DiscoveryTests(TestCase):
             import streamlit as st
             from movie_search import comparison_controls
             mid = st.radio("Film", [1, 2])
-            comparison_controls((mid, f"Film {mid}"), {"watched": [], "rated": [], "watchlist": []}, "demo", "test")
+            comparison_controls((mid, f"Film {mid}"), {"watched": [], "rated": [], "watchlist": []}, "demo", "test", lambda seed: None)
 
         def lookup(path, key, **kw):
             mid = int(path.split("/")[1])

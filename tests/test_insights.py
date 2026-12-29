@@ -107,7 +107,7 @@ class InsightTests(unittest.TestCase):
         for _ in range(2):
             render_genres(profiles, ("a", "b"), "key", known)
         find.assert_called_once()
-        self.assertIn("45/45", ui.caption.call_args.args[0])
+        ui.caption.assert_not_called()
         self.assertIn("(45)", ui.html.call_args.args[0])
 
     def test_preview_detects_equal_count_swaps_and_rating_edits(self):
