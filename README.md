@@ -97,7 +97,7 @@ On a personal device, **Remember this browser** allows updates for 30 days. Load
 ## Movie Night
 
 1. Save a profile for each person.
-2. Open **Movie Night**. Enter your username or select **Use my loaded profile**. Enter one friend’s username for a pair, or separate several with commas for a group. Select **Load profiles**.
+2. Enter your username or select **Use my loaded profile**. In **Compatibility**, enter one friend’s username. In **Find a movie**, enter one or more friends’ usernames separated by commas. Select **Load profiles**.
 3. Choose **Compatibility** for shared favorites, rating differences and genre comparisons. Select **Create compatibility card** to preview a Story (1080 × 1920) or square PNG. Usernames are hidden unless you select **Show usernames**. The download matches the preview.
 4. Open **Find a movie** to review the shared watchlist, adjust filters and select **Find movie-night picks**. The shared watchlist shows up to five posters, followed by a table of the remaining titles. Groups go straight to this view. Scores and compatibility cards are for pairs only.
 

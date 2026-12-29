@@ -153,8 +153,10 @@ def shared_posters(films, api_key):
 
 def render_pairing(api_key, loaded_username=None):
     view = st.session_state.get("page") if "diary_source" in st.session_state else None
-    st.subheader("Who’s watching?", anchor=False)
-    st.caption("Separate saved usernames with commas for a group.")
+    comparing = view == "Compatibility"
+    st.subheader("Compare two profiles" if comparing else "Who’s watching?", anchor=False)
+    if not comparing:
+        st.caption("Separate saved usernames with commas for a group.")
     use_loaded = False
     if loaded_username:
         key = f"pair_use_loaded_{loaded_username.lower()}"
@@ -164,13 +166,21 @@ def render_pairing(api_key, loaded_username=None):
         if use_loaded:
             first_name = loaded_username
             st.caption(f"Watching as {loaded_username}")
-            friends = st.text_input("Friends’ saved usernames", key="pair_input_0", placeholder="sam, alex")
+            others = st
         else:
             first, others = st.columns(2)
             first_name = first.text_input("First saved username", key="pair_input_1")
-            friends = others.text_input("Friends’ saved usernames", key="pair_input_2", placeholder="sam, alex")
+        if comparing:
+            friends = others.text_input("Friend’s saved username" if use_loaded else "Second saved username",
+                                        key="pair_input_friend", placeholder="sam")
+        else:
+            friends = others.text_input("Friends’ saved usernames", key="pair_input_0" if use_loaded else "pair_input_2",
+                                        placeholder="sam, alex")
         loaded = st.form_submit_button("Load profiles", type="primary", width="stretch")
     if loaded:
+        if comparing and ("," in friends or "," in first_name):
+            st.error("Enter one username per person. For group picks, open Find a movie.")
+            return
         st.session_state.pop("night_view", None)
         st.session_state.pop("movie_pair", None)
         try:
@@ -215,8 +225,7 @@ def render_pairing(api_key, loaded_username=None):
             st.subheader("Genre preferences", anchor=False)
             render_genres(profiles, names, api_key, pair.setdefault("genres", {}))
             return
-    elif view == "Compatibility":
-        st.info("Compatibility compares two profiles. Choose Find a movie for group picks.")
+    elif comparing:
         return
     else:
         st.subheader(f"Find a movie for {len(names)} people", anchor=False)
