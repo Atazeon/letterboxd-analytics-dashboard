@@ -95,7 +95,7 @@ def render_movie_search(profile, context, api_key):
         query = field.text_input("Name" if people else "Movie title", key=f"search_title_{key}",
                                  placeholder="Actor or director name" if people else "Try Dune or Dune (1984)",
                                  label_visibility="collapsed").strip()
-        submitted = button.form_submit_button("Search", width="stretch")
+        submitted = button.form_submit_button("Search", type="primary", width="stretch")
     queries = st.session_state.setdefault("search_queries", {})
     if submitted:
         queries[key] = query

@@ -53,7 +53,7 @@ def load_franchises(profile, context, api_key):
         return []
     cached = st.session_state.get("franchise_progress")
     if not cached or cached[0] != context:
-        if not st.button("Find my franchises", key=f"track_{context}"):
+        if not st.button("Find my franchises", type="primary", width="stretch", key=f"track_{context}"):
             return []
         with st.spinner("Checking watched films and series…", show_time=True):
             rows, missing = franchise_progress(profile["watched"], lambda path, **kw: tmdb_get(path, api_key, **kw),

@@ -359,16 +359,17 @@ def render_watchlist_ranking(profile, context, api_key):
         st.rerun()
 
 
-def discovery_filters(context, api_key):
+def discovery_filters(context, api_key, *, group=False):
+    scope = "pair" if group else "recommendation"
     age, tone = st.columns(2)
     with age:
         age_rating = st.selectbox(
             "Maximum age rating", ["Any rating", *AGE_RATINGS],
-            key=f"filter_age_{context}", help="Uses U.S. film and TV ratings first, then approximate equivalents from the UK, Canada, and Australia. R and NC-17 share the highest option. Movies without a supported rating are skipped when you set a limit.",
+            key=f"filter_pair_age_{context}" if group else f"filter_age_{context}", help="Uses U.S. film and TV ratings first, then approximate equivalents from the UK, Canada, and Australia. R and NC-17 share the highest option. Movies without a supported rating are skipped when you set a limit.",
         )
     with tone:
-        mood = mood_filter(f"recommendation_mood_{context}")
-    return age_rating, mood, *streaming_filters(api_key, "recommendation_watch_region")
+        mood = mood_filter(f"{scope}_mood_{context}")
+    return age_rating, mood, *streaming_filters(api_key, f"{scope}_watch_region")
 
 
 def watchlist_picker(profile, context, api_key, dismissed):
@@ -388,7 +389,7 @@ def watchlist_picker(profile, context, api_key, dismissed):
     saved, pick = st.session_state.get("random_pick", (None, None))
     if saved != settings or (pick and pick["id"] in dismissed):
         pick = None
-    if st.button("Random unwatched watchlist pick", width="stretch",
+    if st.button("Random unwatched watchlist pick", type="primary", width="stretch",
                  help="Uses your age, mood and streaming filters. Always picks an unseen watchlist film."):
         try:
             with st.spinner("Finding an unwatched film…", show_time=True):

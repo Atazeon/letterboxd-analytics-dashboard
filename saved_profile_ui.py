@@ -93,9 +93,9 @@ def profile_store():
 
 
 def render_profile_summary(username, profile, updated, *, share=True):
-    with st.container(border=True):
+    with st.container(border=True, key=f"profile_summary_{share}_{username}"):
         with st.container(horizontal=True, vertical_alignment="center"):
-            st.markdown(f"**{username}**")
+            st.markdown(f"**{username}**", width="content")
             if share:
                 with st.popover("Share profile"):
                     st.caption("Anyone with this link can view your saved films, ratings, diary and watchlist.")
@@ -189,7 +189,7 @@ def offer_save_profile(store, account, profile, diary, context, filename, get=No
                         st.caption("Updates require a code sent to the verified address unless this browser is remembered.")
                     else:
                         st.caption("Verify the email in your ZIP to link it to this profile. Future codes go to that address.")
-                    submitted = st.form_submit_button("Save profile")
+                    submitted = st.form_submit_button("Save profile", type="primary", width="stretch")
                 if not submitted:
                     return
                 if warning and not overwrite:

@@ -10,8 +10,7 @@ from compatibility_card import compatibility_card
 from presentation import poster_grid, poster_limit, poster_tile
 from movie_metadata import rated_movie, tmdb_get, MetadataError, RATED_FIELDS, find_movie, parallel_lookup
 from pairing import compare_ratings, recommend_pair, shared_unwatched
-from recommendation_ui import lookup_button, lookup_failed, mood_filter, progress_reporter, render_movie_batches, streaming_filters
-from recommendations import AGE_RATINGS
+from recommendation_ui import discovery_filters, lookup_button, lookup_failed, progress_reporter, render_movie_batches
 from saved_profile_ui import profile_store, render_profile_summary
 from saved_profiles import username_key
 
@@ -50,7 +49,7 @@ def render_compatibility(profiles, names):
             </div>
         </section>
     """)
-    if st.button("Create compatibility card"):
+    if st.button("Create compatibility card", width="stretch"):
         preview_compatibility(names, score, count, favorites)
 
 
@@ -170,7 +169,7 @@ def render_pairing(api_key, loaded_username=None):
             first, others = st.columns(2)
             first_name = first.text_input("First saved username", key="pair_input_1")
             friends = others.text_input("Friends’ saved usernames", key="pair_input_2", placeholder="sam, alex")
-        loaded = st.form_submit_button("Load profiles", width="stretch")
+        loaded = st.form_submit_button("Load profiles", type="primary", width="stretch")
     if loaded:
         st.session_state.pop("night_view", None)
         st.session_state.pop("movie_pair", None)
@@ -217,7 +216,7 @@ def render_pairing(api_key, loaded_username=None):
             return
     else:
         st.subheader(f"Find a movie for {len(names)} people", anchor=False)
-        st.text(" · ".join(names))
+        st.caption(" · ".join(names))
 
     shared_films = shared_unwatched(profiles)
     if shared_films:
@@ -234,9 +233,7 @@ def render_pairing(api_key, loaded_username=None):
 
     context = "-".join(names)
     with st.container(border=True, key=f"pair_options_{context}"):
-        rating = st.selectbox("Maximum age rating for movie night", ["Any rating", *AGE_RATINGS], key=f"filter_pair_age_{context}")
-        mood = mood_filter(f"pair_mood_{context}")
-        region, services, include_free = streaming_filters(api_key, "pair_watch_region")
+        rating, mood, region, services, include_free = discovery_filters(context, api_key, group=True)
         rewatch = st.checkbox("Allow a rewatch for one person", key=f"filter_pair_rewatch_{context}")
         settings = (rating, mood, rewatch, region, services, include_free)
         cache = pair.setdefault("cache", {})

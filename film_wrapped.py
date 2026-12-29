@@ -59,7 +59,7 @@ def render_film_wrapped(diary, context, username=None, filtered=False):
         <section><span><b>{summary['unique']:,}</b>Unique films</span>
         <span><b>{summary['viewings']:,}</b>Viewings</span>
         <span><b>{hours}</b>Hours watched</span></section></div>""")
-    if st.button("Create a Story", key=f"story_{context}"):
+    if st.button("Create a Story", width="stretch", key=f"story_{context}"):
         from wrapped_story import story_preview
         entries = diary[diary["Watched Date"].between(pd.Timestamp(start), pd.Timestamp(end))]
         story_preview(entries, summary, f"{start:%b %d, %Y} – {end:%b %d, %Y}", username)
