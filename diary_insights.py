@@ -55,7 +55,7 @@ def render_gaps(frame):
     st.html(poster_grid(cards))
 
 
-def viewing_chart(counts, label, horizontal=False):
+def viewing_chart(counts, label, horizontal=False, *, accent="#68d7b0"):
     values = [{"label": str(key), "count": int(value)} for key, value in counts.items()]
     category = {
         "field": "label", "type": "ordinal", "sort": None,
@@ -67,7 +67,7 @@ def viewing_chart(counts, label, horizontal=False):
               "axis": {"tickMinStep": 1, "tickCount": 4, "grid": True}}
     position = {"x": amount, "y": category} if horizontal else {"x": category, "y": amount}
     text = {"dx": 6, "align": "left"} if horizontal else {"dy": -10}
-    layers = [{"mark": {"type": "bar", "cornerRadiusEnd": 4, "color": "#68d7b0"}}]
+    layers = [{"mark": {"type": "bar", "cornerRadiusEnd": 4, "color": accent}}]
     if not horizontal and len(values) <= 4:
         layers[0]["mark"]["size"] = 36
     if horizontal or (len(values) <= 12 and counts.max() < 1000):

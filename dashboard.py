@@ -60,6 +60,15 @@ def reset_views():
             st.session_state.pop(key)
 
 
+PALETTES = {
+    "Mint · Original": ("#10151c", "#19232e", "#344454", "#68d7b0", "#e6bc83"),
+    "Ocean blue": ("#091524", "#13263d", "#304d6c", "#74c4ff", "#ffcf86"),
+    "Lavender": ("#151221", "#241e36", "#483d61", "#c0a3ff", "#ffbdcf"),
+    "Sunset coral": ("#1c1217", "#302029", "#5b3a46", "#ff9187", "#ffd28a"),
+    "Golden hour": ("#181510", "#29241c", "#504534", "#ffca65", "#ffdf9d"),
+    "Silver": ("#101113", "#1e2023", "#404348", "#e0e4ea", "#c7d0df"),
+}
+
 sync_profile_memory()
 opened = "diary_source" in st.session_state
 searching = st.session_state.get("dashboard_tabs") == "Discover" and st.session_state.get("discover_view") == "Search"
@@ -68,6 +77,14 @@ with st.container(horizontal=True, vertical_alignment="center", key="app_header"
     if opened:
         st.button("Back" if searching else "Search", key="search_shortcut", on_click=search_shortcut,
                   icon=":material/arrow_back:" if searching else ":material/search:")
+
+    with st.popover("Colors", icon=":material/palette:", key="colors"):
+        palette = st.radio("Color theme", list(PALETTES), key="color_theme")
+
+background, panel, line, accent, stars = PALETTES[palette]
+st.html(f"""<style>
+:root {{ --canvas: {background}; --panel: {panel}; --line: {line}; --accent: {accent}; --stars: {stars}; }}
+</style>""")
 
 if error := st.session_state.pop("profile_error", None):
     st.warning(error)
@@ -339,7 +356,7 @@ if overview.open:
                     months = dates.dt.to_period("M").value_counts().sort_index()
                     months = months.reindex(pd.period_range(months.index.min(), months.index.max(), freq="M"), fill_value=0)
                     months.index = months.index.strftime("%b %y" if months.index[0].year != months.index[-1].year else "%b")
-                    viewing_chart(months, "Month")
+                    viewing_chart(months, "Month", accent=accent)
             with charts[-1].container(border=True):
                 st.markdown("**Films by star rating**")
                 if ratings.empty:
@@ -348,14 +365,14 @@ if overview.open:
                     bins = [i / 2 for i in range(1, 11)]
                     counts = ratings.value_counts().reindex(bins, fill_value=0)
                     counts.index = [f"{value:g}" for value in bins]
-                    viewing_chart(counts, "Rating")
+                    viewing_chart(counts, "Rating", accent=accent)
 
             if films["Genres"].notna().any():
                 with st.container(border=True):
                     st.markdown("**Most watched genres**")
                     genres = films.assign(Genre=films["Genres"].str.split(", ")).explode("Genre")
                     counts = genres.groupby("Genre")["Views"].sum().nlargest(10)
-                    viewing_chart(counts, "Genre", horizontal=True)
+                    viewing_chart(counts, "Genre", accent=accent, horizontal=True)
             if not dates.empty:
                 render_top_weekday(df)
                 render_calendar(df)
