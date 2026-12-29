@@ -127,3 +127,44 @@ def render_movie_search(profile, context, api_key):
         return movie_id, re.sub(r" · \d+ min$", "", label)
     except MetadataError as error:
         st.warning(str(error))
+
+
+@st.dialog("Compare films", width="large")
+def compare_dialog(selected, profile, context, api_key):
+    def get(path, **params):
+        return tmdb_get(path, api_key, **params)
+
+    if not st.session_state.get("preferred_streaming", {}).get("region"):
+        st.caption("Choose a country in Recommendations to see streaming options.")
+    with st.container(key="feedback_row_comparison"):
+        for column, mid in zip(st.columns(len(selected)), selected):
+            with column:
+                try:
+                    card, _ = predicted_card(mid, profile, context, api_key, get)
+                    st.html(card)
+                except MetadataError as error:
+                    st.warning(str(error))
+                if st.button("Remove", key=f"remove_compare_{mid}", width="stretch"):
+                    del selected[mid]
+                    st.rerun()
+
+
+def comparison_controls(seed, profile, context, api_key):
+    selected = st.session_state.setdefault("compare_films", {})
+    if seed:
+        mid, label = seed
+        added = mid in selected
+        if st.button("Remove from comparison" if added else "Add to comparison",
+                     disabled=not added and len(selected) >= 3, width="stretch"):
+            if added:
+                del selected[mid]
+            else:
+                selected[mid] = label
+            st.rerun()
+    if selected:
+        st.caption("Comparing · " + " · ".join(selected.values()))
+        compare, clear = st.columns([3, 1])
+        if compare.button("Compare films" if len(selected) > 1 else "Search for another film",
+                          disabled=len(selected) < 2, width="stretch"):
+            compare_dialog(selected, profile, context, api_key)
+        clear.button("Clear", on_click=selected.clear, width="stretch")

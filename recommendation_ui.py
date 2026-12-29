@@ -1,3 +1,4 @@
+from collections import Counter
 from html import escape
 from random import randrange
 
@@ -312,7 +313,38 @@ def prediction_history(profile, context, get):
     return cached[1]
 
 
-def render_watchlist_ranking(profile, context, api_key):
+def watchlist_availability(rows, watched, region, services, free, get):
+    def lookup(mid):
+        try:
+            return get(f"movie/{mid}/watch/providers").get("results", {}).get(region, {})
+        except MetadataError:
+            return None
+
+    ids = list(dict.fromkeys(r["id"] for r in rows if r.get("id")))
+    listings = dict(zip(ids, parallel_lookup(lookup, ids)))
+    seen = watched_index(watched)
+    subscriptions = Counter()
+    counted = set()
+    visible = []
+    for row in rows:
+        mid = row.get("id")
+        offers = listings.get(mid) or {}
+        providers = group_services(offers.get("flatrate", []))
+        if mid and mid not in counted and mid not in seen and row.get("key") not in seen:
+            subscriptions.update(providers.keys())
+            counted.add(mid)
+        if services or free:
+            if not matches_streaming({"streaming": offers}, services, False, free):
+                continue
+            providers = {name: ids for name, ids in providers.items() if ids.intersection(services)}
+        labels = list(providers)
+        if (free or not services) and (offers.get("free") or offers.get("ads")):
+            labels.append("Free" if offers.get("free") else "Free with ads")
+        visible.append({**row, "Streaming": ", ".join(labels) or "—"})
+    return visible, subscriptions, sum(v is None for v in listings.values())
+
+
+def render_watchlist_ranking(profile, context, api_key, streaming=(None, (), False)):
     watchlist = profile["watchlist"]
     if not watchlist or not api_key:
         return
@@ -333,6 +365,33 @@ def render_watchlist_ranking(profile, context, api_key):
             st.button("Retry watchlist lookup")
             return
     rows = saved[1]
+    failed = [row["retry"] for row in rows if row.get("retry")]
+    if failed and st.button("Retry watchlist lookup"):
+        history = prediction_history(profile, context, get)
+        st.session_state["watchlist_ranking"] = (context, rank_watchlist(failed, history, get, rows))
+        st.rerun()
+    region, services, free = streaming
+    if region:
+        if (services or free) and st.checkbox("Show full watchlist regardless of streaming filters"):
+            services, free = [], False
+        with st.spinner("Checking streaming availability…"):
+            rows, counts, errors = watchlist_availability(rows, profile.get("watched", []), region, services, free, get)
+        if counts:
+            with st.popover("Compare subscriptions", width="stretch"):
+                st.caption("Unwatched films included with each subscription · JustWatch")
+                main, channels = service_menus(counts)
+                for label, names in (("Subscription", main), ("Add-on channel", channels)):
+                    if names:
+                        st.dataframe([{label: name, "Films": counts[name]}
+                                      for name in sorted(names, key=counts.get, reverse=True)],
+                                     hide_index=True, width="stretch")
+        if errors:
+            st.warning(f"Streaming lookups failed for {errors} films.")
+            st.button("Retry availability")
+        st.caption(f"{len(rows)} of {len(watchlist)} films · Streaming data by [JustWatch](https://www.justwatch.com/)")
+        if not rows:
+            st.info("No matching films. Clear the streaming filters to see your full watchlist.")
+            return
     limit = poster_limit("watchlist_columns")
     cards = []
     table = []
@@ -341,9 +400,13 @@ def render_watchlist_ranking(profile, context, api_key):
         rating = row["Estimated range"] or (f"{stars:g} ★" if stars is not None else "—")
         if stars is not None and len(cards) < limit:
             details = f'<div class="poster-stats"><span>Predicted rating</span><b>{escape(rating)}</b></div>'
+            if region:
+                details += f'<small>{escape(row["Streaming"])}</small>'
             cards.append(poster_tile(row["Film"], row.get("poster"), details, film_url(row.get("id"))))
         else:
             table.append({"Film": row["Film"], "Predicted rating": rating})
+            if region:
+                table[-1]["Streaming"] = row["Streaming"]
     if cards:
         st.html(poster_grid(cards))
     if table:
@@ -352,14 +415,9 @@ def render_watchlist_ranking(profile, context, api_key):
         st.caption("Ranges are rough estimates for films with fewer than five related ratings.")
     if rows[-1]["Predicted rating"] is None:
         st.caption("Films without a match or enough related ratings appear last.")
-    failed = [row["retry"] for row in rows if row.get("retry")]
-    if failed and st.button("Retry watchlist lookup"):
-        history = prediction_history(profile, context, get)
-        st.session_state["watchlist_ranking"] = (context, rank_watchlist(failed, history, get, rows))
-        st.rerun()
 
 
-def discovery_filters(context, api_key, *, group=False):
+def age_and_mood(context, group=False):
     scope = "pair" if group else "recommendation"
     age, tone = st.columns(2)
     with age:
@@ -369,13 +427,21 @@ def discovery_filters(context, api_key, *, group=False):
         )
     with tone:
         mood = mood_filter(f"{scope}_mood_{context}")
-    return age_rating, mood, *streaming_filters(api_key, f"{scope}_watch_region")
+    return age_rating, mood
 
 
-def watchlist_picker(profile, context, api_key, dismissed):
+def discovery_filters(context, api_key, *, group=False):
+    key = "pair_watch_region" if group else "recommendation_watch_region"
+    return (*age_and_mood(context, group), *streaming_filters(api_key, key))
+
+
+def render_watchlist(profile, context, api_key, dismissed):
+    streaming = streaming_filters(api_key, "recommendation_watch_region")
+    render_watchlist_ranking(profile, context, api_key, streaming)
+    region, services, free = streaming
     st.subheader("Random watchlist pick", anchor=False)
     with st.container(border=True):
-        age, mood, region, services, free = discovery_filters(context, api_key)
+        age, mood = age_and_mood(context)
     settings = (context, age, mood, region, services, free)
 
     def eligible(movie):

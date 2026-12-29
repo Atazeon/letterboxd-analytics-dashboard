@@ -15,13 +15,13 @@ from franchise_tracker import render_franchises
 from recommendation_feedback import read_feedback
 from film_wrapped import render_film_wrapped
 from world_cinema import render_world_cinema
-from viewing_milestones import render_viewing_milestones
+from viewing_milestones import render_challenges, render_viewing_milestones
 from movie_metadata import MetadataError, apply_matches, fetch_movie_metadata, film_key, flush_movies, parallel_lookup, tmdb_get
 from match_review import review_matches
-from movie_search import render_movie_search
+from movie_search import comparison_controls, render_movie_search
 from presentation import PALETTES, remember_theme, sync_theme
 from pairing_ui import render_pairing
-from recommendation_ui import render_recommendations, render_watchlist_ranking, watchlist_picker
+from recommendation_ui import render_recommendations, render_watchlist
 from saved_profiles import export_identity
 from streaming_preferences import sync_streaming_preferences
 from saved_profile_ui import clear_last_profile, forget_device, profile_memory, sync_profile_memory, manage_profile, offer_save_profile, profile_store, render_profile_summary
@@ -52,7 +52,7 @@ PROFILE_WIDGETS = ("filter_", "pair_use_loaded_", "watchlist_filter_", "recommen
 VIEW_KEYS = ("discover_view", "night_view", "search_kind")
 PROFILE_RESULTS = ("world_cache", "recommendation_cache", "parsed_export", "favorite_details", "diary_metadata", "prediction_history", "watchlist_ranking",
                    "movie_pair", "recommendations", "random_pick", "search_queries", "franchise_progress", "world_picks",
-                   "similar_seed", "similar_results", "search_origin", "match_results")
+                   "compare_films", "similar_seed", "similar_results", "search_origin", "match_results")
 
 
 def reset_views():
@@ -374,8 +374,9 @@ if overview.open:
 
         if not films.empty:
             st.subheader("Viewing achievements", anchor=False)
-            render_viewing_milestones(df, films, minutes)
+            render_viewing_milestones(df, films, minutes, year)
             render_movie_records(films, df)
+            render_challenges(full_diary, year)
 
         render_posters(films, df)
         handle = "Atazeon" if source == "example" else None
@@ -418,6 +419,7 @@ if discover.open:
                                     label_visibility="collapsed", width="stretch")
         if view == "Search":
             seed = render_movie_search(profile, context, api_key)
+            comparison_controls(seed, profile, context, api_key)
             if seed:
                 st.button("Find similar films", on_click=similar_picks, args=(seed,), width="stretch")
         elif view == "Franchises":
@@ -428,8 +430,7 @@ if discover.open:
             elif not api_key:
                 st.info("Watchlist ranking needs a TMDB connection.")
             else:
-                render_watchlist_ranking(profile, context, api_key)
-                watchlist_picker(profile, context, api_key, read_feedback(feedback_key))
+                render_watchlist(profile, context, api_key, read_feedback(feedback_key))
         else:
             similar = st.session_state.get("similar_seed")
             if similar:

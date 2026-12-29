@@ -31,7 +31,7 @@ class WrappedTests(TestCase):
         app = AppTest.from_file("../dashboard.py").run()
         next(button for button in app.button if button.label == "Try Atazeon’s example").click().run()
         self.assertEqual([h.value for h in app.subheader], [
-            "Watching habits", "Viewing achievements", "Five-star favorites", "Most watched",
+            "Watching habits", "Viewing achievements", f"Film challenges · {max(app.selectbox[0].options[1:])}", "Five-star favorites", "Most watched",
             "Film Wrapped", "All diary entries",
         ])
         blocks = [block.value for block in app.get("html")]

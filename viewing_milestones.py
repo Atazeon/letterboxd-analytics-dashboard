@@ -5,7 +5,7 @@ from html import escape
 import pandas as pd
 import streamlit as st
 
-from presentation import summary_cards
+from presentation import share_highlights, summary_cards
 from movie_metadata import title_key
 
 
@@ -47,7 +47,8 @@ def viewing_milestones(diary, films, total_minutes, checkpoints=CHECKPOINTS):
     return results
 
 
-def render_viewing_milestones(diary, films, total_minutes):
+def render_viewing_milestones(diary, films, total_minutes, period="All time"):
+    highlights = []
     cards = []
     for label, amount, target, previous, entry in viewing_milestones(diary, films, total_minutes):
         goal = target or previous
@@ -58,6 +59,7 @@ def render_viewing_milestones(diary, films, total_minutes):
         percent = min(99.9, int(amount * 1000 / goal + 0.5) / 10) if target else 100
         status = f"{current} of {goal:,}" if target else f"{current} · All milestones reached"
         status = f"{percent:g}% · {status}"
+        highlights.append((label, status))
         detail = ""
         if entry is not None:
             detail = (f"<small>{previous:,} reached with {escape(entry['Name'])} "
@@ -65,4 +67,44 @@ def render_viewing_milestones(diary, films, total_minutes):
         cards.append(f'<section><strong>{label}</strong><b>{status}</b>'
                      f'<progress aria-label="{label}" value="{min(amount, goal)}" max="{goal}"></progress>'
                      f'{detail}</section>')
+    st.html(summary_cards(cards, "milestones"))
+    if highlights and st.button("Share milestones"):
+        share_highlights(f"Milestones · {period}", highlights, "milestones.png")
+
+
+def challenges(diary, year):
+    dated = diary.dropna(subset=["Watched Date"]).drop_duplicates(["Name", "Year", "Watched Date"])
+    prior = dated[dated["Watched Date"].dt.year < year]
+    current = dated[dated["Watched Date"].dt.year == year].drop_duplicates(["Name", "Year"])
+
+    def values(frame, column):
+        return set(frame[column].dropna().str.split(",").explode().str.strip()) - {""}
+
+    goals = []
+    if dated["Countries"].notna().any():
+        new = values(current, "Countries") - values(prior, "Countries")
+        goals.append(("Explore new countries", len(new), 5))
+    if dated["Genres"].notna().any():
+        favorites = prior["Genres"].dropna().str.split(", ").explode().value_counts()
+        if not favorites.empty:
+            genre = favorites.index[0]
+            count = current["Genres"].dropna().str.split(", ").map(lambda genres: genre not in genres).sum()
+            goals.append((f"Watch outside {genre}", int(count), 10))
+        else:
+            goals.append(("Explore genres", len(values(current, "Genres")), 10))
+    goals.append(("Watch across decades", (current["Year"].dropna() // 10).nunique(), 5))
+    return goals
+
+
+def render_challenges(diary, period):
+    dates = diary["Watched Date"].dropna()
+    if dates.empty:
+        return
+    year = dates.dt.year.max() if period == "All time" else int(period)
+    st.subheader(f"Film challenges · {year}", anchor=False)
+    cards = []
+    for title, count, target in challenges(diary, year):
+        status = "Completed" if count >= target else f"{target - count} to go"
+        cards.append(f'<section><strong>{escape(title)}</strong><b>{count} of {target} · {status}</b>'
+                     f'<progress aria-label="{escape(title)}" value="{min(count, target)}" max="{target}"></progress></section>')
     st.html(summary_cards(cards, "milestones"))

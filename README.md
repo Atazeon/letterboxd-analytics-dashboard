@@ -26,6 +26,10 @@ Use **Search** beside the title to look up a film from any tab. Select **Back** 
 
 Choose **All time** for your full library or select a year for dated diary entries. Tap a rating under a most-watched film to see its viewing date. **All diary entries** shows each viewing in the selected period.
 
+**Film challenges** tracks new production countries, release decades and films outside your most watched genre from earlier years. If there’s no earlier genre history, the goal is to explore ten genres. Progress uses distinct films logged in the selected year, or the latest diary year under **All time**.
+
+Download square PNGs from **Share milestones**, **Share cinema personality** and **Share director rankings**. These use the dashboard colors and reflect the selected period or ranking filters.
+
 For a shareable recap, choose a period under **Film Wrapped** and select **Create a Story**. Its dates are independent of the Overview filter. Choose **Colors** in the header to change the dashboard, Film Wrapped and Movie Night cards. This browser remembers your choice across visits and profiles.
 
 ### World cinema
@@ -35,6 +39,8 @@ Open **Your taste → Preferences** to see your most watched and highest rated p
 Country discovery prioritizes personal matches and fills gaps with popular and highly rated releases. It works without ratings and can show fewer than four films when choices are limited. Watched films, dismissed titles and sequels that require an unseen first film stay excluded.
 
 Switch between countries, directors and actors in **Your rankings**. Each distinct film counts once per credit. Ranking by average requires three rated films. **Favorites only** limits rankings to films rated 4 stars or higher, leaving the map and discovery unchanged. The map uses [World Atlas](https://github.com/topojson/world-atlas) boundaries from Natural Earth. The rankings include smaller territories omitted from the map.
+
+Under **Your taste → Preferences → Your rankings**, select **Directors** and choose a director to see completion across released directing credits, including shorts. Switch between watched and unwatched films. **Find cinema blind spots** checks up to three pages of highly rated standalone films from at least 20 years ago with 3,000 or more TMDB votes. It shows up to five directors missing from your matched credits.
 
 ## Discover
 
@@ -46,7 +52,9 @@ Recommendations exclude TV adaptations and spin-offs identified by TMDB keywords
 
 **Recommended** combines your series average and the predicted rating for the next film. **Recently watched** uses diary dates. Hidden franchises stay in **Hidden** in this browser until you unhide them.
 
-**Discover → Watchlist** automatically ranks your entire watchlist by predicted stars, regardless of recommendation filters. The five highest-ranked films with predictions appear as posters. The remaining films follow in a table, with unscored titles at the bottom. The first lookup may take a while for large lists.
+**Discover → Watchlist** ranks your watchlist by predicted stars. Pick a country to see streaming availability, then choose subscriptions or include free films to filter the list. **Compare subscriptions** ranks services by how many distinct unwatched films they include in that country, with add-ons listed separately. The comparison uses the entire watchlist. Listings can be incomplete, and large lists take longer to check.
+
+In **Search**, select **Add to comparison** for two or three films, then **Compare films** to compare predictions, runtimes and viewing options for your selected country. Switching profiles clears the comparison.
 
 With one to four related ratings, the estimated range extends half a star below and above the prediction, bounded by 0.5 and 5 stars.
 
@@ -56,7 +64,7 @@ In **Search**, choose **Actors and directors** to look up a person. Choose a tit
 
 Choose **Films** to search for a title like `Dune` and choose the version you want, or enter `Dune (1984)` directly. **Predicted rating** estimates what you might give the film, rounded to the nearest half star. It uses your ratings for films that share a director, cast member or genre. Directors and cast carry more weight than genres. Your average rating helps keep estimates stable when there are few close matches. When the film has at least 50 TMDB votes and you’ve rated at least five other films with that many votes, the prediction uses 20% of this personal estimate and 80% of the TMDB average adjusted by your usual rating difference. Otherwise the personal estimate is the starting point. The app then checks whether you tend to rate films with similar themes higher or lower than usual relative to TMDB. Shared TMDB keywords drive this adjustment, with more weight for films that also share genres. If you’ve already rated the film, you’ll see your actual rating alongside the prediction. The app excludes that film from all calculations and skips the estimate if no other films overlap.
 
-In **Watchlist**, **Random unwatched watchlist pick** uses the same mood, age and streaming filters as Recommendations. Changing them leaves the full ranking intact. Choose a country for availability. The picker skips hidden films, upcoming releases and sequels whose first film you haven't seen.
+In **Watchlist**, **Random unwatched watchlist pick** uses the same mood, age and streaming filters as Recommendations. Mood and age affect only the random pick on this tab. Choose a country for availability. The picker skips hidden films, upcoming releases and sequels whose first film you haven't seen.
 
 Confidence describes how many distinct rated films share a director, cast member or genre with the pick. Limited means fewer than 5, moderate means 5–19 and high means 20 or more. Movie Night uses the lowest count in the group. This measures the amount of history available, not the probability you’ll like a film.
 

@@ -120,13 +120,14 @@ def rank_watchlist(watchlist, history, get, previous=()):
     def score(film):
         failed = False
         try:
-            movie = rated_movie(film["title"], film["year"], get, film.get("tmdb_id")) if history else None
+            movie = rated_movie(film["title"], film["year"], get, film.get("tmdb_id"))
         except MetadataError:
             failed = True
             movie = None
         prediction = predict_rating(movie, history) if movie else None
         return {
             "retry": film if failed else None,
+            "key": (title_key(film["title"]), film["year"]),
             "id": movie.get("id") if movie else None,
             "poster": movie.get("poster_path") if movie else None,
             "Film": f"{film['title']} ({film['year']})",

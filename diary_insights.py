@@ -7,7 +7,7 @@ from html import escape
 import pandas as pd
 import streamlit as st
 
-from presentation import film_url, poster_grid, poster_tile, summary_cards
+from presentation import share_highlights, film_url, poster_grid, poster_tile, summary_cards
 from movie_metadata import title_key, MetadataError, parallel_lookup, rated_movie, tmdb_get
 
 
@@ -534,6 +534,10 @@ def render_cinema_personality(films):
     )
     st.html(f'<section class="taste-profile"><h3>{identity}</h3>{escape(reason)}'
             f'<div class="taste-scales">{scales}</div></section>')
+
+    if st.button("Share cinema personality"):
+        highlights = [(detail, f"{left}  /  {right}") for left, right, _, detail in axes[:5]]
+        share_highlights(identity, highlights or [("Films rated", str(len(rated)))], "personality.png")
 
     patterns = taste_dna(films)
     examples = {name for _, _, _, names in patterns for name in names}

@@ -138,3 +138,22 @@ def story_canvas(palette):
     draw_line(draw, 80, 195, "LETTERBOXD ANALYTICS", 36, 850, palette.accent)
     draw_line(draw, 540, 1780, "letterboxdanalytics.streamlit.app", 32, 900, "#b8c6d4", "mm")
     return image, draw
+
+
+@st.dialog("Share highlights")
+def share_highlights(title, rows, filename):
+    palette = selected_palette()
+    image = Image.new("RGB", (1080, 1080), palette.background)
+    draw = ImageDraw.Draw(image)
+    draw_line(draw, 70, 90, "LETTERBOXD ANALYTICS", 32, 940, palette.accent)
+    draw_line(draw, 70, 207, title, 74, 940, "#eef3f7")
+    height = 670 // len(rows)
+    for index, (label, value) in enumerate(rows):
+        y = 300 + index * height
+        draw.rounded_rectangle((70, y, 1010, y + height - 16), 22, fill=palette.panel)
+        draw_line(draw, 102, y + height * .29, label, min(32, 1450 // max(1, len(label))), 870, "#eef3f7")
+        draw_line(draw, 102, y + height * .65, value, 40, 870, palette.accent)
+    draw_line(draw, 540, 1018, "letterboxdanalytics.streamlit.app", 26, 900, "#b8c6d4", "mm")
+    png = png_bytes(image)
+    st.image(png, width="stretch")
+    st.download_button("Download PNG", png, file_name=filename, mime="image/png", on_click="ignore")
