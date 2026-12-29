@@ -127,6 +127,7 @@ def rank_watchlist(watchlist, history, get, previous=()):
         prediction = predict_rating(movie, history) if movie else None
         return {
             "retry": film if failed else None,
+            "id": movie.get("id") if movie else None,
             "poster": movie.get("poster_path") if movie else None,
             "Film": f"{film['title']} ({film['year']})",
             "Predicted rating": prediction.stars if prediction else None,

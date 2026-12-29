@@ -1,5 +1,6 @@
 import hashlib
 from pathlib import Path
+from zipfile import ZipFile
 
 import pandas as pd
 import psycopg
@@ -86,6 +87,13 @@ example_path = Path(__file__).with_name("final_enriched_diary.csv")
 @st.cache_data(show_spinner=False, max_entries=2)
 def example_table(path, modified):
     return pd.read_csv(path, dtype={"Countries": "string"}, keep_default_na=False, na_values=[""])
+
+
+@st.cache_data
+def example_links(archive, modified):
+    with ZipFile(archive) as export:
+        links = pd.read_csv(export.open("watched.csv"), usecols=["Name", "Year", "Letterboxd URI"])
+    return links.rename(columns={"Letterboxd URI": "Film_URL"}).drop_duplicates(["Name", "Year"])
 
 
 def enrich_upload(frame, fingerprint, matches, api_key, include_taste):
@@ -287,6 +295,7 @@ if overview.open or taste.open:
     extra = example_path.with_name("example-watched.csv")
     supplement = example_table(extra, extra.stat().st_mtime_ns)
     known = pd.concat([example.reindex(columns=["Name", "Year", *METADATA_COLUMNS]), supplement], ignore_index=True)
+    known = known.drop(columns="Film_URL").merge(example_links(archive, archive.stat().st_mtime_ns), on=["Name", "Year"], how="left")
     films = add_known_metadata(film_library(df, profile), known)
     if source != "example" and matches and not films.empty:
         corrected = [film_key(row.Name, row.Year) in matches for row in films.itertuples()]

@@ -1,3 +1,4 @@
+import re
 from html import escape
 from io import BytesIO
 
@@ -5,23 +6,31 @@ import streamlit as st
 from PIL import Image, ImageDraw, ImageFont
 
 
+def film_url(movie_id):
+    return f"https://letterboxd.com/tmdb/{int(movie_id)}" if movie_id else None
+
+
 def letterboxd_link(movie_id, escaped_title):
-    return (f'<a class="letterboxd-link" href="https://letterboxd.com/tmdb/{int(movie_id)}" target="_blank" '
+    return (f'<a class="letterboxd-link" href="{film_url(movie_id)}" target="_blank" '
             f'rel="noopener noreferrer" aria-label="Letterboxd – {escaped_title} (opens in a new tab)">'
             'Letterboxd <span aria-hidden="true">↗</span></a>')
 
 
-def poster_html(url, css_class=""):
+def poster_html(url, title, link, css_class=""):
     if url:
-        return f'<img class="{css_class}" src="{escape(url)}" loading="lazy" alt="">'
+        image = f'<img class="{css_class}" src="{escape(url)}" loading="lazy" alt="">'
+        if isinstance(link, str) and re.fullmatch(r"https://(?:boxd\.it/[a-zA-Z0-9]+|letterboxd\.com/tmdb/[0-9]+)/?", link):
+            return (f'<a class="poster-link" href="{link}" target="_blank" rel="noopener noreferrer" '
+                    f'aria-label="Open {escape(title)} on Letterboxd (opens in a new tab)">{image}</a>')
+        return image
     placeholder = "movie-poster movie-poster-placeholder" if css_class else "rewatch-poster-placeholder"
     return f'<div class="{placeholder}">No poster available</div>'
 
 
-def poster_tile(title, poster, details=""):
+def poster_tile(title, poster, details="", link=None):
     if poster and poster.startswith("/"):
         poster = f"https://image.tmdb.org/t/p/w342{poster}"
-    return (f'<div class="rewatch-details">{poster_html(poster)}'
+    return (f'<div class="rewatch-details">{poster_html(poster, title, link)}'
             f'<div class="rewatch-title">{escape(title)}</div>{details}</div>')
 
 

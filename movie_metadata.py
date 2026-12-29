@@ -240,6 +240,7 @@ def fetch_movie_metadata(title, year, api_key, movie_id=None):
         "Countries": ",".join(c["iso_3166_1"] for c in details.get("production_countries", []) if c.get("iso_3166_1")) or None,
         "Runtime": details.get("runtime") or None,
         "Genres": ", ".join(g["name"] for g in details.get("genres", [])) or None,
+        "Film_URL": f"https://letterboxd.com/tmdb/{details['id']}" if details.get("id") else None,
         "Poster_URL": f"https://image.tmdb.org/t/p/w500{poster}" if poster else None,
         "Votes": details.get("vote_count"),
         "Collection": (details.get("belongs_to_collection") or {}).get("id"),

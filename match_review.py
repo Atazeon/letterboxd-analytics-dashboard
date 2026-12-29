@@ -5,6 +5,7 @@ import streamlit as st
 from email_verification import code_form, device_token, send_code
 from movie_metadata import MetadataError, RATED_FIELDS, film_key, tmdb_get
 from movie_search import movie_label
+from presentation import film_url, poster_html
 
 
 def review_matches(films, profile, api_key, context, store, saved):
@@ -57,7 +58,8 @@ def review_matches(films, profile, api_key, context, store, saved):
             movie = tmdb_get(f"movie/{choice}", api_key, append_to_response=RATED_FIELDS)
             poster, info = st.columns([1, 4])
             if movie.get("poster_path"):
-                poster.image("https://image.tmdb.org/t/p/w185" + movie["poster_path"], width=115)
+                poster.html(poster_html("https://image.tmdb.org/t/p/w185" + movie["poster_path"],
+                                        movie_label(movie), film_url(choice), "movie-poster"), width=115)
             directors = [p["name"] for p in movie.get("credits", {}).get("crew", []) if p.get("job") == "Director"]
             info.write(movie_label(movie))
             info.caption("Directed by " + ", ".join(directors) if directors else "Director unavailable")

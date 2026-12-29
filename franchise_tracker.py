@@ -6,7 +6,7 @@ from statistics import mean
 import streamlit as st
 
 from movie_metadata import CANDIDATE_FIELDS, MetadataError, film_key, parallel_lookup, rated_movie, tmdb_get
-from presentation import letterboxd_link, poster_grid, poster_html, poster_tile, summary_cards
+from presentation import film_url, letterboxd_link, poster_grid, poster_html, poster_tile, summary_cards
 from recommendation_feedback import read_feedback, record_feedback
 from recommendation_ui import watch_options
 from recommendations import based_on_tv, predict_rating, rating_history
@@ -169,7 +169,7 @@ def series_dialog(row):
         year = f" ({release[:4]})" if film["released"] else ""
         link = letterboxd_link(film["id"], escape(film["title"] + year))
         cards.append(poster_tile(film["title"] + year, film.get("poster_path"),
-                                 f'<div class="poster-stats">{escape(status)}{rating}{link}</div>'))
+                                 f'<div class="poster-stats">{escape(status)}{rating}{link}</div>', film_url(film['id'])))
     st.html(poster_grid(cards))
 
 
@@ -178,7 +178,8 @@ def series_card(row, show_next, region, api_key):
     movie = row.upcoming if show_next else None
     cover = movie or next(p for p in row.parts if p["seen"] and not p["optional"])
     poster = cover.get("poster_path")
-    image = poster_html(f"https://image.tmdb.org/t/p/w342{poster}" if poster else None, "movie-poster")
+    image = poster_html(f"https://image.tmdb.org/t/p/w342{poster}" if poster else None,
+                        cover["title"], film_url(cover["id"]), "movie-poster")
     text = f'<h3>{escape(row.name)}</h3><span>{count} of {row.total} watched · {count/row.total:.0%}</span>'
     text += f'<progress value="{count}" max="{row.total}" aria-label="Franchise progress"></progress>'
     if row.average is not None:

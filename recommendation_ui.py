@@ -7,7 +7,7 @@ import streamlit as st
 from movie_metadata import MetadataError, parallel_lookup, title_key, tmdb_get
 from recommendation_feedback import clear_feedback, record_feedback
 from recommendations import AGE_RATINGS, MOODS, confidence, matched_films, predict_rating, rank_watchlist, rating_history, matches_mood, movie_age_rating, random_watchlist_pick, franchise_note, recommend, recommendation_batch, watched_index
-from presentation import letterboxd_link, poster_grid, poster_limit, poster_html, poster_tile
+from presentation import film_url, letterboxd_link, poster_grid, poster_limit, poster_html, poster_tile
 from streaming_preferences import remember_streaming
 
 
@@ -341,7 +341,7 @@ def render_watchlist_ranking(profile, context, api_key):
         rating = row["Estimated range"] or (f"{stars:g} ★" if stars is not None else "—")
         if stars is not None and len(cards) < limit:
             details = f'<div class="poster-stats"><span>Predicted rating</span><b>{escape(rating)}</b></div>'
-            cards.append(poster_tile(row["Film"], row.get("poster"), details))
+            cards.append(poster_tile(row["Film"], row.get("poster"), details, film_url(row.get("id"))))
         else:
             table.append({"Film": row["Film"], "Predicted rating": rating})
     if cards:
@@ -558,7 +558,8 @@ def movie_card(movie, watched, api_key, region=None, prediction=None, histories=
         if value.estimated_range:
             match += f'<p class="movie-meta">Estimated range · {value.estimated_range}</p>'
     poster = movie.get("poster_path")
-    image = poster_html(f"https://image.tmdb.org/t/p/w500{poster}" if poster else None, "movie-poster")
+    image = poster_html(f"https://image.tmdb.org/t/p/w500{poster}" if poster else None,
+                        movie["title"], film_url(movie_id), "movie-poster")
     metadata = [movie.get("age_rating")]
     if movie.get("runtime"):
         metadata.append(f"{movie['runtime']} min")

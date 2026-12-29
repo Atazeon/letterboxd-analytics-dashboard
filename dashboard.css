@@ -590,3 +590,7 @@
 }
 .poster-stats .letterboxd-link { justify-self: center; }
 a.letterboxd-link:is(:hover, :focus-visible) { text-decoration: underline; }
+
+.poster-link { display: block; border-radius: var(--corner); }
+.poster-link img { display: block; }
+.poster-link:is(:hover, :focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }

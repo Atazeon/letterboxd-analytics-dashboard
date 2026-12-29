@@ -7,7 +7,7 @@ from html import escape
 import pandas as pd
 import streamlit as st
 
-from presentation import poster_grid, poster_tile, summary_cards
+from presentation import film_url, poster_grid, poster_tile, summary_cards
 from movie_metadata import title_key, MetadataError, parallel_lookup, rated_movie, tmdb_get
 
 
@@ -51,7 +51,7 @@ def render_gaps(frame):
         poster = getattr(film, "Poster_URL", None)
         details = (f'<div class="poster-stats"><span>You <b>{film.Rating:g} ★</b></span>'
                    f'<span>TMDB {film.Average:g} / 5</span><strong>Gap {film.Gap:+g} ★</strong></div>')
-        cards.append(poster_tile(title, poster if pd.notna(poster) else None, details))
+        cards.append(poster_tile(title, poster if pd.notna(poster) else None, details, getattr(film, "Film_URL", None)))
     st.html(poster_grid(cards))
 
 
@@ -112,7 +112,7 @@ def calendar_html(frame, year):
     return f'<strong>{summary}</strong><div class="viewing-calendar" tabindex="0" role="region" aria-label="Viewing calendar for {year}">{"".join(months)}</div>'
 
 
-def poster_card(name, year, poster, entries=None):
+def poster_card(name, year, poster, entries=None, link=None):
     title = f"{name} ({year})" if pd.notna(year) else name
     details = ""
     if entries is not None:
@@ -125,7 +125,7 @@ def poster_card(name, year, poster, entries=None):
                 for rating, date in history[["Rating", "Watched Date"]].itertuples(index=False, name=None)
             )
             details += f'<div class="rewatch-ratings" aria-label="Rating history">{steps}</div>'
-    return poster_tile(title, poster if pd.notna(poster) else None, details)
+    return poster_tile(title, poster if pd.notna(poster) else None, details, link)
 
 
 def render_posters(films, diary):
@@ -134,7 +134,7 @@ def render_posters(films, diary):
     if favorites.empty:
         st.caption("No five-star films yet.")
     else:
-        cards = [poster_card(row.Name, row.Year, row.Poster_URL) for row in favorites.itertuples()]
+        cards = [poster_card(row.Name, row.Year, row.Poster_URL, link=row.Film_URL) for row in favorites.itertuples()]
         st.html(poster_grid(cards))
 
     if diary.empty:
@@ -149,7 +149,7 @@ def render_posters(films, diary):
     for (_, year), entries in grouped:
         if len(entries) == most:
             poster = next(iter(entries["Poster_URL"].dropna()), None)
-            cards.append(poster_card(entries["Name"].iloc[0], year, poster, entries))
+            cards.append(poster_card(entries["Name"].iloc[0], year, poster, entries, entries["Film_URL"].iloc[0]))
     st.html(poster_grid(cards))
 
 
@@ -284,7 +284,7 @@ def render_gems(favorites, api_key):
         votes = film["votes"]
         details = (f'<div class="poster-stats"><b>{film["rating"]:g} ★</b>'
                    f'<span>{votes:,} TMDB {"vote" if votes == 1 else "votes"}</span></div>')
-        cards.append(poster_tile(f"{film['title']} ({film['year']})", film.get("poster"), details))
+        cards.append(poster_tile(f"{film['title']} ({film['year']})", film.get("poster"), details, film_url(film.get("id"))))
     st.html(poster_grid(cards))
 
 
@@ -549,12 +549,12 @@ def render_cinema_personality(films):
         st.subheader("Films that define you", anchor=False)
         st.html(poster_grid([poster_tile(f"{r.Name} ({int(r.Year)})" if pd.notna(r.Year) else r.Name,
                                          r.Poster_URL if pd.notna(r.Poster_URL) else None,
-                                         f'<div class="poster-stats"><b>{r.Rating:g} ★</b></div>') for r in picks]))
+                                         f'<div class="poster-stats"><b>{r.Rating:g} ★</b></div>', getattr(r, 'Film_URL', None)) for r in picks]))
     if patterns:
         st.subheader("Taste DNA", anchor=False)
         cards = []
         for theme, count, total, names in patterns:
-            tiles = "".join(poster_card(r.Name, r.Year, r.Poster_URL) for r in (by_name[name] for name in names))
+            tiles = "".join(poster_card(r.Name, r.Year, r.Poster_URL, link=getattr(r, "Film_URL", None)) for r in (by_name[name] for name in names))
             cards.append(f'<section><strong>{escape(theme.capitalize())}</strong>'
                          f'{count} of {total} watched earned 4+ stars<div class="poster-grid">{tiles}</div></section>')
         st.html(f'<div class="theme-cards">{"".join(cards)}</div>')
