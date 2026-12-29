@@ -1,9 +1,35 @@
 import re
 from html import escape
 from io import BytesIO
+from typing import NamedTuple
 
 import streamlit as st
 from PIL import Image, ImageDraw, ImageFont
+
+
+class Palette(NamedTuple):
+    background: str
+    panel: str
+    line: str
+    accent: str
+    stars: str
+
+
+PALETTES = {
+    "Mint · Original": Palette("#10151c", "#19232e", "#344454", "#68d7b0", "#e6bc83"),
+    "Ocean blue": Palette("#091524", "#13263d", "#304d6c", "#74c4ff", "#ffcf86"),
+    "Lavender": Palette("#151221", "#241e36", "#483d61", "#c0a3ff", "#ffbdcf"),
+    "Sunset coral": Palette("#1c1217", "#302029", "#5b3a46", "#ff9187", "#ffd28a"),
+    "Golden hour": Palette("#181510", "#29241c", "#504534", "#ffca65", "#ffdf9d"),
+    "Silver": Palette("#101113", "#1e2023", "#404348", "#e0e4ea", "#c7d0df"),
+}
+
+
+DEFAULT_PALETTE = next(iter(PALETTES.values()))
+
+
+def selected_palette():
+    return PALETTES.get(st.session_state.get("color_theme"), DEFAULT_PALETTE)
 
 
 def film_url(movie_id):
@@ -76,12 +102,12 @@ def png_bytes(image):
     return output.getvalue()
 
 
-def story_canvas():
-    image = Image.new("RGB", (1080, 1920), "#101820")
+def story_canvas(palette):
+    image = Image.new("RGB", (1080, 1920), palette.background)
     draw = ImageDraw.Draw(image)
 
-    draw.ellipse((740, -400, 1490, 350), fill="#18423f")
-    draw.ellipse((845, -295, 1385, 245), fill="#101820")
-    draw_line(draw, 80, 195, "LETTERBOXD ANALYTICS", 36, 850, "#79e3bc")
-    draw_line(draw, 540, 1780, "letterboxdanalytics.streamlit.app", 32, 900, "#afc3ce", "mm")
+    draw.ellipse((740, -400, 1490, 350), fill=palette.line)
+    draw.ellipse((845, -295, 1385, 245), fill=palette.background)
+    draw_line(draw, 80, 195, "LETTERBOXD ANALYTICS", 36, 850, palette.accent)
+    draw_line(draw, 540, 1780, "letterboxdanalytics.streamlit.app", 32, 900, "#b8c6d4", "mm")
     return image, draw

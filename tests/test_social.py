@@ -2,10 +2,12 @@ from io import BytesIO
 from unittest import TestCase
 from unittest.mock import patch
 
-from PIL import Image
+from PIL import Image, ImageColor
 from streamlit.testing.v1 import AppTest
 
 from franchise_tracker import build_series, franchise_progress, series_card, sort_series
+from compatibility_card import compatibility_card
+from presentation import PALETTES
 from wrapped_story import story_png
 
 
@@ -17,6 +19,21 @@ class SocialTests(TestCase):
                 self.assertEqual(image.size, (1080, 1920))
                 self.assertEqual(image.format, "PNG")
                 image.verify()
+
+    def test_share_images_use_selected_colors(self):
+        for name, palette in PALETTES.items():
+            with self.subTest(theme=name):
+                images = [
+                    story_png("2026", "", {"Viewings": "12"}, [("Film", "")], palette),
+                    compatibility_card((), 75, 10, [], story=True, palette=palette),
+                    compatibility_card((), 75, 10, [], palette=palette),
+                ]
+                for png in images:
+                    with Image.open(BytesIO(png)) as image:
+                        self.assertEqual(image.getpixel((0, 0)), ImageColor.getrgb(palette.background))
+                        colors = {color for _, color in image.getcolors(65536)}
+                        for color in (palette.panel, palette.line, palette.accent):
+                            self.assertIn(ImageColor.getrgb(color), colors)
 
     def test_username_keeps_story_branding(self):
         def render(handle):

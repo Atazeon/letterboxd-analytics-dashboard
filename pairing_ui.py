@@ -7,7 +7,7 @@ import psycopg
 import streamlit as st
 
 from compatibility_card import compatibility_card
-from presentation import film_url, poster_grid, poster_limit, poster_tile
+from presentation import film_url, poster_grid, poster_limit, poster_tile, selected_palette
 from movie_metadata import rated_movie, tmdb_get, MetadataError, RATED_FIELDS, find_movie, parallel_lookup
 from pairing import compare_ratings, recommend_pair, shared_unwatched
 from recommendation_ui import discovery_filters, lookup_button, lookup_failed, progress_reporter, render_movie_batches
@@ -59,7 +59,7 @@ def preview_compatibility(names, score, count, favorites):
     with controls:
         shape = st.segmented_control("Format", ["Story", "Square"], default="Story", required=True)
         handles = names if st.checkbox("Show usernames", key="card_names_" + "-".join(names)) else ()
-        png = compatibility_card(handles, score, count, favorites, story=shape == "Story")
+        png = compatibility_card(handles, score, count, favorites, story=shape == "Story", palette=selected_palette())
         st.download_button("Download PNG", png, file_name="movie-night.png", mime="image/png", on_click="ignore")
     preview.image(png, width="stretch")
 

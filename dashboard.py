@@ -19,6 +19,7 @@ from viewing_milestones import render_viewing_milestones
 from movie_metadata import MetadataError, apply_matches, fetch_movie_metadata, film_key, flush_movies, parallel_lookup, tmdb_get
 from match_review import review_matches
 from movie_search import render_movie_search
+from presentation import PALETTES
 from pairing_ui import render_pairing
 from recommendation_ui import render_recommendations, render_watchlist_ranking, watchlist_picker
 from saved_profiles import export_identity
@@ -59,15 +60,6 @@ def reset_views():
         if key in PROFILE_RESULTS + VIEW_KEYS or key.startswith(PROFILE_WIDGETS):
             st.session_state.pop(key)
 
-
-PALETTES = {
-    "Mint · Original": ("#10151c", "#19232e", "#344454", "#68d7b0", "#e6bc83"),
-    "Ocean blue": ("#091524", "#13263d", "#304d6c", "#74c4ff", "#ffcf86"),
-    "Lavender": ("#151221", "#241e36", "#483d61", "#c0a3ff", "#ffbdcf"),
-    "Sunset coral": ("#1c1217", "#302029", "#5b3a46", "#ff9187", "#ffd28a"),
-    "Golden hour": ("#181510", "#29241c", "#504534", "#ffca65", "#ffdf9d"),
-    "Silver": ("#101113", "#1e2023", "#404348", "#e0e4ea", "#c7d0df"),
-}
 
 sync_profile_memory()
 opened = "diary_source" in st.session_state
