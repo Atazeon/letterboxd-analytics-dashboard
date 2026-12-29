@@ -190,6 +190,10 @@
     grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 1rem;
 }
+@media (width > 760px) {
+    .poster-grid.ranked { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+    .poster-grid.ranked > :nth-child(n+6) { display: none; }
+}
 .poster-grid img {
     width: 100%;
     aspect-ratio: 2/3;

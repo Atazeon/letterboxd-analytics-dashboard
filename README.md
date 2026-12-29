@@ -107,7 +107,7 @@ Films everyone saved and nobody has watched come first. Group ranking favors the
 
 ZIP uploads stay in the current session unless you choose to save a profile. Saved profiles store the film data and diary dates needed by the app. The database stores no raw ZIPs, reviews, or unrelated account details.
 
-In **Evolution**, choose month, quarter or year above the timeline. **Hidden gems** includes favorites released at least six months ago with 1–999 TMDB votes and a TMDB popularity score below 10. Films on either of TMDB’s daily and weekly top 20 trending lists are excluded.
+In **Evolution**, choose month, quarter or year above the timeline. Rating differences and hidden gems each show up to five films on desktop and six on screens up to 760 pixels wide. **Hidden gems** includes favorites released at least six months ago with 1–999 TMDB votes and a TMDB popularity score below 10. Films on either of TMDB’s daily and weekly top 20 trending lists are excluded.
 
 Film matching checks the title, original title and alternate names within one year of the Letterboxd year. When titles overlap, a feature matching the exact year takes priority. Vote count, popularity and runtime help resolve ties. The app flags unusually long runtimes for review and only searches TMDB’s film catalog. This helps when a festival premiere and wider release fall in different years. Search with a year to see nearby matches.
 

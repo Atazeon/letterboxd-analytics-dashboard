@@ -102,8 +102,9 @@ def poster_limit(key):
     return _poster_columns(key=key, default={"columns": 5}, on_columns_change=lambda: None).get("columns") or 5
 
 
-def poster_grid(cards):
-    return f'<div class="poster-grid">{"".join(cards)}</div>'
+def poster_grid(cards, *, ranked=False):
+    css = "poster-grid ranked" if ranked else "poster-grid"
+    return f'<div class="{css}">{"".join(cards)}</div>'
 
 
 def summary_cards(cards, css_class=""):

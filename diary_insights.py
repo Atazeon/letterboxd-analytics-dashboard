@@ -21,7 +21,7 @@ def compare_ratings(frame):
 
 def rating_gaps(rated):
     gaps = rated.dropna(subset=["Gap"]).round({"Gap": 2, "Average": 2})
-    return gaps[gaps["Gap"].ne(0)].sort_values("Gap", key=abs, ascending=False).head(10)
+    return gaps[gaps["Gap"].ne(0)].sort_values("Gap", key=abs, ascending=False, kind="stable").head(6)
 
 
 def rating_personality(rated):
@@ -52,7 +52,7 @@ def render_gaps(frame):
         details = (f'<div class="poster-stats"><span>You <b>{film.Rating:g} ★</b></span>'
                    f'<span>TMDB {film.Average:g} / 5</span><strong>Gap {film.Gap:+g} ★</strong></div>')
         cards.append(poster_tile(title, poster if pd.notna(poster) else None, details, getattr(film, "Film_URL", None)))
-    st.html(poster_grid(cards))
+    st.html(poster_grid(cards, ranked=True))
 
 
 def viewing_chart(counts, label, horizontal=False, *, accent="#68d7b0"):
@@ -280,12 +280,12 @@ def render_gems(favorites, api_key):
         st.caption("No hidden gems yet.")
         return
     cards = []
-    for film in gems:
+    for film in gems[:6]:
         votes = film["votes"]
         details = (f'<div class="poster-stats"><b>{film["rating"]:g} ★</b>'
                    f'<span>{votes:,} TMDB {"vote" if votes == 1 else "votes"}</span></div>')
         cards.append(poster_tile(f"{film['title']} ({film['year']})", film.get("poster"), details, film_url(film.get("id"))))
-    st.html(poster_grid(cards))
+    st.html(poster_grid(cards, ranked=True))
 
 
 def cinema_personality(films, excluded=()):
