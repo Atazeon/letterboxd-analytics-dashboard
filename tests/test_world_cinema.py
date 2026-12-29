@@ -48,3 +48,67 @@ class WorldTests(TestCase):
 
         picks = recommend(profile, get, candidate_pool=True, country="JP")
         self.assertEqual({m["id"] for m in picks["movies"]}, {3, 5})
+
+    def test_country_search_can_show_a_single_unfamiliar_film_without_ratings(self):
+        from recommendations import recommendation_batch
+        item = dict(movie(9, "Independent film"), origin_country=["SN"], vote_count=2)
+
+        def get(path, **params):
+            if path == "discover/movie":
+                return {"results": [item] if params["vote_count.gte"] == 1 else []}
+            self.assertEqual(path, "movie/9")
+            return item
+
+        profile = {"watched": [], "rated": [], "watchlist": []}
+        picks = recommend(profile, get, country="SN", candidate_pool=True)["movies"]
+        self.assertEqual([m["id"] for m in picks], [9])
+        self.assertEqual(recommendation_batch(picks, []), [])
+        self.assertEqual(recommendation_batch(picks, [], allow_partial=True), picks)
+        self.assertFalse(recommendation_batch(picks, picks, allow_partial=True))
+
+    def test_country_picker_supports_revisits_and_new_countries(self):
+        from streamlit.testing.v1 import AppTest
+
+        def render():
+            import pandas as pd
+            from world_cinema import country_picker
+            country_picker(pd.DataFrame(index=["JP"]), {"watched": [], "rated": []}, "test", "key", "test")
+
+        with patch("world_cinema.recommend", return_value={"movies": [], "notes": ["No matches"]}) as search:
+            app = AppTest.from_function(render).run()
+            self.assertFalse(app.exception)
+            self.assertIn("Japan", app.selectbox[0].options)
+            app.selectbox[0].select("JP").run()
+            app.button[0].click().run()
+            self.assertEqual(search.call_args.kwargs["country"], "JP")
+            app.button[1].click().run()
+            self.assertFalse(app.exception)
+            self.assertNotEqual(search.call_args.kwargs["country"], "JP")
+            self.assertEqual(search.call_count, 2)
+
+    def test_popular_films_fill_gaps_after_personal_matches(self):
+        from recommendations import recommendation_batch
+        from recommendation_ui import movie_card
+        rated = film("Favorite")
+        profile = {"watched": [rated], "rated": [rated], "watchlist": []}
+        items = [movie(1, "Favorite"), movie(2, "Match")]
+        for mid, votes, average in [(3, 2, 10), (4, 9000, 8), (5, 800, 7), (6, 500, 7), (7, 50000, 10)]:
+            items.append(dict(movie(mid, f"Other {mid}", director=2, genre=2), vote_count=votes, vote_average=average))
+        for item in items:
+            item["origin_country"] = ["JP"]
+
+        def get(path, **params):
+            if path == "search/movie":
+                return {"results": items[:1]}
+            if path == "discover/movie":
+                return {"results": items}
+            return items[int(path.split("/")[1]) - 1]
+
+        result = recommend(profile, get, country="JP", candidate_pool=True, dismissed_ids={7})
+        batch = recommendation_batch(result["movies"], [], allow_partial=True)
+        self.assertEqual([m["id"] for m in batch[:2]], [2, 4])
+        self.assertEqual(len(batch), 4)
+        self.assertFalse({1, 7}.intersection(m["id"] for m in result["movies"]))
+        html = movie_card(batch[1], None, None, histories=result["histories"])
+        self.assertIn("9,000 ratings", html)
+        self.assertNotIn("Not enough data", html)

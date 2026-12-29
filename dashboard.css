@@ -524,3 +524,17 @@
 }
 .theme-cards strong { display: block; color: #68d7b0; }
 .theme-cards .poster-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); margin: .75rem auto 0; max-width: 20rem; }
+
+.world-highlights section { color: #b8c6d4; font-size: .9rem; }
+.world-highlights strong {
+    color: #68d7b0;
+    font-size: 1.4rem;
+    margin: .25rem 0;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+}
+@media (max-width: 760px) {
+    .world-highlights { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; }
+    .world-highlights section:first-child { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; }
+    .world-highlights strong { font-size: 1.1rem; }
+}

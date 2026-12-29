@@ -30,9 +30,11 @@ For a shareable recap, choose a period under **Film Wrapped** and select **Creat
 
 ### World cinema
 
-Open **Your taste → Preferences** to explore production countries, directors and actors. **Favorites only** limits both leaderboards to films you rated at least 4 stars. The map and country discovery always use your full watched library. Each distinct film counts once for each country, director and actor. The tables include the number of ratings behind each average. Ranking by average requires three rated films per country, director or actor.
+Open **Your taste → Preferences** to see your most watched and highest rated production countries. Search any country or select **Surprise me with a new country** to explore a selection of countries outside your matched library. Missing credits can affect which countries appear new.
 
-Choose a country outside the matched library for personalized recommendations. Missing country credits can affect which countries appear unexplored. The map uses [World Atlas](https://github.com/topojson/world-atlas) boundaries from Natural Earth. The tables include smaller territories omitted from the map.
+Country discovery prioritizes personal matches and fills gaps with popular and highly rated releases. It works without ratings and can show fewer than four films when choices are limited. Watched films, dismissed titles and sequels that require an unseen first film stay excluded.
+
+Switch between countries, directors and actors in **Your rankings**. Each distinct film counts once per credit. Ranking by average requires three rated films. **Favorites only** limits rankings to films rated 4 stars or higher, leaving the map and discovery unchanged. The map uses [World Atlas](https://github.com/topojson/world-atlas) boundaries from Natural Earth. The rankings include smaller territories omitted from the map.
 
 ## Discover
 

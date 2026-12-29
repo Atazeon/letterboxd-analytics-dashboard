@@ -475,12 +475,15 @@ def render_movie_batches(saved, watched_films, api_key, context, feedback_key=No
     if services or free:
         movies = [movie for movie in movies if matches_streaming(movie, services, rentals, free)]
 
+    def next_picks(shown):
+        return recommendation_batch(movies, shown, ranked=bool(saved.get("similar")), allow_partial=bool(saved.get("country")))
+
     filters = (frozenset(dismissed), rentals)
     if saved.get("batch_filters") != filters:
         shown = []
         batches = []
         for _ in range(max(1, len(saved.get("batches", [])))):
-            batch = recommendation_batch(movies, shown, ranked=bool(saved.get("similar")))
+            batch = next_picks(shown)
             if not batch:
                 break
             batches.append(batch)
@@ -497,7 +500,7 @@ def render_movie_batches(saved, watched_films, api_key, context, feedback_key=No
     if rentals:
         st.caption("Rental options are included in these picks.")
     shown = [movie for batch in batches for movie in batch]
-    next_batch = recommendation_batch(movies, shown, ranked=bool(saved.get("similar")))
+    next_batch = next_picks(shown)
 
     watched = watched_index(watched_films) if watched_films is not None else None
     histories = result.get("histories", {})
@@ -512,7 +515,7 @@ def render_movie_batches(saved, watched_films, api_key, context, feedback_key=No
         else:
             for offset in range(0, len(batch), 2):
                 with st.container(key=f"feedback_row_{batch[offset]['id']}"):
-                    for column, movie in zip(st.columns(2), batch[offset:offset + 2]):
+                    for column, movie in zip(st.columns(min(2, len(batch) - offset)), batch[offset:offset + 2]):
                         with column:
                             st.html(cards[movie["id"]])
                             actions = st.columns(2)
@@ -533,6 +536,8 @@ def movie_card(movie, watched, api_key, region=None, prediction=None, histories=
     movie_id = int(movie["id"])
     year = (movie.get("release_date") or "")[:4]
     title = escape(movie["title"]) + (f" ({escape(year)})" if year else "")
+    if movie.get("country_fallback"):
+        histories = None
     predictions = movie.get("predictions", {}) if histories else {}
     for name, history in (histories or {}).items():
         if name not in predictions:
@@ -556,7 +561,7 @@ def movie_card(movie, watched, api_key, region=None, prediction=None, histories=
     meta = escape(" · ".join(filter(None, metadata)))
     reasons = list(movie["reasons"])
     count = movie.get("support_count")
-    if count is not None:
+    if count is not None and not movie.get("country_fallback"):
         noun = "film" if count == 1 else "films"
         qualifier = "at least " if watched is None else ""
         suffix = " each" if watched is None else ""

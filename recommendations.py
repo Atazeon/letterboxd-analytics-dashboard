@@ -1,6 +1,7 @@
 import random
 from collections import Counter, defaultdict
 from datetime import date
+from math import log10
 from threading import Condition
 from time import monotonic
 from typing import NamedTuple
@@ -331,6 +332,12 @@ def rank_movies(candidates, rated_movies, mean_rating, source_links, watchlist_i
         score += quality * (1 if len(rated_movies) < 5 else 0.5)
         if not reasons and movie.get("similar_to"):
             reasons.append(f"Similar to {movie['similar_to']}.")
+        if not reasons and movie.get("country_pick"):
+            votes = movie.get("vote_count") or 0
+            score = quality + .22 * log10(1 + votes)
+            genres = " · ".join(name for _, name in movie_features["genres"])
+            reasons.append(f"{votes:,} ratings on TMDB" if votes else genres or "Country selection")
+            movie = {**movie, "country_fallback": True}
         if not reasons:
             continue
         matches = set().union(*(related[group, key] for group in ("genres", "directors", "cast")
@@ -415,6 +422,24 @@ def build_taste(ratings, positive_threshold, get, report):
                 sources=sources, candidates=candidate_ids)
 
 
+def country_candidates(country, seen, dismissed, get):
+    movies = {}
+    for order, votes, page in [("vote_count", 0, 1), ("vote_average", 50, 1),
+                               ("popularity", 1, 1), ("vote_count", 0, 2), ("vote_count", 0, 3)]:
+        try:
+            results = get("discover/movie", with_origin_country=country, page=page,
+                          sort_by=f"{order}.desc", **{"vote_count.gte": votes,
+                          "primary_release_date.lte": date.today().isoformat()})
+        except MovieNotFound:
+            continue
+        for movie in results.get("results", []):
+            if movie["id"] not in dismissed and not watched_movie(movie, seen):
+                movies.setdefault(movie["id"], movie)
+        if len(movies) >= 24:
+            break
+    return movies
+
+
 def prepare_pool(profile, get, taste, report, *, watchlist_only=False, allow_rewatches=False, exclude_watchlist=False,
                  candidate_pool=False, group_seen=(), priority_watchlist=None, dismissed_ids=(), mood=None, country=None, similar=None):
     if similar:
@@ -422,11 +447,11 @@ def prepare_pool(profile, get, taste, report, *, watchlist_only=False, allow_rew
     ratings = profile["rated"]
     own_seen = watched_index(profile["watched"])
     seen = own_seen.union(*group_seen)
-    if not ratings:
+    if not ratings and not country:
         return {"movies": [], "notes": ["Rate a film on Letterboxd and upload a fresh export to get recommendations."]}
-    mean_rating = sum(film["rating"] for film in ratings) / len(ratings)
+    mean_rating = sum(film["rating"] for film in ratings) / len(ratings) if ratings else 3
     positive_threshold = max(3, mean_rating)
-    if not similar and (exclude_watchlist or not profile["watchlist"]) and not any(film["rating"] >= positive_threshold for film in ratings):
+    if not country and not similar and (exclude_watchlist or not profile["watchlist"]) and not any(film["rating"] >= positive_threshold for film in ratings):
         return {"movies": [], "notes": ["Your export needs at least one film rated 3 stars or higher for recommendations."]}
 
     if not taste:
@@ -444,7 +469,7 @@ def prepare_pool(profile, get, taste, report, *, watchlist_only=False, allow_rew
     if exclude_watchlist:
         watchlist = []
     watchlist = sorted(watchlist, key=lambda film: ((title_key(film["title"]), film["year"]) in priority_watchlist, film["date"]), reverse=True)
-    matches = parallel_lookup(lambda film: resolve_movie(film, get), watchlist)
+    matches = [] if country else parallel_lookup(lambda film: resolve_movie(film, get), watchlist)
     for index, (film, match) in enumerate(zip(watchlist, matches), 1):
         if index == 1 or index % 10 == 0 or index == len(watchlist):
             report("Checking watchlist", index, len(watchlist))
@@ -457,7 +482,7 @@ def prepare_pool(profile, get, taste, report, *, watchlist_only=False, allow_rew
         seed = get(f"movie/{similar[0]}", append_to_response="similar,recommendations")
         candidate_ids = {entry["id"]: entry for group in ("similar", "recommendations")
                          for entry in seed.get(group, {}).get("results", []) if entry.get("id") != similar[0]}
-    elif not matched_positive_ids and not watchlist_ids:
+    elif not country and not matched_positive_ids and not watchlist_ids:
         return {"movies": [], "notes": ["Your highest-rated films couldn’t be matched on TMDB. A newer export with more ratings may help."]}
     genre_affinity = Counter()
     for movie, rating in rated_movies:
@@ -465,7 +490,12 @@ def prepare_pool(profile, get, taste, report, *, watchlist_only=False, allow_rew
         for genre in movie.get("genres", []):
             genre_affinity[genre["id"]] += weight
     discovery_groups = []
-    if candidate_pool and not watchlist_only and not similar:
+    if country:
+        report("Finding films from this country")
+        candidate_ids = country_candidates(country, seen, dismissed_ids, get)
+        listed = watched_index(watchlist)
+        watchlist_ids.update(mid for mid, item in candidate_ids.items() if watched_movie(item, listed))
+    elif candidate_pool and not watchlist_only and not similar:
         report("Finding a wider mix of films you might like")
         favorite_directors = Counter(
             director for movie, _ in rated_movies if movie["id"] in matched_positive_ids
@@ -478,13 +508,10 @@ def prepare_pool(profile, get, taste, report, *, watchlist_only=False, allow_rew
             include, exclude, _ = MOODS[mood]
             queries = [{"with_genres": genre, "without_genres": ",".join(map(str, sorted(exclude)))}
                        for genre in sorted(include)] + [q for q in queries if "with_crew" in q]
-        if country:
-            queries = [{"with_origin_country": country, "page": page} for page in (1, 2)]
-            candidate_ids.clear()
         for query in queries:
             try:
                 results = get("discover/movie", **query, sort_by="vote_average.desc",
-                              **{"vote_count.gte": 10 if country else 150}).get("results", [])
+                              **{"vote_count.gte": 150}).get("results", [])
             except MovieNotFound:
                 continue
             discovery_groups.append({movie["id"] for movie in results})
@@ -554,8 +581,12 @@ def resolve_pool(pool, details_by_id, series_openers, *, group_seen=(), watchlis
                     details = {**first, "series_starter": True}
         if details["id"] in dismissed_ids or not matches_mood(details, mood):
             continue
-        if country and not any(c.get("iso_3166_1") == country for c in details.get("production_countries", [])):
-            continue
+        if country:
+            if country not in (details.get("origin_country") or []) and not any(
+                c.get("iso_3166_1") == country for c in details.get("production_countries", [])
+            ):
+                continue
+            details = {**details, "country_pick": True}
         if similar:
             if details["id"] == similar[0] or details["id"] in matched_ids:
                 continue
@@ -659,6 +690,8 @@ def recommend(profile, get, watchlist_only=False, allow_rewatches=False, progres
         max_age_rating=max_age_rating, diversify=not (candidate_pool or similar),
     )
     history = pool["history"]
+    if country:
+        movies.sort(key=lambda movie: movie.get("country_fallback", False))
     if similar:
         for movie in movies:
             if "Predicted rating" not in movie["predictions"]:
@@ -666,13 +699,15 @@ def recommend(profile, get, watchlist_only=False, allow_rewatches=False, progres
         movies.sort(key=lambda movie: movie["predictions"]["Predicted rating"].stars or 0, reverse=True)
     film_label = "film" if len(ratings) == 1 else "films"
     notes = [f"Matched {len(rated_movies)} of {len(ratings)} rated {film_label} on TMDB."]
-    if not movies:
+    if not movies and country:
+        notes.append("No more unseen films found here. Choose another country or try a new one.")
+    elif not movies:
         notes.append("No matches with these settings. Try changing the mood, age rating or watchlist filter, or allow rewatches.")
     return {"movies": movies, "notes": notes, "histories": {"Predicted rating": history}}
 
 
 
-def recommendation_batch(candidates, shown, ranked=False):
+def recommendation_batch(candidates, shown, ranked=False, allow_partial=False):
     def variety(movie):
         info = movie.get("features", {})
         keys = {("director", key) for key, _ in info.get("directors", [])}
@@ -698,12 +733,12 @@ def recommendation_batch(candidates, shown, ranked=False):
         ids.add(movie["id"])
         titles.add(title)
         options.append((movie, variety(movie)))
-    if len(options) < 4:
+    if len(options) < 4 and not allow_partial:
         return []
 
     batch = []
     used = set()
-    for _ in range(4):
+    for _ in range(min(4, len(options))):
         def overlap(option):
             movie, keys = option
             shared = keys & used
@@ -715,7 +750,7 @@ def recommendation_batch(candidates, shown, ranked=False):
             if ranked:
                 prediction = movie.get("predictions", {}).get("Predicted rating")
                 floor = (prediction.stars or 0) if prediction else 0
-            return (not movie.get("shared_unseen"), -floor, bool(strong & used),
+            return (movie.get("country_fallback", False), not movie.get("shared_unseen"), -floor, bool(strong & used),
                     len(shared), any(previous[key] for key in strong), balance, repeat)
 
         pick = min(options, key=overlap)
