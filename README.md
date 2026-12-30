@@ -139,7 +139,9 @@ Hours watched and genre counts include each watched or rated film once, plus add
 
 ## Email verification
 
-The hosted dashboard uses Neon Auth email OTP with the shared sender for small-scale testing. For another deployment set `NEON_AUTH_URL` to your own Neon Auth base URL and configure the app origin. Use a dedicated SMTP provider before a public launch. The app limits requests to one per address per minute and allows three attempts per challenge for up to ten minutes. Neon can enforce shorter limits.
+Set `NEON_AUTH_URL` to your Neon Auth base URL and `APP_ORIGIN` to your dashboard’s HTTPS origin in Streamlit secrets or environment variables. Allow that origin in Neon Auth. Without both settings, email verification is disabled.
+
+Each address can request one code per minute, five per hour and ten per day. Across the app, the limits are 50 per hour and 200 per day. These rolling limits include failed delivery attempts. Codes allow three attempts within ten minutes. Neon may enforce shorter limits.
 
 ## Run locally
 

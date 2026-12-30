@@ -9,17 +9,15 @@ import streamlit as st
 from app_settings import setting
 
 
-def auth_url():
-    return setting("NEON_AUTH_URL", "https://ep-bitter-glade-bmhsv1xu.neonauth.c-18.us-east-1.aws.neon.tech/neondb/auth").rstrip("/")
-
-
 def request_auth(path, **body):
-    url = auth_url()
-    if not url.startswith("https://"):
+    url = setting("NEON_AUTH_URL").rstrip("/")
+    origin = setting("APP_ORIGIN").rstrip("/")
+    host = r"https://[a-zA-Z0-9.-]+(?::[0-9]+)?"
+    if not re.fullmatch(host, origin) or not re.fullmatch(host + r"(?:/[a-zA-Z0-9._/-]+)?", url):
         raise ValueError("Email verification isn’t configured. Your diary is still available.")
     try:
         response = requests.post(f"{url}/{path}", json=body, timeout=12, allow_redirects=False,
-                                 headers={"Origin": "https://letterboxdanalytics.streamlit.app"})
+                                 headers={"Origin": origin})
         if response.status_code == 429:
             raise ValueError("Too many requests. Wait a few minutes before trying again.")
         if response.status_code in (400, 401, 403) and path == "sign-in/email-otp":
@@ -42,6 +40,7 @@ class Challenge:
     def send(cls, store, action, email):
         if not email or len(email) > 254 or not re.fullmatch(r"[^@\s,;<>]+@[^@\s,;<>]+\.[^@\s,;<>]+", email):
             raise ValueError("A valid email address is required in profile.csv. Download a fresh export.")
+        email = email.lower()
         store.reserve_email(email)
         result = request_auth("email-otp/send-verification-otp", email=email, type="sign-in")
         if result.get("success") is not True:

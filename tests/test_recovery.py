@@ -1,3 +1,5 @@
+from concurrent.futures import ThreadPoolExecutor
+import psycopg
 import os
 import unittest
 from uuid import uuid4
@@ -206,8 +208,72 @@ class ProfileUpdateTests(unittest.TestCase):
         with self.store.connect() as db:
             db.execute("INSERT INTO profile_devices VALUES (%s, 'old', now()), (%s, 'valid', now()+interval '1 day')",
                        (self.name, self.name))
-            db.execute("INSERT INTO profile_mail_limits VALUES (%s, now()-interval '2 hours')", (self.name,))
+            db.execute("INSERT INTO profile_mail_limits VALUES (%s, now()-interval '25 hours')", (self.name,))
         self.store.initialize()
         with self.store.connect() as db:
             self.assertEqual(db.execute("SELECT digest FROM profile_devices WHERE username=%s", (self.name,)).fetchall(), [("valid",)])
             self.assertIsNone(db.execute("SELECT 1 FROM profile_mail_limits WHERE recipient=%s", (self.name,)).fetchone())
+
+
+@unittest.skipUnless(os.getenv("TEST_DATABASE_URL"), "Needs a test Postgres database")
+class MailLimitTests(unittest.TestCase):
+    def setUp(self):
+        url = os.environ["TEST_DATABASE_URL"]
+        schema = "mail_" + uuid4().hex
+        with psycopg.connect(url) as db:
+            db.execute(f"CREATE SCHEMA {schema}")
+
+        def cleanup():
+            with psycopg.connect(url) as db:
+                db.execute(f"DROP SCHEMA {schema} CASCADE")
+
+        self.addCleanup(cleanup)
+        self.store = ProfileStore(url)
+        self.store.connect = lambda: psycopg.connect(url, options=f"-c search_path={schema}")
+        with self.store.connect() as db:
+            db.execute("CREATE TABLE profile_mail_limits (recipient TEXT PRIMARY KEY, sent_at TIMESTAMPTZ NOT NULL)")
+        self.store.initialize()
+
+    def accepted(self, emails):
+        def reserve(email):
+            try:
+                self.store.reserve_email(email)
+                return True
+            except ValueError:
+                return False
+
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            return sum(pool.map(reserve, emails))
+
+    def advance(self, minutes):
+        with self.store.connect() as db:
+            db.execute("UPDATE profile_mail_limits SET sent_at = sent_at - make_interval(mins => %s)", (minutes,))
+
+    def test_recipient_windows(self):
+        email = "user@example.org"
+        self.assertEqual(self.accepted([email, email.upper()] * 4), 1)
+        for i in range(1, 10):
+            self.advance(1)
+            if i == 5:
+                with self.assertRaisesRegex(ValueError, "Too many"):
+                    self.store.reserve_email(email)
+                self.advance(55)
+            self.store.reserve_email(email)
+        self.advance(60)
+        with self.assertRaisesRegex(ValueError, "Too many"):
+            self.store.reserve_email(email)
+        self.advance(1320)
+        self.store.reserve_email(email)
+
+    def test_global_windows(self):
+        emails = [f"user{i}@example.org" for i in range(8)]
+        with self.store.connect() as db:
+            db.execute("INSERT INTO profile_mail_limits SELECT i::text, now() FROM generate_series(1,49) i")
+        self.assertEqual(self.accepted(emails), 1)
+        self.advance(60)
+        with self.store.connect() as db:
+            db.execute("""INSERT INTO profile_mail_limits
+                          SELECT i::text, now() - interval '2 hours' FROM generate_series(1,149) i""")
+        self.assertEqual(self.accepted(emails), 1)
+        self.advance(1440)
+        self.assertEqual(self.accepted(emails), 8)

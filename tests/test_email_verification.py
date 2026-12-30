@@ -48,10 +48,24 @@ class VerificationTests(unittest.TestCase):
         auth.assert_not_called()
 
     @patch("email_verification.requests.post")
+    def test_unconfigured_deployments_cannot_send(self, post):
+        for url, origin in [("", ""), ("https://auth.example.org", ""), ("", "https://app.example.org"),
+                            ("http://auth.example.org", "https://app.example.org"),
+                            ("https://auth.example.org", "https://app.example.org/path")]:
+            with patch("email_verification.setting", side_effect=[url, origin]):
+                with self.assertRaisesRegex(ValueError, "configured"):
+                    Challenge.send(Mock(), self.action, self.code.email)
+        post.assert_not_called()
+
+    @patch("email_verification.requests.post")
+    @patch("email_verification.setting", new={"NEON_AUTH_URL": "https://auth.example.org/base/",
+                                              "APP_ORIGIN": "https://app.example.org/"}.get)
     def test_rate_limited(self, post):
         post.return_value.status_code = 429
         with self.assertRaisesRegex(ValueError, "Too many"):
             request_auth("sign-in/email-otp", email=self.code.email, otp="123456")
+        self.assertEqual(post.call_args.args[0], "https://auth.example.org/base/sign-in/email-otp")
+        self.assertEqual(post.call_args.kwargs["headers"]["Origin"], "https://app.example.org")
 
 
 class ProfileFlowTests(unittest.TestCase):
@@ -118,10 +132,10 @@ class ProfileFlowTests(unittest.TestCase):
         upload = Upload(HEADER.encode())
         with ZipFile(upload, "a") as archive:
             archive.writestr("profile.csv", "Username,Email Address\nExample,first@example.org\n")
-        self.enterContext(patch("streamlit.file_uploader", return_value=upload))
         self.store.load.return_value = None
         self.store.save.return_value = self.version
         self.app.run()
+        self.app.file_uploader[0].upload(upload.name, upload.getvalue(), "application/zip")
         self.click("Open diary")
         self.click("Save profile")
         self.store.save.assert_not_called()

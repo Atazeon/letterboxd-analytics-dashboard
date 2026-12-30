@@ -146,12 +146,13 @@ class ProfileStore:
             """)
             db.execute("""
                 CREATE TABLE IF NOT EXISTS profile_mail_limits (
-                    recipient TEXT PRIMARY KEY, sent_at TIMESTAMPTZ NOT NULL
+                    recipient TEXT NOT NULL, sent_at TIMESTAMPTZ NOT NULL
                 )
             """)
 
+            db.execute("ALTER TABLE profile_mail_limits DROP CONSTRAINT IF EXISTS profile_mail_limits_pkey")
             db.execute("DELETE FROM profile_devices WHERE expires <= now()")
-            db.execute("DELETE FROM profile_mail_limits WHERE sent_at < now() - interval '1 hour'")
+            db.execute("DELETE FROM profile_mail_limits WHERE sent_at <= now() - interval '24 hours'")
 
     def owner(self, username):
         with self.connect() as db:
@@ -160,15 +161,26 @@ class ProfileStore:
         return row[0] if row else None
 
     def reserve_email(self, email):
+        recipient = sha256(email.strip().lower().encode()).hexdigest()
         with self.connect() as db:
-            db.execute("DELETE FROM profile_mail_limits WHERE sent_at < now() - interval '1 hour'")
-            sent = db.execute("""
-                INSERT INTO profile_mail_limits VALUES (%s, now())
-                ON CONFLICT (recipient) DO UPDATE SET sent_at = now()
-                WHERE profile_mail_limits.sent_at < now() - interval '60 seconds'
-            """, (sha256(email.encode()).hexdigest(),))
-            if not sent.rowcount:
+            db.execute("LOCK TABLE profile_mail_limits IN SHARE ROW EXCLUSIVE MODE")
+            db.execute("DELETE FROM profile_mail_limits WHERE sent_at <= statement_timestamp() - interval '24 hours'")
+            recent, hourly, daily, total_hourly, total_daily = db.execute("""
+                SELECT count(*) FILTER (WHERE same_address AND age < interval '1 minute'),
+                       count(*) FILTER (WHERE same_address AND age < interval '1 hour'),
+                       count(*) FILTER (WHERE same_address),
+                       count(*) FILTER (WHERE age < interval '1 hour'),
+                       count(*)
+                FROM (
+                    SELECT recipient = %s AS same_address, statement_timestamp() - sent_at AS age
+                    FROM profile_mail_limits
+                ) AS attempts
+            """, (recipient,)).fetchone()
+            if recent:
                 raise ValueError("Please wait a minute before requesting another code.")
+            if hourly >= 5 or daily >= 10 or total_hourly >= 50 or total_daily >= 200:
+                raise ValueError("Too many verification requests. Please try again later.")
+            db.execute("INSERT INTO profile_mail_limits VALUES (%s, statement_timestamp())", (recipient,))
 
     def trusted(self, username, token):
         if not token:
