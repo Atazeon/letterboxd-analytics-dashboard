@@ -81,7 +81,7 @@ def forget_device():
 @st.cache_resource
 def open_profile_store(url):
     store = ProfileStore(url)
-    store.initialize()
+    store.cleanup()
     try:
         use_movie_cache(MovieCache(store.connect))
     except psycopg.Error:

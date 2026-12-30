@@ -12,12 +12,6 @@ class MovieCache:
         self.lock = Lock()
         self.pending = {}
         with connect() as db:
-            db.execute("""
-                CREATE TABLE IF NOT EXISTS tmdb_movies (
-                    id bigint PRIMARY KEY, payload bytea NOT NULL,
-                    fetched timestamptz NOT NULL DEFAULT now()
-                )
-            """)
             db.execute("DELETE FROM tmdb_movies WHERE fetched <= now() - interval '7 days'")
             rows = db.execute("""
                 SELECT id, payload, fetched + interval '7 days' FROM tmdb_movies

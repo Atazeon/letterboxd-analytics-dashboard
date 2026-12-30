@@ -3,8 +3,11 @@ from zipfile import BadZipFile, ZipFile
 
 import pandas as pd
 
-from diary_data import MAX_BYTES, export_files
+from diary_data import MAX_BYTES, MAX_ROWS, check_rows, export_files
 from movie_metadata import title_key
+
+
+MAX_FILMS = 25_000
 
 
 def records(frame, date_column="Date"):
@@ -48,6 +51,8 @@ def read_profile(content, filename, diary):
         return make_profile(diary)
     if len(content) > MAX_BYTES:
         raise ValueError("Choose an export smaller than 20 MB.")
+    rows = len(diary)
+    check_rows(rows)
     tables = {}
     try:
         with ZipFile(BytesIO(content)) as archive:
@@ -67,12 +72,20 @@ def read_profile(content, filename, diary):
                 if len(data) > MAX_BYTES:
                     raise ValueError("An export file is too large.")
                 try:
-                    frame = pd.read_csv(BytesIO(data), encoding="utf-8-sig")
+                    frame = pd.read_csv(BytesIO(data), encoding="utf-8-sig", nrows=MAX_ROWS - rows + 1)
                 except pd.errors.EmptyDataError:
                     continue
                 if not {"Name", "Year"}.issubset(frame.columns):
                     raise ValueError(f"{name} is missing Name or Year columns.")
+                rows += len(frame)
+                check_rows(rows)
                 tables[name] = frame
     except (BadZipFile, RuntimeError, NotImplementedError, OSError, UnicodeError, pd.errors.ParserError) as error:
         raise ValueError("The recommendation files couldn't be read. Try a fresh Letterboxd export.") from error
-    return make_profile(diary, tables.get("ratings.csv"), tables.get("watched.csv"), tables.get("watchlist.csv"))
+    profile = make_profile(diary, tables.get("ratings.csv"), tables.get("watched.csv"), tables.get("watchlist.csv"))
+    films = {(title_key(name), year) for name, year in zip(diary["Name"], diary["Year"].fillna(0))}
+    for group in ("watched", "watchlist"):
+        films.update((title_key(film["title"]), film["year"]) for film in profile[group])
+    if len(films) > MAX_FILMS:
+        raise ValueError(f"Your export exceeds {MAX_FILMS:,} distinct films, including your watchlist.")
+    return profile

@@ -4,6 +4,7 @@ import os
 import unittest
 from uuid import uuid4
 
+from migrate import migrate
 from saved_profiles import ProfileStore
 
 
@@ -11,7 +12,10 @@ from saved_profiles import ProfileStore
 class ProfileUpdateTests(unittest.TestCase):
     def setUp(self):
         self.store = ProfileStore(os.environ["TEST_DATABASE_URL"])
-        self.store.initialize()
+        self.addCleanup(self.store.pool.close)
+        with self.store.connect() as db:
+            migrate(db)
+        self.store.cleanup()
         self.email = uuid4().hex + "@example.org"
         self.name = uuid4().hex[:24]
 
@@ -88,20 +92,17 @@ class ProfileUpdateTests(unittest.TestCase):
         self.assertEqual(self.store.load(self.name)[0], original)
         self.assertFalse(self.store.undo_save(self.name, updated))
 
-    def test_legacy_schema_and_undo_creation(self):
+    def test_pool_recovers_after_idle_disconnect(self):
+        self.store.save(self.name, {"watched": []}, verified_email=self.email)
         with self.store.connect() as db:
-            db.execute("ALTER TABLE letterboxd_profiles ADD COLUMN IF NOT EXISTS management_digest TEXT NOT NULL DEFAULT 'legacy'")
-            db.execute("ALTER TABLE letterboxd_profiles ALTER COLUMN management_digest DROP DEFAULT")
-            db.execute("""
-                INSERT INTO letterboxd_profiles (username, management_digest, films)
-                VALUES (%s, 'legacy', '{"watched": []}')
-            """, (self.name,))
-        self.store.initialize()
-        old, version = self.store.load(self.name)
-        self.assertEqual(old, {"watched": []})
-        updated = self.store.save(self.name, {}, verified_email=self.email, expected_update=version)
-        self.assertTrue(self.store.undo_save(self.name, updated))
-        self.assertEqual(self.store.load(self.name)[0], old)
+            pid = db.info.backend_pid
+        with psycopg.connect(os.environ["TEST_DATABASE_URL"]) as other:
+            other.execute("SELECT pg_terminate_backend(%s, 2000)", (pid,))
+        self.assertEqual(self.store.owner(self.name), self.email)
+        with ThreadPoolExecutor(max_workers=12) as workers:
+            rows = list(workers.map(self.store.load, [self.name] * 24))
+        self.assertTrue(all(row[0] == {"watched": []} for row in rows))
+        self.assertLessEqual(self.store.pool.get_stats()["pool_size"], 5)
 
     def test_verified_address_and_device(self):
         created = self.store.save(self.name, {}, verified_email=self.email, remember_token="token")
@@ -209,14 +210,14 @@ class ProfileUpdateTests(unittest.TestCase):
             db.execute("INSERT INTO profile_devices VALUES (%s, 'old', now()), (%s, 'valid', now()+interval '1 day')",
                        (self.name, self.name))
             db.execute("INSERT INTO profile_mail_limits VALUES (%s, now()-interval '25 hours')", (self.name,))
-        self.store.initialize()
+        self.store.cleanup()
         with self.store.connect() as db:
             self.assertEqual(db.execute("SELECT digest FROM profile_devices WHERE username=%s", (self.name,)).fetchall(), [("valid",)])
             self.assertIsNone(db.execute("SELECT 1 FROM profile_mail_limits WHERE recipient=%s", (self.name,)).fetchone())
 
 
 @unittest.skipUnless(os.getenv("TEST_DATABASE_URL"), "Needs a test Postgres database")
-class MailLimitTests(unittest.TestCase):
+class DatabaseUpgradeTests(unittest.TestCase):
     def setUp(self):
         url = os.environ["TEST_DATABASE_URL"]
         schema = "mail_" + uuid4().hex
@@ -232,7 +233,23 @@ class MailLimitTests(unittest.TestCase):
         self.store.connect = lambda: psycopg.connect(url, options=f"-c search_path={schema}")
         with self.store.connect() as db:
             db.execute("CREATE TABLE profile_mail_limits (recipient TEXT PRIMARY KEY, sent_at TIMESTAMPTZ NOT NULL)")
-        self.store.initialize()
+            db.execute("""CREATE TABLE letterboxd_profiles (
+                username TEXT PRIMARY KEY, films JSONB NOT NULL, updated_at TIMESTAMPTZ DEFAULT now(),
+                management_digest TEXT NOT NULL)""")
+            self.name = "legacy"
+            self.email = "legacy@example.org"
+            db.execute("""INSERT INTO letterboxd_profiles (username, management_digest, films)
+                          VALUES ('legacy', 'digest', '{"watched": []}')""")
+            migrate(db)
+            migrate(db)
+
+    def test_legacy_schema_and_undo_creation(self):
+        self.store.save("newuser", {}, verified_email=self.email)
+        old, version = self.store.load(self.name)
+        self.assertEqual(old, {"watched": []})
+        updated = self.store.save(self.name, {}, verified_email=self.email, expected_update=version)
+        self.assertTrue(self.store.undo_save(self.name, updated))
+        self.assertEqual(self.store.load(self.name)[0], old)
 
     def accepted(self, emails):
         def reserve(email):

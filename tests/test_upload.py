@@ -24,6 +24,26 @@ class Upload(io.BytesIO):
 
 
 class DiaryTests(unittest.TestCase):
+    def test_export_limits(self):
+        from export_profile import read_profile
+
+        def profile(repeats, watchlist):
+            upload = Upload((HEADER + "Film,2020,4,2024-01-01\n" * repeats).encode())
+            with ZipFile(upload, "a") as archive:
+                archive.writestr("watchlist.csv", "Name,Year\n" + watchlist)
+            data = upload.getvalue()
+            return read_profile(data, upload.name, read_export(data, upload.name))
+
+        with patch("diary_data.MAX_ROWS", 4), patch("export_profile.MAX_ROWS", 4), patch("export_profile.MAX_FILMS", 2):
+            self.assertEqual(len(profile(2, "Film,2020\nFilm,2021\n")["watched"]), 1)
+            with self.assertRaisesRegex(ValueError, "distinct films"):
+                profile(1, "Film,2021\nFilm,2022\n")
+            with self.assertRaisesRegex(ValueError, "rows"):
+                profile(4, "Film,2020\n")
+            with self.assertRaisesRegex(ValueError, "rows"):
+                profile(5, "")
+
+
     def setUp(self):
         self.enterContext(patch("recommendation_ui.tmdb_get", return_value={"results": []}))
         environment = patch.dict('os.environ', {'TMDB_API_KEY':'test-key'})

@@ -7,6 +7,7 @@ import pandas as pd
 
 from movie_metadata import title_key
 
+MAX_ROWS = 100_000
 MAX_BYTES = 20 * 1024 * 1024
 METADATA_COLUMNS = ["Runtime", "Genres", "Poster_URL", "Film_URL", "TMDB_Rating", "Language", "Directors", "Countries", "Actors", "Keywords", "Votes", "Collection", "TMDB_ID", "Release", "Popularity"]
 
@@ -24,6 +25,11 @@ def export_files(archive):
         raise ValueError("The ZIP must contain one diary.csv. Upload the original Letterboxd ZIP.")
     folder = diaries[0][0]
     return {name: [item for parent, item in entries if parent == folder] for name, entries in files.items()}
+
+
+def check_rows(count):
+    if count > MAX_ROWS:
+        raise ValueError(f"Your export exceeds {MAX_ROWS:,} rows across diary, ratings, watched and watchlist files.")
 
 
 def read_export(content, filename, allow_empty=False):
@@ -44,9 +50,10 @@ def read_export(content, filename, allow_empty=False):
     elif not filename.lower().endswith(".csv"):
         raise ValueError("Choose a Letterboxd ZIP export or diary.csv.")
     try:
-        frame = pd.read_csv(BytesIO(content), encoding="utf-8-sig")
+        frame = pd.read_csv(BytesIO(content), encoding="utf-8-sig", nrows=MAX_ROWS + 1)
     except (pd.errors.ParserError, pd.errors.EmptyDataError, UnicodeError) as error:
         raise ValueError("This CSV could not be read. Try a fresh Letterboxd export.") from error
+    check_rows(len(frame))
     return normalize_diary(frame, allow_empty=allow_empty)
 
 

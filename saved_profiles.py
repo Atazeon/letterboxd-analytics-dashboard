@@ -11,6 +11,7 @@ from zipfile import BadZipFile, ZipFile
 
 from cachetools import TTLCache
 import psycopg
+from psycopg_pool import ConnectionPool
 from psycopg.types.json import Jsonb
 
 from movie_metadata import apply_matches, flush_movies, MetadataError
@@ -100,7 +101,11 @@ def older_export_warning(timestamp, diary, saved):
 
 class ProfileStore:
     def __init__(self, url):
-        self.url = url
+        self.pool = ConnectionPool(
+            url, min_size=0, max_size=5, max_idle=60, timeout=8, open=False,
+            check=ConnectionPool.check_connection,
+            kwargs={"connect_timeout": 5, "options": "-c statement_timeout=5000"},
+        )
         self.worker = ThreadPoolExecutor(max_workers=1)
         self.pending = set()
         self.lock = Lock()
@@ -108,49 +113,11 @@ class ProfileStore:
         self.revision = 0
 
     def connect(self):
-        return psycopg.connect(self.url, connect_timeout=5, options="-c statement_timeout=5000")
+        self.pool.open()
+        return self.pool.connection()
 
-    def initialize(self):
+    def cleanup(self):
         with self.connect() as db:
-            db.execute("""
-                CREATE TABLE IF NOT EXISTS letterboxd_profiles (
-                    username TEXT PRIMARY KEY,
-                    films JSONB NOT NULL,
-                    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
-                )
-            """)
-
-            db.execute("ALTER TABLE letterboxd_profiles ADD COLUMN IF NOT EXISTS previous_films JSONB")
-
-            db.execute("""
-                DO $$
-                BEGIN
-                    IF EXISTS (
-                        SELECT 1 FROM pg_attribute
-                        WHERE attrelid = 'letterboxd_profiles'::regclass
-                        AND attname = 'management_digest' AND attnotnull
-                    ) THEN
-                        ALTER TABLE letterboxd_profiles ALTER COLUMN management_digest DROP NOT NULL;
-                    END IF;
-                END $$;
-            """)
-
-            db.execute("ALTER TABLE letterboxd_profiles ADD COLUMN IF NOT EXISTS owner_email TEXT")
-            db.execute("ALTER TABLE letterboxd_profiles ADD COLUMN IF NOT EXISTS results JSONB")
-            db.execute("""
-                CREATE TABLE IF NOT EXISTS profile_devices (
-                    username TEXT REFERENCES letterboxd_profiles(username) ON DELETE CASCADE,
-                    digest TEXT NOT NULL, expires TIMESTAMPTZ NOT NULL,
-                    PRIMARY KEY (username, digest)
-                )
-            """)
-            db.execute("""
-                CREATE TABLE IF NOT EXISTS profile_mail_limits (
-                    recipient TEXT NOT NULL, sent_at TIMESTAMPTZ NOT NULL
-                )
-            """)
-
-            db.execute("ALTER TABLE profile_mail_limits DROP CONSTRAINT IF EXISTS profile_mail_limits_pkey")
             db.execute("DELETE FROM profile_devices WHERE expires <= now()")
             db.execute("DELETE FROM profile_mail_limits WHERE sent_at <= now() - interval '24 hours'")
 

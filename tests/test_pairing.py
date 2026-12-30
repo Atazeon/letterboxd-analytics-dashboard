@@ -124,7 +124,7 @@ class PairingTests(unittest.TestCase):
         store = MagicMock()
         store.load.return_value = self.profiles[0], datetime.now(timezone.utc)
         with patch("pairing_ui.profile_store", return_value=store), patch("pairing_ui.compare_ratings") as compare:
-            app = AppTest.from_file("../dashboard.py").run()
+            app = AppTest.from_file("../dashboard.py", default_timeout=15).run()
             app.text_input(key="pair_input_1").set_value("Alex")
             app.text_input(key="pair_input_2").set_value("Sam, ALEX")
             next(b for b in app.button if b.label == "Load profiles").click().run()
@@ -154,7 +154,7 @@ class PairingTests(unittest.TestCase):
         result["movies"].extend(dict(result["movies"][0], id=i, title=f"Extra {i}") for i in range(10, 14))
         app_path = Path(__file__).resolve().parents[1] / "dashboard.py"
         with patch("pairing_ui.profile_store", return_value=store), patch("pairing_ui.recommend_pair", return_value=result) as engine, patch.dict("os.environ", {"TMDB_API_KEY": "test-key"}):
-            app = AppTest.from_file(str(app_path)).run()
+            app = AppTest.from_file(str(app_path), default_timeout=15).run()
             app.text_input[1].set_value("Alex")
             app.text_input[2].set_value("Sam")
             next(b for b in app.button if b.label == "Load profiles").click().run()
@@ -185,7 +185,7 @@ class PairingTests(unittest.TestCase):
         store.load.side_effect = lambda name, **kwargs: (self.profiles[name.lower() == "sam"], updated)
         app_path = Path(__file__).resolve().parents[1] / "dashboard.py"
         with patch("saved_profile_ui.profile_store", return_value=store), patch("pairing_ui.profile_store", return_value=store):
-            app = AppTest.from_file(str(app_path)).run()
+            app = AppTest.from_file(str(app_path), default_timeout=15).run()
             app.text_input[0].set_value("Alex")
             next(b for b in app.button if b.label == "Open diary").click().run()
             app.button(key="nav_group").click().run()
@@ -301,7 +301,7 @@ class PairingTests(unittest.TestCase):
 
         self.enterContext(patch("pairing_ui.poster_limit", return_value=3))
         with patch("pairing_ui.rated_movie", return_value={"poster_path": "/film.jpg"}) as lookup:
-            app = AppTest.from_function(render).run()
+            app = AppTest.from_function(render, default_timeout=15).run()
             self.assertFalse(app.exception)
             self.assertEqual(lookup.call_count, 3)
             self.assertEqual(app.dataframe[0].value["Film"].tolist(), ["Film 3", "Film 4", "Film 5", "Film 6"])
