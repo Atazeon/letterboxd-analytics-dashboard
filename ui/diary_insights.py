@@ -8,10 +8,10 @@ import pandas as pd
 import pycountry
 import streamlit as st
 
-from wrapped_story import personality_preview
-from world_cinema import show_blind_spots, favorite_posters, rated_tile
-from presentation import loading_films, film_url, poster_grid, poster_tile, summary_cards
-from movie_metadata import film_key, title_key, MetadataError, parallel_lookup, rated_movie, tmdb_get
+from ui.wrapped_story import personality_preview
+from ui.world_cinema import show_blind_spots, favorite_posters, rated_tile
+from ui.presentation import loading_films, film_url, poster_grid, poster_tile, summary_cards
+from core.movie_metadata import film_key, title_key, MetadataError, parallel_lookup, rated_movie, tmdb_get
 
 
 def compare_ratings(frame):

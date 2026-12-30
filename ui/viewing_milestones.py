@@ -5,8 +5,8 @@ from html import escape
 import pandas as pd
 import streamlit as st
 
-from presentation import share_highlights, summary_cards
-from movie_metadata import title_key
+from ui.presentation import share_highlights, summary_cards
+from core.movie_metadata import title_key
 
 
 CHECKPOINTS = (50, 100, 500, 1000, 5000, 10000)

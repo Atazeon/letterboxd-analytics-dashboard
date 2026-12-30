@@ -6,12 +6,12 @@ from statistics import mean
 import pandas as pd
 import streamlit as st
 
-from movie_metadata import CANDIDATE_FIELDS, MetadataError, film_key, parallel_lookup, rated_movie, tmdb_get
-from presentation import loading_films, film_url, poster_grid, poster_html, poster_tile, summary_cards
-from saved_profile_ui import saved_result
-from recommendation_feedback import read_feedback, record_feedback
-from recommendation_ui import watch_options
-from recommendations import based_on_tv, predict_rating, rating_history
+from core.movie_metadata import CANDIDATE_FIELDS, MetadataError, film_key, parallel_lookup, rated_movie, tmdb_get
+from ui.presentation import loading_films, film_url, poster_grid, poster_html, poster_tile, summary_cards
+from ui.saved_profile_ui import saved_result
+from ui.recommendation_feedback import read_feedback, record_feedback
+from ui.recommendation_ui import watch_options
+from core.recommendations import based_on_tv, predict_rating, rating_history
 
 
 OPTIONAL = {384018: "Hobbs & Shaw", 786892: "Furiosa", 49040: "The Bourne Legacy"}

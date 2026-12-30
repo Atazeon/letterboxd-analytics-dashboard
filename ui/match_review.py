@@ -2,10 +2,10 @@ import pandas as pd
 import psycopg
 import streamlit as st
 
-from email_verification import code_form, device_token, send_code
-from movie_metadata import MetadataError, RATED_FIELDS, film_key, tmdb_get
-from movie_search import movie_label
-from presentation import film_url, poster_html
+from storage.email_verification import code_form, device_token, send_code
+from core.movie_metadata import MetadataError, RATED_FIELDS, film_key, tmdb_get
+from ui.movie_search import movie_label
+from ui.presentation import film_url, poster_html
 
 
 def review_matches(films, profile, api_key, context, store, saved):

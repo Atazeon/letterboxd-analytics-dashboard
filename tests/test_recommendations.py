@@ -8,11 +8,11 @@ from zipfile import ZipFile
 import pandas as pd
 from streamlit.testing.v1 import AppTest
 
-from diary_data import normalize_diary
-from export_profile import make_profile, read_profile
-from movie_metadata import MetadataError, MovieNotFound
-from recommendation_ui import movie_card
-from recommendations import franchise_note, movie_age_rating, rank_movies, recommend, recommendation_batch, resolve_movie, watched_movie
+from core.diary_data import normalize_diary
+from core.export_profile import make_profile, read_profile
+from core.movie_metadata import MetadataError, MovieNotFound
+from ui.recommendation_ui import movie_card
+from core.recommendations import franchise_note, movie_age_rating, rank_movies, recommend, recommendation_batch, resolve_movie, watched_movie
 
 
 def film(title, year=2000, rating=5, **kwargs):
@@ -27,8 +27,8 @@ def movie(identifier, title, year=2000, runtime=110, genre=1, director=1, collec
 
 class RecommendationTests(unittest.TestCase):
     def setUp(self):
-        self.enterContext(patch("recommendation_ui.tmdb_get", return_value={"results": []}))
-        self.enterContext(patch("recommendation_ui.provider_plans", return_value={}))
+        self.enterContext(patch("ui.recommendation_ui.tmdb_get", return_value={"results": []}))
+        self.enterContext(patch("ui.recommendation_ui.provider_plans", return_value={}))
 
     def diary(self):
         return normalize_diary(pd.DataFrame([{'Name':'Favorite','Year':2000,'Rating':5,'Watched Date':'2025-01-01'}, {'Name':'Favorite','Year':2000,'Rating':4,'Watched Date':'2026-01-01'}]))
@@ -180,8 +180,8 @@ class RecommendationTests(unittest.TestCase):
     def test_cached_taste_survives_filter_changes_and_expires(self):
         profile = {"rated": [film("Favorite")], "watched": [], "watchlist": [film("Watchlist pick", 2003)]}
         cache = {}
-        from movie_metadata import rated_movie
-        with patch("recommendations.rated_movie", wraps=rated_movie) as resolve:
+        from core.movie_metadata import rated_movie
+        with patch("core.recommendations.rated_movie", wraps=rated_movie) as resolve:
             def picks(**filters):
                 return recommend(profile, self.fake_catalog(), cache=cache, **filters)["movies"]
             self.assertEqual([m["id"] for m in picks(watchlist_only=True)], [3])
@@ -191,7 +191,7 @@ class RecommendationTests(unittest.TestCase):
             cache["expires"] = 0
             picks()
             self.assertEqual(resolve.call_count, 2)
-            with patch("recommendations.MODEL", "new-model"):
+            with patch("core.recommendations.MODEL", "new-model"):
                 picks()
             self.assertEqual(resolve.call_count, 3)
 
@@ -257,7 +257,7 @@ class RecommendationTests(unittest.TestCase):
         self.assertFalse(rank_movies([candidate],[(movie(1,'Favorite'),5)],5,{},set(),[film('12 Monkeys',1995)]))
 
     def test_provider_plans_and_free_filter(self):
-        from recommendation_ui import group_services, matches_streaming
+        from ui.recommendation_ui import group_services, matches_streaming
 
         providers = [
             {"provider_id": 1, "provider_name": "Subscription"},
@@ -274,7 +274,7 @@ class RecommendationTests(unittest.TestCase):
     def test_recommendation_ui_and_session_isolation(self):
         script=str(Path(__file__).resolve().parents[1]/'dashboard.py')
         result={'movies':[{**movie(i,title,2004),'reasons':['Because you liked Favorite.']} for i,title in [(4,'Recommendation'),(5,'Another pick'),(6,'Third'),(7,'Fourth')]], 'notes':['A test profile.']}
-        with patch.dict('os.environ',{'TMDB_API_KEY':'test-key'}), patch('recommendation_ui.recommend',return_value=result) as engine:
+        with patch.dict('os.environ',{'TMDB_API_KEY':'test-key'}), patch('ui.recommendation_ui.recommend',return_value=result) as engine:
             app=AppTest.from_file(script).run()
             next(button for button in app.button if button.label == "Try Atazeon’s example").click().run()
             app.button(key="nav_auto_awesome").click().run()
@@ -284,7 +284,7 @@ class RecommendationTests(unittest.TestCase):
             self.assertEqual(engine.call_count,1)
             self.assertTrue(any('Recommendation (2004)' in block.value for block in app.get('html')))
             regions = {"results": [{"iso_3166_1": "CA", "english_name": "Canada"}]}
-            with patch("recommendation_ui.tmdb_get", side_effect=lambda path, *_, **kw: regions if path.endswith("regions") else {"results": []}):
+            with patch("ui.recommendation_ui.tmdb_get", side_effect=lambda path, *_, **kw: regions if path.endswith("regions") else {"results": []}):
                 app.run()
                 app.selectbox(key="recommendation_watch_region").select("CA").run()
                 self.assertFalse(app.exception)
@@ -301,7 +301,7 @@ class RecommendationTests(unittest.TestCase):
         class UploadedExport(io.BytesIO):
             name='export.zip'
         script=str(Path(__file__).resolve().parents[1]/'dashboard.py')
-        with patch('streamlit.file_uploader',return_value=UploadedExport(buffer.getvalue())), patch('recommendation_ui.recommend',return_value={'movies':[],'notes':[]}):
+        with patch('streamlit.file_uploader',return_value=UploadedExport(buffer.getvalue())), patch('ui.recommendation_ui.recommend',return_value={'movies':[],'notes':[]}):
             app=AppTest.from_file(script).run()
             app.button[0].click().run()
             app.button(key="nav_auto_awesome").click().run()
@@ -411,14 +411,14 @@ class RecommendationTests(unittest.TestCase):
         self.assertFalse(recommend(profile, self.fake_catalog(), exclude_watchlist=True)["movies"])
 
     def test_streaming_aliases_keep_add_ons_separate(self):
-        from recommendation_ui import group_services
+        from ui.recommendation_ui import group_services
         providers = [{"provider_id": i, "provider_name": name} for i, name in enumerate(
             ("Prime Video", "Amazon Prime Video", "Max", "HBO Max", "Max Amazon Channel"), 1)]
         self.assertEqual(group_services(providers, {}), {"Amazon Prime Video": {1, 2}, "HBO Max": {3, 4}, "Max Amazon Channel": {5}})
 
     def test_ui_api_failure_is_retryable(self):
         script=str(Path(__file__).resolve().parents[1]/'dashboard.py')
-        with patch.dict('os.environ',{'TMDB_API_KEY':'test-key'}), patch('recommendation_ui.recommend',side_effect=[MetadataError('Temporarily unavailable'), {'movies': [], 'notes': ['Retry successful']}]):
+        with patch.dict('os.environ',{'TMDB_API_KEY':'test-key'}), patch('ui.recommendation_ui.recommend',side_effect=[MetadataError('Temporarily unavailable'), {'movies': [], 'notes': ['Retry successful']}]):
             app=AppTest.from_file(script).run()
             next(button for button in app.button if button.label == "Try Atazeon’s example").click().run()
             app.button(key="nav_auto_awesome").click().run()

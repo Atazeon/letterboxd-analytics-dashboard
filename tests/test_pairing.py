@@ -5,8 +5,8 @@ from unittest.mock import MagicMock, patch
 
 from streamlit.testing.v1 import AppTest
 
-from pairing import recommend_pair, shared_unwatched
-from recommendation_ui import movie_card
+from core.pairing import recommend_pair, shared_unwatched
+from ui.recommendation_ui import movie_card
 from test_recommendations import film, movie
 
 
@@ -21,7 +21,7 @@ class PairingTests(unittest.TestCase):
             self.assertIn(f'aria-label="{label} A &quot;Film&quot; &amp; B (2000)', card)
 
     def setUp(self):
-        self.enterContext(patch("recommendation_ui.tmdb_get", return_value={"results": []}))
+        self.enterContext(patch("ui.recommendation_ui.tmdb_get", return_value={"results": []}))
         first = movie(1, "First favorite", director=1)
         second = movie(2, "Second favorite", director=2)
         opener = movie(3, "Series opener", 2003, collection=11)
@@ -116,14 +116,14 @@ class PairingTests(unittest.TestCase):
         def predict(candidate, history):
             scores = {5: 2, 8: 1, 9: 4, 10: 3 if 2 in history else 5}
             return MagicMock(stars=scores[candidate["id"]])
-        with patch("pairing.predict_rating", side_effect=predict):
+        with patch("core.pairing.predict_rating", side_effect=predict):
             picks = recommend_pair(names, self.profiles, self.get)["movies"]
         self.assertEqual([m["id"] for m in picks], [5, 9, 10, 8])
 
     def test_group_input_rejects_duplicates_and_skips_pair_comparison(self):
         store = MagicMock()
         store.load.return_value = self.profiles[0], datetime.now(timezone.utc)
-        with patch("pairing_ui.profile_store", return_value=store), patch("pairing_ui.compare_ratings") as compare:
+        with patch("ui.pairing_ui.profile_store", return_value=store), patch("ui.pairing_ui.compare_ratings") as compare:
             app = AppTest.from_file("../dashboard.py", default_timeout=15).run()
             app.text_input(key="pair_input_1").set_value("Alex")
             app.text_input(key="pair_input_2").set_value("Sam, ALEX")
@@ -139,7 +139,7 @@ class PairingTests(unittest.TestCase):
             result = self.results()
             result["histories"]["lee"] = result["histories"]["sam"]
             result["movies"] = [dict(result["movies"][0], id=i, title=f"Choice {i}") for i in range(10, 14)]
-            with patch("pairing_ui.recommend_pair", return_value=result), patch.dict("os.environ", {"TMDB_API_KEY": "test-key"}):
+            with patch("ui.pairing_ui.recommend_pair", return_value=result), patch.dict("os.environ", {"TMDB_API_KEY": "test-key"}):
                 next(b for b in app.button if b.label == "Find movie-night picks").click().run()
             self.assertFalse(app.exception)
             for name in ("alex", "sam", "lee"):
@@ -153,7 +153,7 @@ class PairingTests(unittest.TestCase):
         result = self.results()
         result["movies"].extend(dict(result["movies"][0], id=i, title=f"Extra {i}") for i in range(10, 14))
         app_path = Path(__file__).resolve().parents[1] / "dashboard.py"
-        with patch("pairing_ui.profile_store", return_value=store), patch("pairing_ui.recommend_pair", return_value=result) as engine, patch.dict("os.environ", {"TMDB_API_KEY": "test-key"}):
+        with patch("ui.pairing_ui.profile_store", return_value=store), patch("ui.pairing_ui.recommend_pair", return_value=result) as engine, patch.dict("os.environ", {"TMDB_API_KEY": "test-key"}):
             app = AppTest.from_file(str(app_path), default_timeout=15).run()
             app.text_input[1].set_value("Alex")
             app.text_input[2].set_value("Sam")
@@ -184,7 +184,7 @@ class PairingTests(unittest.TestCase):
         updated = datetime(2026, 12, 20, tzinfo=timezone.utc)
         store.load.side_effect = lambda name, **kwargs: (self.profiles[name.lower() == "sam"], updated)
         app_path = Path(__file__).resolve().parents[1] / "dashboard.py"
-        with patch("saved_profile_ui.profile_store", return_value=store), patch("pairing_ui.profile_store", return_value=store):
+        with patch("ui.saved_profile_ui.profile_store", return_value=store), patch("ui.pairing_ui.profile_store", return_value=store):
             app = AppTest.from_file(str(app_path), default_timeout=15).run()
             app.text_input[0].set_value("Alex")
             next(b for b in app.button if b.label == "Open diary").click().run()
@@ -204,7 +204,7 @@ class PairingTests(unittest.TestCase):
             self.assertEqual(app.session_state["movie_pair"]["names"], ("alex", "sam"))
 
             self.assertIn("Genre preferences", [h.value for h in app.subheader])
-            with patch("recommendation_ui.tmdb_get", return_value={}):
+            with patch("ui.recommendation_ui.tmdb_get", return_value={}):
                 app.button(key="nav_theaters").click().run()
                 self.assertFalse(app.exception)
                 self.assertEqual(app.text_input(key="pair_input_0").value, "")
@@ -216,7 +216,7 @@ class PairingTests(unittest.TestCase):
                 self.assertNotIn("Find movie-night picks", [b.label for b in app.button])
 
     def test_group_shares_lookups_and_reuses_predictions_across_age_changes(self):
-        from recommendation_ui import progress_reporter
+        from ui.recommendation_ui import progress_reporter
         names = ("alex", "sam", "lee")
         profiles = [*self.profiles, self.profiles[0]]
         cache = {}
@@ -229,7 +229,7 @@ class PairingTests(unittest.TestCase):
         for path in ("collection/11", "movie/5", "movie/1"):
             self.assertEqual(sum(c.args[0] == path for c in get.call_args_list), 1)
         get.reset_mock()
-        with patch("pairing.predict_rating") as predict, patch("recommendation_ui.predict_rating") as card_predict:
+        with patch("core.pairing.predict_rating") as predict, patch("ui.recommendation_ui.predict_rating") as card_predict:
             restricted = recommend_pair(names, profiles, get, cache=cache, max_age_rating="PG-13")
             self.assertFalse(restricted["movies"])
             restored = recommend_pair(names, profiles, get, cache=cache)
@@ -240,9 +240,9 @@ class PairingTests(unittest.TestCase):
             get.assert_not_called()
 
     def test_new_groups_reuse_only_unchanged_ratings(self):
-        import recommendations
+        from core import recommendations
         shared = {}
-        with patch("recommendations.build_taste", wraps=recommendations.build_taste) as build:
+        with patch("core.recommendations.build_taste", wraps=recommendations.build_taste) as build:
             self.results(cache={"shared": shared})
             self.assertEqual(build.call_count, 2)
             self.profiles[1]["rated"][0]["rating"] = 4
@@ -263,7 +263,7 @@ class PairingTests(unittest.TestCase):
         self.assertNotIn(5, {m["id"] for m in self.results(cache=cache)["movies"]})
 
     def test_equal_floor_picks_balance_viewers_over_two_batches(self):
-        from recommendations import recommendation_batch
+        from core.recommendations import recommendation_batch
         candidates = [dict(movie(i, str(i)), group_floor=4, favored=(name,))
                       for i, name in enumerate("aaaaaaaabbbbcccc")]
         first = recommendation_batch(candidates, [])
@@ -272,7 +272,7 @@ class PairingTests(unittest.TestCase):
             self.assertIn(sum(name in m["favored"] for m in both), (2, 3))
 
     def test_retry_resumes_failed_movie_lookups(self):
-        from movie_metadata import MetadataError
+        from core.movie_metadata import MetadataError
         from collections import Counter
         calls = Counter()
         def get(path, **kwargs):
@@ -293,14 +293,14 @@ class PairingTests(unittest.TestCase):
     def test_shared_posters_leave_remaining_titles_in_table(self):
         def render():
             import streamlit as st
-            from pairing_ui import render_pairing
+            from ui.pairing_ui import render_pairing
             films = [dict(title=f"Film {i}", year=2020) for i in range(7)]
             profile = {"watched": [], "watchlist": films}
             st.session_state["movie_pair"] = {"names": ("a", "b", "c"), "records": [(profile, None)] * 3}
             render_pairing("test")
 
-        self.enterContext(patch("pairing_ui.poster_limit", return_value=3))
-        with patch("pairing_ui.rated_movie", return_value={"poster_path": "/film.jpg"}) as lookup:
+        self.enterContext(patch("ui.pairing_ui.poster_limit", return_value=3))
+        with patch("ui.pairing_ui.rated_movie", return_value={"poster_path": "/film.jpg"}) as lookup:
             app = AppTest.from_function(render, default_timeout=15).run()
             self.assertFalse(app.exception)
             self.assertEqual(lookup.call_count, 3)

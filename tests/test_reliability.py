@@ -5,15 +5,15 @@ from unittest.mock import Mock, patch
 import pandas as pd
 from streamlit.testing.v1 import AppTest
 
-from diary_data import add_known_metadata, diary_films, film_library, normalize_diary
-from diary_insights import compare_ratings
-from export_profile import make_profile
-from film_wrapped import wrapped_summary
-from franchise_tracker import franchise_progress
-from movie_metadata import matching_movies, MetadataError
-from recommendations import recommend
+from core.diary_data import add_known_metadata, diary_films, film_library, normalize_diary
+from ui.diary_insights import compare_ratings
+from core.export_profile import make_profile
+from ui.film_wrapped import wrapped_summary
+from ui.franchise_tracker import franchise_progress
+from core.movie_metadata import matching_movies, MetadataError
+from core.recommendations import recommend
 from test_recommendations import movie, film
-from viewing_milestones import viewing_milestones
+from ui.viewing_milestones import viewing_milestones
 
 
 class ReliabilityTests(TestCase):
@@ -56,11 +56,11 @@ class ReliabilityTests(TestCase):
 
     def test_group_rejects_stale_profiles(self):
         def render():
-            from pairing_ui import render_pairing
+            from ui.pairing_ui import render_pairing
             render_pairing("key")
         app = AppTest.from_function(render)
         app.session_state["movie_pair"] = {"names": ("a", "b"), "records": [({}, datetime(2026, 1, 1))] * 2, "revision": 0}
-        with patch("pairing_ui.profile_store") as store:
+        with patch("ui.pairing_ui.profile_store") as store:
             store.return_value.revision = 1
             store.return_value.versions_current.return_value = False
             app.run()

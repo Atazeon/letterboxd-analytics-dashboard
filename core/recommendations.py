@@ -8,7 +8,7 @@ from typing import NamedTuple
 
 from cachetools import cached
 
-from movie_metadata import CANDIDATE_FIELDS, MetadataError, MovieNotFound, find_movie, movie_names, parallel_lookup, rated_movie, title_key
+from core.movie_metadata import CANDIDATE_FIELDS, MetadataError, MovieNotFound, find_movie, movie_names, parallel_lookup, rated_movie, title_key
 
 
 MODEL = "keywords-genres-v1"

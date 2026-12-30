@@ -4,11 +4,11 @@ from unittest.mock import patch
 import pandas as pd
 from streamlit.testing.v1 import AppTest
 
-from movie_metadata import MetadataError
-from recommendation_ui import watchlist_availability
+from core.movie_metadata import MetadataError
+from ui.recommendation_ui import watchlist_availability
 from test_recommendations import movie, film
-from viewing_milestones import challenges
-from world_cinema import blind_spots, credit_progress
+from ui.viewing_milestones import challenges
+from ui.world_cinema import blind_spots, credit_progress
 
 
 class DiscoveryTests(TestCase):
@@ -54,7 +54,7 @@ class DiscoveryTests(TestCase):
     def test_compare_remakes(self):
         def render():
             import streamlit as st
-            from movie_search import comparison_controls
+            from ui.movie_search import comparison_controls
             mid = st.radio("Film", [1, 2])
             comparison_controls((mid, f"Film {mid}"), {"watched": [], "rated": [], "watchlist": []}, "demo", "test", lambda seed: None)
 
@@ -62,7 +62,7 @@ class DiscoveryTests(TestCase):
             mid = int(path.split("/")[1])
             return movie(mid, "Dune", 1984 if mid == 1 else 2021)
 
-        with patch("movie_search.tmdb_get", side_effect=lookup):
+        with patch("ui.movie_search.tmdb_get", side_effect=lookup):
             app = AppTest.from_function(render).run()
             for mid in (1, 2):
                 app.radio[0].set_value(mid).run()
@@ -78,9 +78,9 @@ class DiscoveryTests(TestCase):
     def test_personal_cards_and_director_views(self):
         def render():
             import pandas as pd
-            from diary_insights import render_cinema_personality
-            from viewing_milestones import render_viewing_milestones
-            from world_cinema import render_people
+            from ui.diary_insights import render_cinema_personality
+            from ui.viewing_milestones import render_viewing_milestones
+            from ui.world_cinema import render_people
             films = pd.DataFrame([{"Name": f"Film {i}", "Year": 2000, "Views": 1, "Rating": 4, "Runtime": 120,
                                    "Directors": '{"2":"Sam"}', "Genres": "Drama", "Countries": "US",
                                    "Watched Date": pd.Timestamp("2025-05-01"), "Votes": 3000, "Collection": None,
@@ -97,7 +97,7 @@ class DiscoveryTests(TestCase):
                 return {"results": [movie(20, "Classic")]}
             return movie(20, "Classic")
 
-        with patch("world_cinema.tmdb_get", side_effect=get):
+        with patch("ui.world_cinema.tmdb_get", side_effect=get):
             app = AppTest.from_function(render, default_timeout=10).run()
             self.assertFalse(app.exception)
             app.button(key="person_2").click().run()
@@ -114,7 +114,7 @@ class DiscoveryTests(TestCase):
 
     def test_watchlist_streaming_works_without_ratings(self):
         def render():
-            from recommendation_ui import render_watchlist_ranking
+            from ui.recommendation_ui import render_watchlist_ranking
             watchlist = [{"title": f"Film {i}", "tmdb_id": i, "year": 2000} for i in (1, 2)]
             profile = {"watched": [], "rated": [], "watchlist": watchlist}
             render_watchlist_ranking(profile, "test", "test", ("US", [7], False))
@@ -126,7 +126,7 @@ class DiscoveryTests(TestCase):
                 return {"results": {"US": {"flatrate": [{"provider_name": name, "provider_id": 6 + mid}]}}}
             return movie(mid, f"Film {mid}")
 
-        with patch("recommendation_ui.tmdb_get", side_effect=get):
+        with patch("ui.recommendation_ui.tmdb_get", side_effect=get):
             app = AppTest.from_function(render).run()
             self.assertFalse(app.exception)
             self.assertEqual(app.dataframe[-1].value["Streaming"].tolist(), ["Hulu"])

@@ -10,7 +10,7 @@ def migrate(db):
         db.execute("SELECT pg_advisory_xact_lock(4832027)")
         db.execute("CREATE TABLE IF NOT EXISTS analytics_migrations (version text PRIMARY KEY)")
         applied = {row[0] for row in db.execute("SELECT version FROM analytics_migrations")}
-        for path in sorted(Path(__file__).with_name("migrations").glob("*.sql")):
+        for path in sorted((Path(__file__).resolve().parents[1] / "migrations").glob("*.sql")):
             if path.name not in applied:
                 db.execute(path.read_text(encoding="utf-8"))
                 db.execute("INSERT INTO analytics_migrations VALUES (%s)", (path.name,))

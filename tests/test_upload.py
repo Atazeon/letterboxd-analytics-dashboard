@@ -7,8 +7,8 @@ from zipfile import ZipFile
 import pandas as pd
 from streamlit.testing.v1 import AppTest
 
-from diary_data import add_known_metadata, normalize_diary, read_export
-from movie_metadata import MetadataError, fetch_movie_metadata
+from core.diary_data import add_known_metadata, normalize_diary, read_export
+from core.movie_metadata import MetadataError, fetch_movie_metadata
 
 HEADER = 'Name,Year,Rating,Watched Date\n'
 
@@ -25,7 +25,7 @@ class Upload(io.BytesIO):
 
 class DiaryTests(unittest.TestCase):
     def test_export_limits(self):
-        from export_profile import read_profile
+        from core.export_profile import read_profile
 
         def profile(repeats, watchlist):
             upload = Upload((HEADER + "Film,2020,4,2024-01-01\n" * repeats).encode())
@@ -34,7 +34,7 @@ class DiaryTests(unittest.TestCase):
             data = upload.getvalue()
             return read_profile(data, upload.name, read_export(data, upload.name))
 
-        with patch("diary_data.MAX_ROWS", 4), patch("export_profile.MAX_ROWS", 4), patch("export_profile.MAX_FILMS", 2):
+        with patch("core.diary_data.MAX_ROWS", 4), patch("core.export_profile.MAX_ROWS", 4), patch("core.export_profile.MAX_FILMS", 2):
             self.assertEqual(len(profile(2, "Film,2020\nFilm,2021\n")["watched"]), 1)
             with self.assertRaisesRegex(ValueError, "distinct films"):
                 profile(1, "Film,2021\nFilm,2022\n")
@@ -45,7 +45,7 @@ class DiaryTests(unittest.TestCase):
 
 
     def setUp(self):
-        self.enterContext(patch("recommendation_ui.tmdb_get", return_value={"results": []}))
+        self.enterContext(patch("ui.recommendation_ui.tmdb_get", return_value={"results": []}))
         environment = patch.dict('os.environ', {'TMDB_API_KEY':'test-key'})
         environment.start()
         self.addCleanup(environment.stop)
@@ -105,7 +105,7 @@ class DiaryTests(unittest.TestCase):
     def test_uploaded_new_movie_gets_metadata(self):
         upload = Upload((HEADER + 'Arrival,2016,5,2026-12-01\nArrival,2016,4,2026-12-02\n').encode())
         details = {'Runtime':116, 'Genres':'Drama, Science Fiction', 'Poster_URL':'https://image.tmdb.org/t/p/w500/a.jpg', 'TMDB_Rating':8, 'Language':'en'}
-        with patch('streamlit.file_uploader', return_value=upload), patch('movie_metadata.fetch_movie_metadata', return_value=details) as fetch:
+        with patch('streamlit.file_uploader', return_value=upload), patch('core.movie_metadata.fetch_movie_metadata', return_value=details) as fetch:
             app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / 'dashboard.py')).run(timeout=20)
             app.button[0].click().run()
             self.assertFalse(app.exception)
@@ -120,7 +120,7 @@ class DiaryTests(unittest.TestCase):
         rows = "".join(f"Unique film {i},2000,4,2026-01-01\n" for i in range(110))
         upload = Upload((HEADER + rows).encode())
         with patch("streamlit.file_uploader", return_value=upload), patch(
-            "movie_metadata.fetch_movie_metadata", return_value={"Runtime": 60}
+            "core.movie_metadata.fetch_movie_metadata", return_value={"Runtime": 60}
         ) as fetch:
             app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "dashboard.py")).run()
             app.button[0].click().run(timeout=20)
@@ -130,7 +130,7 @@ class DiaryTests(unittest.TestCase):
 
     def test_api_failure_keeps_diary(self):
         upload = Upload((HEADER + 'Unknown film,2026,5,2026-12-01\n').encode())
-        with patch('streamlit.file_uploader', return_value=upload), patch('movie_metadata.fetch_movie_metadata', side_effect=MetadataError('TMDB unavailable')):
+        with patch('streamlit.file_uploader', return_value=upload), patch('core.movie_metadata.fetch_movie_metadata', side_effect=MetadataError('TMDB unavailable')):
             app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / 'dashboard.py')).run(timeout=20)
             app.button[0].click().run()
             self.assertFalse(app.exception)
@@ -169,20 +169,20 @@ class DiaryTests(unittest.TestCase):
         buffer = io.BytesIO()
         with ZipFile(buffer, 'w') as archive:
             archive.writestr('diary.csv', HEADER + 'Arrival,2016,5,2026-12-01\n')
-        with patch('diary_data.MAX_BYTES', len(HEADER)):
+        with patch('core.diary_data.MAX_BYTES', len(HEADER)):
             with self.assertRaises(ValueError):
                 read_export(buffer.getvalue(), 'export.zip')
 
     def test_tmdb_does_not_fall_back_to_wrong_film(self):
         response = unittest.mock.Mock(status_code=200)
         response.json.return_value = {'results':[{'title':'Different film','release_date':'2016-01-01','id':1}]}
-        with patch('movie_metadata.requests.Session.get', return_value=response) as get:
+        with patch('core.movie_metadata.requests.Session.get', return_value=response) as get:
             self.assertEqual(fetch_movie_metadata('Arrival', 2016, 'test-key'), {})
             self.assertEqual(get.call_count, 2)
 
     def test_api_key_not_in_errors(self):
         response = unittest.mock.Mock(status_code=401)
-        with patch('movie_metadata.requests.Session.get', return_value=response), self.assertRaises(MetadataError) as error:
+        with patch('core.movie_metadata.requests.Session.get', return_value=response), self.assertRaises(MetadataError) as error:
             fetch_movie_metadata('Arrival', 2016, 'private-test-key')
         self.assertNotIn('private-test-key', str(error.exception))
 

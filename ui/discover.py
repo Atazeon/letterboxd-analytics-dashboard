@@ -1,0 +1,39 @@
+import streamlit as st
+
+from ui.franchise_tracker import render_franchises
+from ui.movie_search import comparison_controls, render_movie_search
+from ui.recommendation_feedback import read_feedback
+from ui.recommendation_ui import render_recommendations, render_watchlist
+
+
+def navigate(page):
+    if page == "Film search" and st.session_state.get("page") != page:
+        st.session_state["search_origin"] = st.session_state.get("page", "Dashboard")
+    st.session_state["page"] = page
+
+
+def similar_picks(seed):
+    st.session_state["similar_seed"] = seed
+    navigate("Recommendations")
+
+
+def render_discover(page, df, profile, context, api_key, feedback_key):
+    if page == "Film search":
+        st.button("Back", icon=":material/arrow_back:", on_click=navigate,
+                  args=(st.session_state.get("search_origin", "Dashboard"),))
+        seed = render_movie_search(profile, context, api_key)
+        comparison_controls(seed, profile, context, api_key, similar_picks)
+    elif page == "Franchises":
+        render_franchises(profile, context, api_key, feedback_key, df)
+    elif page == "Watchlist":
+        if not profile["watchlist"]:
+            st.info("Add films to your Letterboxd watchlist and upload a new export to see them ranked here.")
+        elif not api_key:
+            st.info("Watchlist rankings are temporarily unavailable. Try again later.")
+        else:
+            render_watchlist(profile, context, api_key, read_feedback(feedback_key))
+    elif page == "Recommendations":
+        similar = st.session_state.get("similar_seed")
+        if similar:
+            st.button("Back to regular picks", on_click=similar_picks, args=(None,))
+        render_recommendations(profile, context, api_key, feedback_key, read_feedback(feedback_key), similar)

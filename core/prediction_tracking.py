@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from recommendations import MODEL, matched_films, predict_rating, rating_history, watched_index, watched_movie
+from core.recommendations import MODEL, matched_films, predict_rating, rating_history, watched_index, watched_movie
 
 
 def snapshot(profile, previous, get, now=None):

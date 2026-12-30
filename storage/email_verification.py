@@ -6,7 +6,7 @@ from dataclasses import dataclass
 import requests
 import streamlit as st
 
-from app_settings import setting
+from core.app_settings import setting
 
 
 def request_auth(path, **body):

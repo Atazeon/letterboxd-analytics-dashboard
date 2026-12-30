@@ -9,12 +9,32 @@ from test_recommendations import movie
 
 
 class NavigationTests(TestCase):
+    def test_sidebar_routes_and_switching_from_example(self):
+        from test_library import library_export
+
+        self.enterContext(patch.dict("os.environ", {"TMDB_API_KEY": "", "PROFILE_DATABASE_URL": ""}))
+        app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "dashboard.py"), default_timeout=15).run()
+        next(b for b in app.button if b.label == "Try Atazeon’s example").click().run()
+        routes = {b.key: b.label for b in app.sidebar.button if (b.key or "").startswith("nav_")}
+        self.assertEqual(len(routes), 14)
+        for key, page in routes.items():
+            with self.subTest(page=page):
+                app.button(key=key).click().run()
+                self.assertFalse(app.exception)
+                self.assertEqual(app.session_state["page"], page)
+        app.file_uploader[0].upload("export.zip", library_export().getvalue(), "application/zip")
+        next(b for b in app.sidebar.button if b.label == "Open diary").click().run()
+        self.assertFalse(app.exception)
+        self.assertEqual(app.session_state["page"], "Dashboard")
+        self.assertEqual(app.session_state["diary_source"][0], "upload")
+        self.assertEqual(app.metric[0].value, "3")
+
     def test_watchlist_ranks_on_open_and_reuses_results(self):
         self.enterContext(patch.dict("os.environ", {"TMDB_API_KEY": "test"}))
-        self.enterContext(patch("recommendation_ui.tmdb_get", return_value={}))
-        self.enterContext(patch("recommendation_ui.match_history", return_value={}))
+        self.enterContext(patch("ui.recommendation_ui.tmdb_get", return_value={}))
+        self.enterContext(patch("ui.recommendation_ui.match_history", return_value={}))
         rows = [{"Film": f"Film {i}", "Predicted rating": 4, "Estimated range": None} for i in range(7)]
-        rank = self.enterContext(patch("recommendation_ui.rank_watchlist", return_value=rows))
+        rank = self.enterContext(patch("ui.recommendation_ui.rank_watchlist", return_value=rows))
         app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "dashboard.py")).run()
         next(b for b in app.button if b.label == "Try Atazeon’s example").click().run()
         app.button(key="nav_auto_awesome").click().run()
@@ -31,7 +51,7 @@ class NavigationTests(TestCase):
                 self.assertNotIn("Film 5", strip)
                 self.assertTrue(any("Random unwatched" in b.label for b in app.button))
                 self.assertEqual(next(c for c in app.selectbox if c.label == "Mood").value, "Comforting")
-        with patch("recommendation_ui.poster_limit", return_value=2):
+        with patch("ui.recommendation_ui.poster_limit", return_value=2):
             app.run()
             self.assertEqual(app.dataframe[0].value["Film"].tolist(), [f"Film {i}" for i in range(2, 7)])
             strip = next(h.value for h in app.get("html") if "poster-grid" in h.value and "Film 0" in h.value)
@@ -44,10 +64,10 @@ class NavigationTests(TestCase):
         results = {"movies": [{**movie(i, title), "reasons": ["Shared genre"]}
                               for i, title in enumerate(["First pick"] + [f"Pick {n}" for n in range(2, 12)], 1)], "notes": []}
         self.enterContext(patch.dict("os.environ", {"TMDB_API_KEY": "test"}))
-        self.enterContext(patch("recommendation_ui.tmdb_get", return_value={}))
-        engine = self.enterContext(patch("recommendation_ui.recommend", return_value=results))
-        self.enterContext(patch("diary_insights.tmdb_get", return_value={"results": []}))
-        details = self.enterContext(patch("diary_insights.favorite_details", return_value=favorites))
+        self.enterContext(patch("ui.recommendation_ui.tmdb_get", return_value={}))
+        engine = self.enterContext(patch("ui.recommendation_ui.recommend", return_value=results))
+        self.enterContext(patch("ui.diary_insights.tmdb_get", return_value={"results": []}))
+        details = self.enterContext(patch("ui.diary_insights.favorite_details", return_value=favorites))
         app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "dashboard.py")).run()
         next(b for b in app.button if b.label == "Try Atazeon’s example").click().run()
         self.assertFalse(app.exception)
@@ -64,8 +84,8 @@ class NavigationTests(TestCase):
         self.assertFalse(app.exception)
         self.assertEqual(sum(b.label == "Seen it" for b in app.button), 8)
         self.assertFalse(any(b.label == "More recommendations" for b in app.button))
-        self.enterContext(patch("movie_metadata.fetch_movie_metadata", return_value={"Actors": '{"1":"Alex"}', "Keywords": "[]"}))
-        self.enterContext(patch("world_cinema.tmdb_get", return_value={"results": []}))
+        self.enterContext(patch("core.movie_metadata.fetch_movie_metadata", return_value={"Actors": '{"1":"Alex"}', "Keywords": "[]"}))
+        self.enterContext(patch("ui.world_cinema.tmdb_get", return_value={"results": []}))
         app.button(key="nav_fingerprint").click().run()
         def control(key):
             return app.selectbox(key=key)
@@ -92,7 +112,7 @@ class NavigationTests(TestCase):
         next(b for b in app.sidebar.button if b.label == "Evolution").click().run()
         self.assertEqual([h.value for h in app.main.subheader][-3:], ["Taste over time", "Biggest rating differences with TMDB", "Hidden gems"])
         self.assertEqual(control("taste_period").value, "Quarter")
-        dates = pd.to_datetime(pd.read_csv(Path(__file__).resolve().parents[1] / "diary.csv")["Watched Date"])
+        dates = pd.to_datetime(pd.read_csv(Path(__file__).resolve().parents[1] / "data" / "diary.csv")["Watched Date"])
         for period, frequency in [("Month", "M"), ("Year", "Y"), ("Quarter", "Q")]:
             expected = dates.dt.to_period(frequency).nunique()
             control("taste_period").set_value(period).run()

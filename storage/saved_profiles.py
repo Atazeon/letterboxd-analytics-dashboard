@@ -14,9 +14,9 @@ import psycopg
 from psycopg_pool import ConnectionPool
 from psycopg.types.json import Jsonb
 
-from movie_metadata import apply_matches, flush_movies, MetadataError
-from prediction_tracking import MODEL, snapshot
-from diary_data import MAX_BYTES, export_files
+from core.movie_metadata import apply_matches, flush_movies, MetadataError
+from core.prediction_tracking import MODEL, snapshot
+from core.diary_data import MAX_BYTES, export_files
 
 
 def username_key(username):

@@ -2,7 +2,7 @@ import time
 import unittest
 from unittest.mock import Mock, patch
 
-from email_verification import Challenge, request_auth
+from storage.email_verification import Challenge, request_auth
 
 
 class VerificationTests(unittest.TestCase):
@@ -10,7 +10,7 @@ class VerificationTests(unittest.TestCase):
         self.action = ("save", "profile", "upload", None)
         self.code = Challenge(self.action, "user@example.org", time.monotonic())
 
-    @patch("email_verification.request_auth")
+    @patch("storage.email_verification.request_auth")
     def test_single_use_bound_to_action(self, auth):
         auth.return_value = {"token": "test", "user": {"emailVerified": True, "email": self.code.email}}
         with self.assertRaises(ValueError):
@@ -21,7 +21,7 @@ class VerificationTests(unittest.TestCase):
             self.code.verify(self.action, "000001")
         auth.assert_called_once()
 
-    @patch("email_verification.request_auth")
+    @patch("storage.email_verification.request_auth")
     def test_expiry_and_attempts(self, auth):
         auth.side_effect = ValueError("invalid")
         for _ in range(4):
@@ -34,31 +34,31 @@ class VerificationTests(unittest.TestCase):
             self.code.verify(self.action, "123456")
         self.assertEqual(auth.call_count, 3)
 
-    @patch("email_verification.request_auth")
+    @patch("storage.email_verification.request_auth")
     def test_wrong_or_unverified_address(self, auth):
         for email, verified in [("wrong@example.org", True), (self.code.email, False)]:
             auth.return_value = {"token": "test", "user": {"email": email, "emailVerified": verified}}
             with self.assertRaises(ValueError):
                 self.code.verify(self.action, "123456")
 
-    @patch("email_verification.request_auth")
+    @patch("storage.email_verification.request_auth")
     def test_missing_email(self, auth):
         with self.assertRaises(ValueError):
             Challenge.send(Mock(), self.action, "")
         auth.assert_not_called()
 
-    @patch("email_verification.requests.post")
+    @patch("storage.email_verification.requests.post")
     def test_unconfigured_deployments_cannot_send(self, post):
         for url, origin in [("", ""), ("https://auth.example.org", ""), ("", "https://app.example.org"),
                             ("http://auth.example.org", "https://app.example.org"),
                             ("https://auth.example.org", "https://app.example.org/path")]:
-            with patch("email_verification.setting", side_effect=[url, origin]):
+            with patch("storage.email_verification.setting", side_effect=[url, origin]):
                 with self.assertRaisesRegex(ValueError, "configured"):
                     Challenge.send(Mock(), self.action, self.code.email)
         post.assert_not_called()
 
-    @patch("email_verification.requests.post")
-    @patch("email_verification.setting", new={"NEON_AUTH_URL": "https://auth.example.org/base/",
+    @patch("storage.email_verification.requests.post")
+    @patch("storage.email_verification.setting", new={"NEON_AUTH_URL": "https://auth.example.org/base/",
                                               "APP_ORIGIN": "https://app.example.org/"}.get)
     def test_rate_limited(self, post):
         post.return_value.status_code = 429
@@ -80,9 +80,9 @@ class ProfileFlowTests(unittest.TestCase):
         self.version = datetime.now(timezone.utc)
         self.store.load.return_value = self.profile, self.version
         self.store.owner.return_value = "original@example.org"
-        self.enterContext(patch("saved_profile_ui.profile_store", return_value=self.store))
+        self.enterContext(patch("ui.saved_profile_ui.profile_store", return_value=self.store))
         self.enterContext(patch.dict("os.environ", {"TMDB_API_KEY": ""}))
-        self.auth = self.enterContext(patch("email_verification.request_auth", side_effect=self.provider))
+        self.auth = self.enterContext(patch("storage.email_verification.request_auth", side_effect=self.provider))
         self.app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "dashboard.py"), default_timeout=10)
 
     @staticmethod
@@ -157,7 +157,7 @@ class ProfileFlowTests(unittest.TestCase):
         self.fill("Verification code", "123456")
         self.app.session_state["recommendation_cache"] = {"old": True}
         self.app.session_state["browser_example"] = "credential"
-        with patch("saved_profile_ui.profile_memory", return_value={}) as memory:
+        with patch("ui.saved_profile_ui.profile_memory", return_value={}) as memory:
             self.click("Verify and delete profile")
         self.assertEqual(memory.call_args.kwargs["data"], {"action": "delete", "username": "example"})
         for key in ("diary_source", "browser_example", "recommendation_cache"):

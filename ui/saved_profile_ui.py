@@ -4,12 +4,12 @@ from datetime import date
 import psycopg
 import streamlit as st
 
-from app_settings import setting
-from email_verification import code_form, device_token, remember_browser, send_code
-from metadata_cache import MovieCache
-from movie_metadata import MATCHER_VERSION, title_key, use_movie_cache
-from recommendations import MODEL
-from saved_profiles import ProfileStore, export_timestamp, older_export_warning, username_key
+from core.app_settings import setting
+from storage.email_verification import code_form, device_token, remember_browser, send_code
+from storage.metadata_cache import MovieCache
+from core.movie_metadata import MATCHER_VERSION, title_key, use_movie_cache
+from core.recommendations import MODEL
+from storage.saved_profiles import ProfileStore, export_timestamp, older_export_warning, username_key
 
 
 profile_memory = st.components.v2.component(

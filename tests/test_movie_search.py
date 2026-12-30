@@ -4,9 +4,9 @@ from unittest.mock import Mock, patch
 
 from streamlit.testing.v1 import AppTest
 
-from movie_metadata import MetadataError, find_movie, rated_movie
-from movie_search import filmography, search_movies
-from recommendations import predict_rating, rank_watchlist, traits
+from core.movie_metadata import MetadataError, find_movie, rated_movie
+from ui.movie_search import filmography, search_movies
+from core.recommendations import predict_rating, rank_watchlist, traits
 from test_recommendations import movie
 
 
@@ -118,8 +118,8 @@ class MovieSearchTests(TestCase):
                 "movie/7": movie(7, "Choice"),
             }[path]
 
-        with patch("movie_search.tmdb_get", side_effect=get), patch("recommendation_ui.match_history", return_value={}), \
-                patch("recommendation_ui.tmdb_get", return_value={}), patch.dict("os.environ", {"TMDB_API_KEY": "test"}):
+        with patch("ui.movie_search.tmdb_get", side_effect=get), patch("ui.recommendation_ui.match_history", return_value={}), \
+                patch("ui.recommendation_ui.tmdb_get", return_value={}), patch.dict("os.environ", {"TMDB_API_KEY": "test"}):
             app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "dashboard.py")).run()
             next(b for b in app.button if b.label == "Try Atazeon’s example").click().run()
             app.button(key="nav_search").click().run()
@@ -145,8 +145,8 @@ class MovieSearchTests(TestCase):
             return films[int(path.split("/")[1]) - 1]
 
         history = {3: ("Another film", 5, traits(movie(3, "Another film")), None)}
-        with patch("movie_search.tmdb_get", side_effect=get), patch("recommendation_ui.match_history", return_value=history) as load, \
-                patch("recommendation_ui.tmdb_get", return_value={}), patch.dict("os.environ", {"TMDB_API_KEY": "test"}):
+        with patch("ui.movie_search.tmdb_get", side_effect=get), patch("ui.recommendation_ui.match_history", return_value=history) as load, \
+                patch("ui.recommendation_ui.tmdb_get", return_value={}), patch.dict("os.environ", {"TMDB_API_KEY": "test"}):
             app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "dashboard.py")).run()
             next(b for b in app.button if b.label == "Try Atazeon’s example").click().run()
             app.button(key="nav_search").click().run()
@@ -166,7 +166,7 @@ class MovieSearchTests(TestCase):
             next(b for b in app.button if b.label == "Find similar films").click().run()
             self.assertTrue(any(h.value == "Films like Dune (1984)" for h in app.subheader))
             self.assertFalse(any(c.label == "Allow rewatches" for c in app.checkbox))
-            with patch("recommendation_ui.recommend", return_value={"movies": [], "notes": []}) as picks:
+            with patch("ui.recommendation_ui.recommend", return_value={"movies": [], "notes": []}) as picks:
                 next(b for b in app.button if b.label == "Show similar films").click().run()
                 self.assertEqual(picks.call_args.kwargs["similar"], (2, "Dune (1984)"))
             load.assert_called_once()
@@ -212,13 +212,13 @@ class MovieSearchTests(TestCase):
 
     def test_watchlist_table_opens_directly_and_reuses_results(self):
         def render():
-            from recommendation_ui import render_watchlist_ranking
+            from ui.recommendation_ui import render_watchlist_ranking
             profile = {"rated": [], "watchlist": [{"title": "Dune", "year": 2021, "tmdb_id": 1}]}
             render_watchlist_ranking(profile, "viewer", "test")
 
         history = {3: ("Similar", 5, traits(movie(3, "Similar")), None)}
-        with patch("recommendation_ui.match_history", return_value=history), patch(
-            "recommendation_ui.tmdb_get", return_value=movie(1, "Dune", 2021)
+        with patch("ui.recommendation_ui.match_history", return_value=history), patch(
+            "ui.recommendation_ui.tmdb_get", return_value=movie(1, "Dune", 2021)
         ) as get:
             app = AppTest.from_function(render).run()
             self.assertFalse(app.toggle)

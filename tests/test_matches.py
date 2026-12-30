@@ -3,10 +3,10 @@ from unittest.mock import Mock, patch
 
 from streamlit.testing.v1 import AppTest
 
-import movie_metadata as tmdb
-from recommendation_ui import match_history
-from recommendations import watched_index, watched_movie
-from pairing import compare_ratings
+from core import movie_metadata as tmdb
+from ui.recommendation_ui import match_history
+from core.recommendations import watched_index, watched_movie
+from core.pairing import compare_ratings
 from test_recommendations import film, movie
 from test_upload import Upload, HEADER
 
@@ -53,15 +53,15 @@ class MatchTests(TestCase):
     def test_review_and_rewatch_counts(self):
         upload = Upload((HEADER + "A film,2000,4,2025-01-01\nA film,2000,5,2025-01-02\nOther,2001,4,2024-01-01\n").encode())
         self.enterContext(patch("streamlit.file_uploader", return_value=upload))
-        self.enterContext(patch("saved_profile_ui.profile_store", return_value=None))
+        self.enterContext(patch("ui.saved_profile_ui.profile_store", return_value=None))
         self.enterContext(patch.dict("os.environ", {"TMDB_API_KEY": "test"}))
         def details(name, year, key, movie_id=None):
             if name == "Other":
                 raise tmdb.MetadataError("Unavailable")
             return {"Runtime": 60 if not movie_id else 120, "Review": "" if movie_id else "Multiple candidates"}
-        self.enterContext(patch("movie_metadata.fetch_movie_metadata", side_effect=details))
+        self.enterContext(patch("core.movie_metadata.fetch_movie_metadata", side_effect=details))
         choice = movie(55, "A film")
-        self.enterContext(patch("match_review.tmdb_get", side_effect=lambda path, *args, **kw:
+        self.enterContext(patch("ui.match_review.tmdb_get", side_effect=lambda path, *args, **kw:
                                 {"results": [choice]} if path == "search/movie" else choice))
         app = AppTest.from_file("../dashboard.py", default_timeout=10).run()
         def click(label):
@@ -108,7 +108,7 @@ class MatchTests(TestCase):
         self.assertIn("series", tmdb.rated_movie("Echo", 2022, get)["review_reason"])
 
     def test_streaming_lookups_refresh_without_expiring_film_metadata(self):
-        with patch("movie_metadata.time.time", return_value=3600) as clock, patch(
+        with patch("core.movie_metadata.time.time", return_value=3600) as clock, patch(
             "requests.Session.get", return_value=Mock(status_code=200, json=lambda: {"results": []})
         ) as request:
             for hour in (1, 1, 2):

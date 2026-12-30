@@ -5,9 +5,9 @@ from unittest.mock import patch
 import pandas as pd
 from streamlit.testing.v1 import AppTest
 
-from diary_insights import anniversaries, rating_bias
-from pairing import group_highlights
-from recommendations import Prediction, upcoming_releases
+from ui.diary_insights import anniversaries, rating_bias
+from core.pairing import group_highlights
+from core.recommendations import Prediction, upcoming_releases
 from test_recommendations import film, movie
 
 
@@ -42,7 +42,7 @@ class HighlightTests(TestCase):
                 return {"parts": [movie(99, "Opener")]}
             return movies[int(path.split("/")[1])]
 
-        with patch("recommendations.predict_rating", side_effect=lambda m, h: Prediction(m["id"], [], 1)):
+        with patch("core.recommendations.predict_rating", side_effect=lambda m, h: Prediction(m["id"], [], 1)):
             rows = upcoming_releases(get, {}, [film("4", tmdb_id=4)], {5}, date(2029, 12, 1))
         self.assertEqual([m["id"] for m, _ in rows], [2, 1])
 

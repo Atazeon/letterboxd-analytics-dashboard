@@ -1,5 +1,5 @@
-from movie_metadata import title_key
-from recommendations import candidate_pools, predict_rating, rank_movies, watched_index, watched_movie
+from core.movie_metadata import title_key
+from core.recommendations import candidate_pools, predict_rating, rank_movies, watched_index, watched_movie
 
 
 def compatible(left, right):

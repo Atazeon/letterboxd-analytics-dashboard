@@ -1,6 +1,6 @@
 from PIL import Image, ImageDraw
 
-from presentation import DEFAULT_PALETTE, draw_line, png_bytes, story_canvas
+from ui.presentation import DEFAULT_PALETTE, draw_line, png_bytes, story_canvas
 
 
 def compatibility_card(names, score, count, favorites, story=False, palette=DEFAULT_PALETTE):

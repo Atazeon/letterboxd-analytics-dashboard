@@ -1,20 +1,39 @@
-from datetime import date
 import json
+from datetime import date
 from html import escape
 from random import choice
-from pathlib import Path
 
 import pandas as pd
 import pycountry
 import streamlit as st
 
-from movie_metadata import CANDIDATE_FIELDS, MetadataError, parallel_lookup, tmdb_get
-from movie_search import filmography, movie_label
-from presentation import loading_films, film_url, poster_grid, poster_limit, poster_tile, share_highlights, summary_cards, selected_palette
-from recommendation_feedback import read_feedback
-from recommendation_ui import lookup_button, lookup_failed, pool_cache, progress_reporter, render_movie_batches
-from recommendations import based_on_tv, recommend, watched_index, watched_movie
-
+from core.app_settings import DATA_DIR
+from core.movie_metadata import (
+    CANDIDATE_FIELDS,
+    MetadataError,
+    parallel_lookup,
+    tmdb_get,
+)
+from core.recommendations import based_on_tv, recommend, watched_index, watched_movie
+from ui.movie_search import filmography, movie_label
+from ui.presentation import (
+    film_url,
+    loading_films,
+    poster_grid,
+    poster_limit,
+    poster_tile,
+    selected_palette,
+    share_highlights,
+    summary_cards,
+)
+from ui.recommendation_feedback import read_feedback
+from ui.recommendation_ui import (
+    lookup_button,
+    lookup_failed,
+    pool_cache,
+    progress_reporter,
+    render_movie_batches,
+)
 
 COUNTRIES = {c.alpha_2: getattr(c, "common_name", c.name) for c in pycountry.countries}
 COUNTRIES.update(GB="United Kingdom", US="United States", KR="South Korea", TW="Taiwan", RU="Russia", XK="Kosovo")
@@ -76,7 +95,7 @@ def leaderboard(stats, label, by_rating, *, people_key=None, api_key=None):
 
 @st.cache_data
 def boundaries():
-    return json.loads(Path(__file__).with_name("data").joinpath("countries-110m.json").read_text())
+    return json.loads((DATA_DIR / "countries-110m.json").read_text())
 
 
 @st.cache_data(scope="session", max_entries=2, show_spinner=False)

@@ -4,8 +4,8 @@ import os
 import unittest
 from uuid import uuid4
 
-from migrate import migrate
-from saved_profiles import ProfileStore
+from scripts.migrate import migrate
+from storage.saved_profiles import ProfileStore
 
 
 @unittest.skipUnless(os.getenv("TEST_DATABASE_URL"), "Needs a test Postgres database")
@@ -41,13 +41,13 @@ class ProfileUpdateTests(unittest.TestCase):
     def test_rankings_survive_a_second_session(self):
         from unittest.mock import patch
         from streamlit.testing.v1 import AppTest
-        from franchise_tracker import build_series
+        from ui.franchise_tracker import build_series
 
         def render():
             import pandas as pd
             import streamlit as st
-            from recommendation_ui import render_watchlist_ranking
-            from franchise_tracker import load_franchises
+            from ui.recommendation_ui import render_watchlist_ranking
+            from ui.franchise_tracker import load_franchises
 
             profile = {"watched": [{"title": "First", "year": 2000}], "rated": [],
                        "watchlist": [{"title": "Next", "year": 2001}]}
@@ -61,9 +61,9 @@ class ProfileUpdateTests(unittest.TestCase):
         parts = [{"id": 1, "title": "First", "release_date": "2000-01-01"},
                  {"id": 2, "title": "Next", "release_date": "2001-01-01"}]
         series = build_series({"id": 3, "name": "Films", "parts": parts}, {1: (4, "")}, "2026-01-01")
-        with patch("saved_profile_ui.profile_store", return_value=self.store), \
-                patch("recommendation_ui.rank_watchlist", return_value=[row]) as rank, \
-                patch("franchise_tracker.franchise_progress", return_value=([series], 0)) as track:
+        with patch("ui.saved_profile_ui.profile_store", return_value=self.store), \
+                patch("ui.recommendation_ui.rank_watchlist", return_value=[row]) as rank, \
+                patch("ui.franchise_tracker.franchise_progress", return_value=([series], 0)) as track:
             for _ in range(2):
                 app = AppTest.from_function(render)
                 app.session_state["saved_version"] = (self.name, version)
@@ -140,7 +140,7 @@ class ProfileUpdateTests(unittest.TestCase):
         self.assertNotIn("tmdb_id", self.store.load(self.name)[0]["watched"][0])
 
     def test_cache_survives_restart_and_expires(self):
-        from metadata_cache import MovieCache
+        from storage.metadata_cache import MovieCache
         cache = MovieCache(self.store.connect)
         cache.queue(1, b"film")
         cache.queue(2, b"x" * 16385)
@@ -154,8 +154,8 @@ class ProfileUpdateTests(unittest.TestCase):
 
     def test_public_load_records_privately_and_verified_save_scores_once(self):
         from unittest.mock import Mock, patch
-        from prediction_audit import prospective
-        from prediction_tracking import MODEL
+        from scripts.prediction_audit import prospective
+        from core.prediction_tracking import MODEL
         from test_prediction_tracking import catalog, library
         from test_recommendations import film
         from datetime import datetime, timezone
@@ -166,7 +166,7 @@ class ProfileUpdateTests(unittest.TestCase):
         profile = library()
         first = self.store.save(self.name, profile, verified_email=self.email)
         get = Mock(side_effect=catalog)
-        with patch("prediction_tracking.datetime") as clock:
+        with patch("core.prediction_tracking.datetime") as clock:
             clock.now.return_value = datetime(2024, 1, 1, tzinfo=timezone.utc)
             public = self.store.load(self.name, get=get)
             drain()

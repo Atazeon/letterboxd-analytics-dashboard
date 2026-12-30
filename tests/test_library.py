@@ -5,8 +5,8 @@ from zipfile import ZipFile
 
 from streamlit.testing.v1 import AppTest
 
-from diary_data import film_library, read_export
-from export_profile import read_profile
+from core.diary_data import film_library, read_export
+from core.export_profile import read_profile
 from test_upload import HEADER, Upload
 
 
@@ -32,8 +32,8 @@ class LibraryTests(TestCase):
     def test_empty_diary_uses_full_profile_without_inventing_dates(self):
         details = {"Directors": '{"11":"Alice","22":"Bob"}' , "Runtime": 100, "Genres": "Drama", "TMDB_Rating": 7.5}
         with patch("streamlit.file_uploader", return_value=library_export()), \
-                patch("movie_metadata.fetch_movie_metadata", return_value=details) as fetch, \
-                patch("recommendation_ui.tmdb_get", return_value={}), \
+                patch("core.movie_metadata.fetch_movie_metadata", return_value=details) as fetch, \
+                patch("ui.recommendation_ui.tmdb_get", return_value={}), \
                 patch.dict("os.environ", {"TMDB_API_KEY": "test-key"}):
             app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "dashboard.py")).run()
             app.button[0].click().run()

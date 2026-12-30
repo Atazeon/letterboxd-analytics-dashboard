@@ -3,7 +3,7 @@ from datetime import date
 import pandas as pd
 import streamlit as st
 
-from diary_data import diary_films
+from core.diary_data import diary_films
 
 
 def wrapped_summary(diary, start, end):
@@ -60,6 +60,6 @@ def render_film_wrapped(diary, context, username=None, filtered=False):
         <span><b>{summary['viewings']:,}</b>Viewings</span>
         <span><b>{hours}</b>Hours watched</span></section></div>""")
     if st.button("Create a Story", width="stretch", key=f"story_{context}"):
-        from wrapped_story import story_preview
+        from ui.wrapped_story import story_preview
         entries = diary[diary["Watched Date"].between(pd.Timestamp(start), pd.Timestamp(end))]
         story_preview(entries, summary, f"{start:%b %d, %Y} – {end:%b %d, %Y}", username)

@@ -1,18 +1,18 @@
 """Offline rating comparisons. Run with --help for usage."""
 import argparse
+import os
 from collections import defaultdict
 from pathlib import Path
 from statistics import mean
-import os
 
 from dotenv import load_dotenv
 
-from diary_data import read_export
-from export_profile import read_profile
-from movie_metadata import tmdb_get
-from prediction_tracking import MODEL
-from recommendations import matched_films, predict_rating, rating_history
-from saved_profiles import ProfileStore
+from core.diary_data import read_export
+from core.export_profile import read_profile
+from core.movie_metadata import tmdb_get
+from core.prediction_tracking import MODEL
+from core.recommendations import matched_films, predict_rating, rating_history
+from storage.saved_profiles import ProfileStore
 
 
 def report(label, errors):

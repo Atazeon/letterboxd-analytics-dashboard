@@ -2,9 +2,9 @@ import re
 
 import streamlit as st
 
-from movie_metadata import MetadataError, matching_movies, tmdb_get
-from recommendation_ui import movie_card, prediction_history
-from recommendations import predict_rating, movie_age_rating, watched_index, watched_movie
+from core.movie_metadata import MetadataError, matching_movies, tmdb_get
+from ui.recommendation_ui import movie_card, prediction_history
+from core.recommendations import predict_rating, movie_age_rating, watched_index, watched_movie
 
 
 def search_movies(query, get):

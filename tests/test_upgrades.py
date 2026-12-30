@@ -7,20 +7,20 @@ import pandas as pd
 from PIL import Image
 from streamlit.testing.v1 import AppTest
 
-from compatibility_card import compatibility_card
-from diary_insights import taste_periods, taste_timeline
-from recommendations import confidence, random_watchlist_pick, rank_movies
+from ui.compatibility_card import compatibility_card
+from ui.diary_insights import taste_periods, taste_timeline
+from core.recommendations import confidence, random_watchlist_pick, rank_movies
 from test_recommendations import film, movie
 
 
 class UpgradeTests(TestCase):
     def test_compatibility_preview_and_download_share_username_choice(self):
         def render():
-            from pairing_ui import preview_compatibility
+            from ui.pairing_ui import preview_compatibility
             preview_compatibility(("alex", "sam"), 80, 10, [])
 
         with (
-            patch("pairing_ui.compatibility_card", side_effect=[b"anonymous", b"named"]) as draw,
+            patch("ui.pairing_ui.compatibility_card", side_effect=[b"anonymous", b"named"]) as draw,
             patch("streamlit.download_button") as download,
             patch("streamlit.delta_generator.DeltaGenerator.image") as preview,
         ):
@@ -99,7 +99,7 @@ class UpgradeTests(TestCase):
         self.assertEqual(len(taste_periods(frame, "M")), 3)
 
     def test_year_and_filters_survive_tab_changes(self):
-        self.enterContext(patch("recommendation_ui.tmdb_get", return_value={}))
+        self.enterContext(patch("ui.recommendation_ui.tmdb_get", return_value={}))
         app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "dashboard.py")).run()
         next(b for b in app.button if b.label == "Try Atazeon’s example").click().run()
         total = int(app.metric[0].value)

@@ -3,8 +3,8 @@ from unittest import TestCase
 
 import pandas as pd
 
-from diary_data import normalize_diary
-from film_wrapped import wrapped_summary
+from core.diary_data import normalize_diary
+from ui.film_wrapped import wrapped_summary
 
 
 class WrappedTests(TestCase):

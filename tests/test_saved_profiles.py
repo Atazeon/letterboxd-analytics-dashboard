@@ -3,7 +3,7 @@ import unittest
 from unittest.mock import MagicMock, patch
 from zipfile import ZipFile
 
-from saved_profiles import ProfileStore, export_account, export_username
+from storage.saved_profiles import ProfileStore, export_account, export_username
 
 
 class SavedProfileTests(unittest.TestCase):
@@ -17,8 +17,8 @@ class SavedProfileTests(unittest.TestCase):
             export_username(b"not a zip")
 
     def test_nested_export_uses_only_the_diary_folder(self):
-        from diary_data import read_export
-        from export_profile import read_profile
+        from core.diary_data import read_export
+        from core.export_profile import read_profile
 
         for folder in ("export/", "folder/export/", "export\\"):
             buffer = io.BytesIO()
@@ -93,7 +93,7 @@ class SavedProfileTests(unittest.TestCase):
         store.load.return_value = profile, old
         store.owner.return_value = "original@example.org"
         store.trusted.return_value = False
-        auth = self.enterContext(patch("email_verification.request_auth", side_effect=[
+        auth = self.enterContext(patch("storage.email_verification.request_auth", side_effect=[
             {"success": True}, {"token": "test", "user": {"email": "original@example.org", "emailVerified": True}},
         ]))
 
@@ -103,7 +103,7 @@ class SavedProfileTests(unittest.TestCase):
 
         store.save.side_effect = save
         self.enterContext(patch("streamlit.file_uploader", return_value=upload))
-        self.enterContext(patch("saved_profile_ui.profile_store", return_value=store))
+        self.enterContext(patch("ui.saved_profile_ui.profile_store", return_value=store))
         self.enterContext(patch.dict("os.environ", {"TMDB_API_KEY": ""}))
         app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "dashboard.py")).run()
         next(b for b in app.button if b.label == "Open diary").click().run()
@@ -134,7 +134,7 @@ class SavedProfileTests(unittest.TestCase):
             "diary": [{"Name": "Arrival", "Year": 2016, "Rating": 5, "Watched Date": "2026-01-01"}],
         }, datetime.now(timezone.utc))
         script = str(Path(__file__).resolve().parents[1] / "dashboard.py")
-        with patch("saved_profile_ui.profile_store", return_value=store), patch.dict("os.environ", {"TMDB_API_KEY": ""}), patch("dotenv.load_dotenv"):
+        with patch("ui.saved_profile_ui.profile_store", return_value=store), patch.dict("os.environ", {"TMDB_API_KEY": ""}), patch("dotenv.load_dotenv"):
             app = AppTest.from_file(script).run()
             app.text_input[0].set_value("example")
             app.button[0].click().run()
@@ -156,8 +156,8 @@ class SavedProfileTests(unittest.TestCase):
 
         store = MagicMock()
         store.load.return_value = ({"rated": [], "watched": [], "watchlist": []}, datetime.now(timezone.utc))
-        with patch("saved_profile_ui.profile_store", return_value=store), patch(
-            "saved_profile_ui.profile_memory", return_value={"username": "Alex"}
+        with patch("ui.saved_profile_ui.profile_store", return_value=store), patch(
+            "ui.saved_profile_ui.profile_memory", return_value={"username": "Alex"}
         ) as memory:
             app = AppTest.from_file("../dashboard.py").run()
             self.assertFalse(app.exception)
@@ -179,8 +179,8 @@ class SavedProfileTests(unittest.TestCase):
 
         store = MagicMock()
         store.load.side_effect = [None, psycopg.Error("private details")]
-        with patch("saved_profile_ui.profile_store", return_value=store), patch(
-            "saved_profile_ui.profile_memory", return_value={"username": "alex"}
+        with patch("ui.saved_profile_ui.profile_store", return_value=store), patch(
+            "ui.saved_profile_ui.profile_memory", return_value={"username": "alex"}
         ) as memory:
             for _ in range(2):
                 app = AppTest.from_file("../dashboard.py").run()

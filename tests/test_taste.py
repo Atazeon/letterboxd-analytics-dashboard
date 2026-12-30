@@ -2,9 +2,9 @@ import unittest
 from datetime import date
 from unittest.mock import patch
 
-from diary_insights import favorite_details, hidden_gems, preference_stats, group_counts, preference_groups, language_name
-from pairing import recommend_pair
-from recommendations import matches_mood, recommend
+from ui.diary_insights import favorite_details, hidden_gems, preference_stats, group_counts, preference_groups, language_name
+from core.pairing import recommend_pair
+from core.recommendations import matches_mood, recommend
 from test_recommendations import film, movie
 
 
@@ -17,7 +17,7 @@ class TasteTests(unittest.TestCase):
             info = movie(int(title), title, year)
             return {**info, "vote_count": votes[int(title)], "popularity": 2}
 
-        with patch("diary_insights.rated_movie", side_effect=details):
+        with patch("ui.diary_insights.rated_movie", side_effect=details):
             favorites = favorite_details(rated, "test")
         self.assertEqual([f["title"] for f in hidden_gems(favorites)], ["1", "2"])
 
@@ -61,7 +61,7 @@ class TasteTests(unittest.TestCase):
                         "recommendations": {"results": [films[8], films[9]]}}
             return films[int(path.split("/")[1])]
 
-        with patch("recommendations.rated_movie", side_effect=lambda title, *_: films[int(title)]):
+        with patch("core.recommendations.rated_movie", side_effect=lambda title, *_: films[int(title)]):
             result = recommend(profile, get, similar=(3, "Seed"), candidate_pool=True,
                                dismissed_ids={5}, allow_rewatches=True)
         ids = [m["id"] for m in result["movies"]]
@@ -107,7 +107,7 @@ class TasteTests(unittest.TestCase):
 
     def test_preferences_shrink_small_samples_and_skip_rare_genres(self):
         import pandas as pd
-        from diary_insights import favorites_by_category
+        from ui.diary_insights import favorites_by_category
 
         films = pd.DataFrame({
             "Rating": [5] * 2 + [4.5] * 3 + [4.25] * 20 + [1] * 20,
@@ -121,7 +121,7 @@ class TasteTests(unittest.TestCase):
 
     def test_rating_personality_uses_only_films_with_both_ratings(self):
         import pandas as pd
-        from diary_insights import rating_personality, compare_ratings
+        from ui.diary_insights import rating_personality, compare_ratings
 
         for rating, gap, label in [(4, 0.25, "Generous"), (3.5, -0.25, "Harsh"), (3.75, 0, "Close to average")]:
             films = pd.DataFrame({"Rating": [rating] * 10 + [5, None, 1],

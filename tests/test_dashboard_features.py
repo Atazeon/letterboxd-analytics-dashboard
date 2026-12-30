@@ -2,10 +2,10 @@ import unittest
 
 import pandas as pd
 
-from pairing import compare_ratings
-from recommendation_ui import watch_options
-from recommendations import rank_movies
-from saved_profiles import export_timestamp, older_export_warning
+from core.pairing import compare_ratings
+from ui.recommendation_ui import watch_options
+from core.recommendations import rank_movies
+from storage.saved_profiles import export_timestamp, older_export_warning
 from test_recommendations import film, movie
 
 

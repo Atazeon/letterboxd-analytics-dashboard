@@ -3,9 +3,9 @@ from unittest.mock import patch
 
 import pandas as pd
 
-from recommendations import recommend
+from core.recommendations import recommend
 from test_recommendations import film, movie
-from world_cinema import leaderboard, rankings
+from ui.world_cinema import leaderboard, rankings
 
 
 class WorldTests(TestCase):
@@ -27,7 +27,7 @@ class WorldTests(TestCase):
         self.assertEqual(actors.loc["3", "Films"], 4)
         self.assertEqual(actors.loc["3", "Average"], 4)
         for stats, key in [(countries, "CA"), (directors, "1"), (actors, "3")]:
-            with patch("world_cinema.st.dataframe") as table:
+            with patch("ui.world_cinema.st.dataframe") as table:
                 leaderboard(stats, "Name", True)
                 self.assertEqual(list(table.call_args.args[0].index), [key])
 
@@ -50,7 +50,7 @@ class WorldTests(TestCase):
         self.assertEqual({m["id"] for m in picks["movies"]}, {3, 5})
 
     def test_country_search_can_show_a_single_unfamiliar_film_without_ratings(self):
-        from recommendations import recommendation_batch
+        from core.recommendations import recommendation_batch
         item = dict(movie(9, "Independent film"), origin_country=["SN"], vote_count=2)
 
         def get(path, **params):
@@ -71,10 +71,10 @@ class WorldTests(TestCase):
 
         def render():
             import pandas as pd
-            from world_cinema import country_picker
+            from ui.world_cinema import country_picker
             country_picker(pd.DataFrame(index=["JP"]), {"watched": [], "rated": []}, "test", "key", "test")
 
-        with patch("world_cinema.recommend", return_value={"movies": [], "notes": ["No matches"]}) as search:
+        with patch("ui.world_cinema.recommend", return_value={"movies": [], "notes": ["No matches"]}) as search:
             app = AppTest.from_function(render).run()
             self.assertFalse(app.exception)
             self.assertIn("Japan", app.selectbox[0].options)
@@ -87,8 +87,8 @@ class WorldTests(TestCase):
             self.assertEqual(search.call_count, 2)
 
     def test_popular_films_fill_gaps_after_personal_matches(self):
-        from recommendations import recommendation_batch
-        from recommendation_ui import movie_card
+        from core.recommendations import recommendation_batch
+        from ui.recommendation_ui import movie_card
         rated = film("Favorite")
         profile = {"watched": [rated], "rated": [rated], "watchlist": []}
         items = [movie(1, "Favorite"), movie(2, "Match")]

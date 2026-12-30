@@ -1,19 +1,45 @@
 from collections import defaultdict
 from html import escape
-from pathlib import Path
 from time import monotonic
 
 import pandas as pd
 import psycopg
 import streamlit as st
 
-from compatibility_card import compatibility_card
-from presentation import film_url, poster_grid, poster_limit, poster_tile, selected_palette, share_highlights
-from movie_metadata import rated_movie, tmdb_get, MetadataError, RATED_FIELDS, find_movie, parallel_lookup
-from pairing import group_highlights, compare_ratings, recommend_pair, shared_unwatched
-from recommendation_ui import discovery_filters, lookup_button, lookup_failed, pool_cache, progress_reporter, render_movie_batches
-from saved_profile_ui import profile_store, render_profile_summary
-from saved_profiles import username_key
+from core.app_settings import DATA_DIR
+from core.movie_metadata import (
+    RATED_FIELDS,
+    MetadataError,
+    find_movie,
+    parallel_lookup,
+    rated_movie,
+    tmdb_get,
+)
+from core.pairing import (
+    compare_ratings,
+    group_highlights,
+    recommend_pair,
+    shared_unwatched,
+)
+from storage.saved_profiles import username_key
+from ui.compatibility_card import compatibility_card
+from ui.presentation import (
+    film_url,
+    poster_grid,
+    poster_limit,
+    poster_tile,
+    selected_palette,
+    share_highlights,
+)
+from ui.recommendation_ui import (
+    discovery_filters,
+    lookup_button,
+    lookup_failed,
+    pool_cache,
+    progress_reporter,
+    render_movie_batches,
+)
+from ui.saved_profile_ui import profile_store, render_profile_summary
 
 
 def render_compatibility(profiles, names):
@@ -84,7 +110,7 @@ def render_genres(profiles, names, api_key, known):
         return tmdb_get(path, api_key, **params)
 
     if not known:
-        example = pd.read_csv(Path(__file__).with_name("final_enriched_diary.csv"), usecols=["Name", "Year", "Genres"])
+        example = pd.read_csv(DATA_DIR / DATA_DIR / "final_enriched_diary.csv", usecols=["Name", "Year", "Genres"])
         known.update({(row.Name, row.Year): row.Genres.split(", ") for row in example.dropna().itertuples()})
 
     films = {(f["title"], f["year"], f["tmdb_id"]) if f.get("tmdb_id") else (f["title"], f["year"])

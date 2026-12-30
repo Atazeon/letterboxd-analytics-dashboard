@@ -5,10 +5,10 @@ from unittest.mock import patch
 from PIL import Image, ImageColor
 from streamlit.testing.v1 import AppTest
 
-from franchise_tracker import build_series, franchise_progress, series_card, sort_series
-from compatibility_card import compatibility_card
-from presentation import PALETTES
-from wrapped_story import personality_png, story_png
+from ui.franchise_tracker import build_series, franchise_progress, series_card, sort_series
+from ui.compatibility_card import compatibility_card
+from ui.presentation import PALETTES
+from ui.wrapped_story import personality_png, story_png
 
 
 class SocialTests(TestCase):
@@ -43,7 +43,7 @@ class SocialTests(TestCase):
             png = personality_png("The Explorer", {"Genre": ("Drama", 4, 10)}, picks,
                                   [("Friendship", 4, 10, [])], handle, palette)
             return Image.open(BytesIO(png))
-        with patch("wrapped_story.poster", return_value=Image.new("RGB", (262, 393), "red")):
+        with patch("ui.wrapped_story.poster", return_value=Image.new("RGB", (262, 393), "red")):
             anonymous, named = render(""), render("@viewer")
         self.assertEqual(named.size, (1080, 1080))
         self.assertEqual(named.getpixel((0, 0)), ImageColor.getrgb(palette.background))
@@ -92,7 +92,7 @@ class SocialTests(TestCase):
             return {"id": year - 2020, "belongs_to_collection": {"id": 10},
                     "review_reason": "Multiple candidates" if year == 2021 else ""}
 
-        with patch("franchise_tracker.rated_movie", side_effect=resolve):
+        with patch("ui.franchise_tracker.rated_movie", side_effect=resolve):
             rows, missing = franchise_progress({"watched": films, "rated": []},
                                                lambda path: self.collection(), "2022-12-01", {})
         self.assertEqual((missing, rows[0].remaining), (0, 0))
@@ -119,13 +119,13 @@ class SocialTests(TestCase):
             self.assertIs(sort_series([first, second], order)[0], expected)
 
     def test_story_dialog_and_series_controls(self):
-        self.enterContext(patch("wrapped_story.poster", return_value=None))
-        self.enterContext(patch("diary_insights.favorite_details", return_value=[]))
+        self.enterContext(patch("ui.wrapped_story.poster", return_value=None))
+        self.enterContext(patch("ui.diary_insights.favorite_details", return_value=[]))
         self.enterContext(patch.dict("os.environ", {"TMDB_API_KEY": "test"}))
         first = build_series(self.collection(), {1: (4, "")}, "2022-12-01")
         complete = build_series(self.collection(20), {1: (4, ""), 2: (5, "")}, "2022-12-01")
         complete.name = "Complete"
-        track = self.enterContext(patch("franchise_tracker.franchise_progress", return_value=([first, complete], 0)))
+        track = self.enterContext(patch("ui.franchise_tracker.franchise_progress", return_value=([first, complete], 0)))
         app = AppTest.from_file("../dashboard.py", default_timeout=10).run()
 
         def click(label):
@@ -142,7 +142,7 @@ class SocialTests(TestCase):
         click("Create a Story")
         self.assertTrue(app.get("download_button"))
         self.assertFalse(app.checkbox(key="story_username_Atazeon").value)
-        self.enterContext(patch("recommendation_ui.tmdb_get", return_value={}))
+        self.enterContext(patch("ui.recommendation_ui.tmdb_get", return_value={}))
         app.button(key="nav_auto_awesome").click().run()
         track.assert_not_called()
         app.button(key="nav_collections").click().run()

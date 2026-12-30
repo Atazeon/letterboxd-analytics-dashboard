@@ -5,7 +5,7 @@ from zipfile import BadZipFile, ZipFile
 
 import pandas as pd
 
-from movie_metadata import title_key
+from core.movie_metadata import title_key
 
 MAX_ROWS = 100_000
 MAX_BYTES = 20 * 1024 * 1024

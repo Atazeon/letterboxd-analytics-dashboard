@@ -1,0 +1,39 @@
+import streamlit as st
+
+from ui.diary_insights import (
+    cached_breakdown,
+    render_cinema_personality,
+    render_evolution,
+    render_taste,
+)
+from ui.library import library_state, load_details
+from ui.world_cinema import render_people, render_world_cinema
+
+FIELDS = {
+    "Preferences": ["Genres", "Runtime", "Language", "Poster_URL"],
+    "Personality": ["Genres", "Runtime", "Poster_URL", "TMDB_Rating", "Countries", "Directors", "Keywords"],
+    "World Cinema": ["Countries", "Poster_URL"],
+    "Evolution": ["Poster_URL", "TMDB_Rating", "Genres", "Directors"],
+}
+
+
+def render_taste_page(page, df, profile, matches, context, api_key, feedback_key, handle):
+    state = library_state(df, profile, matches, context)
+    if page == "People":
+        role = st.selectbox("Credits", ["Directors", "Actors"], key="taste_role", width=160)
+        required = [role]
+    else:
+        required = FIELDS[page]
+    films = load_details(state, matches, api_key, required)
+    if page in ("Preferences", "Personality"):
+        preferences = cached_breakdown(films[["Rating", "Genres", "Year", "Runtime", "Language"]])
+    if page == "Personality":
+        render_cinema_personality(films, profile, api_key, feedback_key, handle, preferences)
+    elif page == "Preferences":
+        render_taste(films, preferences)
+    elif page == "World Cinema":
+        render_world_cinema(films, profile, context, api_key, feedback_key)
+    elif page == "People":
+        render_people(films, profile, api_key, role)
+    elif page == "Evolution":
+        render_evolution(diary=state["entries"], films=films, profile=profile, context=context, api_key=api_key)

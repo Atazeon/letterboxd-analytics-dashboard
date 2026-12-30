@@ -2,8 +2,8 @@ from unittest import TestCase
 
 import pandas as pd
 
-from diary_data import film_library
-from viewing_milestones import viewing_milestones
+from core.diary_data import film_library
+from ui.viewing_milestones import viewing_milestones
 
 
 class MilestoneTests(TestCase):

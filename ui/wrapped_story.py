@@ -5,7 +5,7 @@ import re
 import pandas as pd
 import requests
 import streamlit as st
-from presentation import DEFAULT_PALETTE, draw_line, png_bytes, selected_palette, story_canvas
+from ui.presentation import DEFAULT_PALETTE, draw_line, png_bytes, selected_palette, story_canvas
 from PIL import Image, ImageDraw, ImageOps
 
 

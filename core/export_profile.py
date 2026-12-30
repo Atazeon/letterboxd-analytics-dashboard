@@ -3,8 +3,8 @@ from zipfile import BadZipFile, ZipFile
 
 import pandas as pd
 
-from diary_data import MAX_BYTES, MAX_ROWS, check_rows, export_files
-from movie_metadata import title_key
+from core.diary_data import MAX_BYTES, MAX_ROWS, check_rows, export_files
+from core.movie_metadata import title_key
 
 
 MAX_FILMS = 25_000

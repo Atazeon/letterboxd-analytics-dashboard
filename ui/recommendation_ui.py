@@ -7,12 +7,12 @@ from cachetools import TTLCache
 import requests
 import streamlit as st
 
-from movie_metadata import MetadataError, parallel_lookup, title_key, tmdb_get
-from recommendation_feedback import clear_feedback, record_feedback
-from recommendations import upcoming_releases, AGE_RATINGS, MOODS, confidence, matched_films, predict_rating, rank_watchlist, rating_history, matches_mood, movie_age_rating, random_watchlist_pick, franchise_note, recommend, recommendation_batch, watched_index
-from presentation import loading_films, film_url, poster_grid, poster_limit, poster_html, poster_tile
-from streaming_preferences import remember_streaming
-from saved_profile_ui import saved_result
+from core.movie_metadata import MetadataError, parallel_lookup, title_key, tmdb_get
+from ui.recommendation_feedback import clear_feedback, record_feedback
+from core.recommendations import upcoming_releases, AGE_RATINGS, MOODS, confidence, matched_films, predict_rating, rank_watchlist, rating_history, matches_mood, movie_age_rating, random_watchlist_pick, franchise_note, recommend, recommendation_batch, watched_index
+from ui.presentation import loading_films, film_url, poster_grid, poster_limit, poster_html, poster_tile
+from ui.streaming_preferences import remember_streaming
+from ui.saved_profile_ui import saved_result
 
 
 def region_from_location(location, names):

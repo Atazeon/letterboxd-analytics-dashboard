@@ -3,14 +3,14 @@ from unittest.mock import patch
 
 import pandas as pd
 
-from diary_insights import calendar_html, movie_records, rating_gaps, render_gaps, render_gems, render_top_weekday, favorite_themes, viewing_chart
-from pairing_ui import genre_averages, render_genres
-from saved_profile_ui import profile_changes
+from ui.diary_insights import calendar_html, movie_records, rating_gaps, render_gaps, render_gems, render_top_weekday, favorite_themes, viewing_chart
+from ui.pairing_ui import genre_averages, render_genres
+from ui.saved_profile_ui import profile_changes
 from test_recommendations import film
 
 
 class InsightTests(unittest.TestCase):
-    @patch("diary_insights.st.html")
+    @patch("ui.diary_insights.st.html")
     def test_poster_stats_preserve_ratings_and_escape_titles(self, html):
         render_gaps(pd.DataFrame([dict(Name="A & B", Year=2001, Rating=3, Average=4.25, Gap=-1.25)]))
         card = html.call_args.args[0]
@@ -18,19 +18,19 @@ class InsightTests(unittest.TestCase):
             self.assertIn(value, card)
         film = dict(title="<Film>", year=2001, id=2, popularity=1, rating=4.5,
                     release_date="2001-10-01", votes=1, poster="/movie.jpg")
-        with patch("diary_insights.tmdb_get", return_value={"results": []}):
+        with patch("ui.diary_insights.tmdb_get", return_value={"results": []}):
             render_gems([film], "test")
         card = html.call_args.args[0]
         for value in ("&lt;Film&gt; (2001)", "4.5 ★", "1 TMDB vote", "w342/movie.jpg"):
             self.assertIn(value, card)
 
-    @patch("diary_insights.st.html")
+    @patch("ui.diary_insights.st.html")
     def test_ranked_grids_keep_the_six_best_candidates_for_mobile(self, html):
         render_gaps(pd.DataFrame([dict(Name=f"Gap {i}", Year=2000, Rating=4, Average=4-i/2, Gap=i/2)
                                   for i in range(1, 9)]))
         gems = [dict(title=f"Gem {i}", year=2000, id=i, popularity=1, rating=5,
                      release_date="2000-01-01", votes=i) for i in range(8, 0, -1)]
-        with patch("diary_insights.tmdb_get", return_value={"results": []}):
+        with patch("ui.diary_insights.tmdb_get", return_value={"results": []}):
             render_gems(gems, "test")
         for call, sixth, seventh in zip(html.call_args_list, ("Gap 3", "Gem 6"), ("Gap 2", "Gem 7")):
             grid = call.args[0]
@@ -39,7 +39,7 @@ class InsightTests(unittest.TestCase):
             self.assertIn(sixth, grid)
             self.assertNotIn(seventh, grid)
 
-    @patch("diary_insights.st.html")
+    @patch("ui.diary_insights.st.html")
     def test_weekday_card_highlights_top_days_and_ignores_missing_dates(self, html):
         diary = pd.DataFrame({"Watched Date": pd.to_datetime(["2026-01-05", "2026-01-06", None, "2026-01-12"])})
         render_top_weekday(diary)
@@ -82,8 +82,8 @@ class InsightTests(unittest.TestCase):
             "Watched Date": pd.date_range("2024-01-01", periods=6),
             "Rating": [1, 5, None, 2, 4, 5], "TMDB_Rating": [8, 8, 8, 9, 0, None],
         })
-        from diary_insights import compare_ratings
-        from diary_data import diary_films
+        from ui.diary_insights import compare_ratings
+        from core.diary_data import diary_films
         gaps = rating_gaps(compare_ratings(diary_films(frame)))
         self.assertEqual(gaps["Name"].tolist(), ["B", "A"])
         self.assertEqual(gaps["Gap"].tolist(), [-2.5, 1])
@@ -99,7 +99,7 @@ class InsightTests(unittest.TestCase):
         self.assertIn('<summary aria-label="February 29 · &lt;A&gt;, &lt;A&gt;">29</summary>', html)
         self.assertIn("2 entries over 1 day", html)
 
-    @patch("diary_insights.st.vega_lite_chart")
+    @patch("ui.diary_insights.st.vega_lite_chart")
     def test_chart_keeps_dense_months_without_crowding_labels(self, chart):
         for months, layers in [(1, 2), (36, 1)]:
             viewing_chart(pd.Series(range(1, months + 1)), "Month")
@@ -113,9 +113,9 @@ class InsightTests(unittest.TestCase):
                                        lambda title, year: genres.get(title))
         self.assertEqual(data, {"Drama": (3.5, 2), "Comedy": (5, 1)})
 
-    @patch("pairing_ui.st")
-    @patch("pairing_ui.tmdb_get", return_value={"genres": [{"id": 1, "name": "Drama"}]})
-    @patch("pairing_ui.find_movie", return_value={"genre_ids": [1]})
+    @patch("ui.pairing_ui.st")
+    @patch("ui.pairing_ui.tmdb_get", return_value={"genres": [{"id": 1, "name": "Drama"}]})
+    @patch("ui.pairing_ui.find_movie", return_value={"genre_ids": [1]})
     def test_genres_include_every_rating_and_reuse_shared_lookups(self, find, get, ui):
         profiles = [{"rated": [film(str(i)) for i in range(45)]}, {"rated": [film("44")]}]
         known = {(str(i), 2000): ["Drama"] for i in range(44)}
@@ -142,7 +142,7 @@ class PersonalityTests(unittest.TestCase):
         })
 
     def test_balanced_profile_and_sparse_metadata(self):
-        from diary_insights import favorites_by_category, compare_ratings, personality_profile
+        from ui.diary_insights import favorites_by_category, compare_ratings, personality_profile
         for films in (self.films, self.films.assign(Genres=None, Directors=None, Countries=None,
                                                   Votes=None, TMDB_Rating=None, Runtime=None, Year=None)):
             identity, axes = personality_profile(films, compare_ratings(films))
@@ -151,7 +151,7 @@ class PersonalityTests(unittest.TestCase):
             self.assertEqual(len(favorites_by_category(films)), 3 if films.Year.notna().any() else 0)
 
     def test_unrated_views_count_for_director_and_era(self):
-        from diary_insights import compare_ratings, personality_profile
+        from ui.diary_insights import compare_ratings, personality_profile
         self.films.loc[:5, ["Rating", "Directors"]] = [None, '{"1":"Director A"}']
         identity, axes = personality_profile(self.films, compare_ratings(self.films))
         self.assertEqual(identity[0], "The Auteur Fan")
@@ -159,7 +159,7 @@ class PersonalityTests(unittest.TestCase):
         self.assertEqual(len(axes), 5)
 
     def test_grouped_themes_and_distinct_posters(self):
-        from diary_insights import compare_ratings, favorites_by_category, signature_films
+        from ui.diary_insights import compare_ratings, favorites_by_category, signature_films
         self.films.loc[[1, 3, 5], "Keywords"] = ['["time travel"]', '["time loop"]', '["time machine"]']
         self.films.loc[[1, 3], "Collection"] = 100
         self.films.loc[[7, 9], "Collection"] = 200

@@ -1,9 +1,9 @@
 import unittest
 from unittest.mock import Mock, patch
 
-from movie_metadata import fetch_movie_metadata, tmdb_get
-from pairing import recommend_pair
-from recommendations import rank_movies, recommend
+from core.movie_metadata import fetch_movie_metadata, tmdb_get
+from core.pairing import recommend_pair
+from core.recommendations import rank_movies, recommend
 from test_recommendations import film, movie
 
 
@@ -30,7 +30,7 @@ class FullHistoryTests(unittest.TestCase):
         self.assertTrue({99, 100} <= {item["id"] for item in result["movies"]})
         only = recommend(self.profile, self.get, watchlist_only=True)
         self.assertIn(99, [item["id"] for item in only["movies"]])
-        with patch("pairing.rank_movies", wraps=rank_movies) as rank:
+        with patch("core.pairing.rank_movies", wraps=rank_movies) as rank:
             recommend_pair(("one", "two"), [self.profile, self.profile], self.get)
             self.assertEqual(rank.call_count, 2)
             for call in rank.call_args_list:
@@ -47,7 +47,7 @@ class FullHistoryTests(unittest.TestCase):
         def get(path, **params):
             return tmdb_get(path, "history-cache-test", **params)
 
-        with patch("movie_metadata.requests.Session.get", side_effect=request) as requests:
+        with patch("core.movie_metadata.requests.Session.get", side_effect=request) as requests:
             for entry in self.ratings:
                 fetch_movie_metadata(entry["title"], entry["year"], "history-cache-test")
             self.assertEqual(requests.call_count, 50)

@@ -2,8 +2,8 @@ from datetime import datetime, timezone
 from unittest import TestCase
 from unittest.mock import patch
 
-from prediction_audit import compare, report, splits
-from prediction_tracking import MODEL, snapshot
+from scripts.prediction_audit import compare, report, splits
+from core.prediction_tracking import MODEL, snapshot
 from test_recommendations import film, movie
 
 
@@ -38,14 +38,14 @@ class PredictionTests(TestCase):
         matched = {i: (film(str(i), date=f"2025-01-{min(i, 4):02}"), movie(i, str(i))) for i in range(1, 6)}
         earlier, newer = splits(matched)
         self.assertEqual(set(newer), {4, 5})
-        from recommendations import predict_rating
+        from core.recommendations import predict_rating
 
         def check(target, history):
             self.assertNotIn(target["id"], history)
             self.assertTrue(set(history).issubset({1, 2, 3}))
             return predict_rating(target, history)
 
-        with patch("prediction_audit.predict_rating", side_effect=check):
+        with patch("scripts.prediction_audit.predict_rating", side_effect=check):
             for targets in (earlier, newer):
                 results = compare(earlier, targets)
                 self.assertTrue(all(len(values) == len(targets) for values in results.values()))
