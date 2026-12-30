@@ -6,7 +6,7 @@ from statistics import mean
 import streamlit as st
 
 from movie_metadata import CANDIDATE_FIELDS, MetadataError, film_key, parallel_lookup, rated_movie, tmdb_get
-from presentation import film_url, poster_grid, poster_html, poster_tile, summary_cards
+from presentation import loading_films, film_url, poster_grid, poster_html, poster_tile, summary_cards
 from saved_profile_ui import saved_result
 from recommendation_feedback import read_feedback, record_feedback
 from recommendation_ui import watch_options
@@ -127,7 +127,7 @@ def load_franchises(profile, context, api_key, diary):
             for title, year, day in diary[["Name", "Year", "Watched Date"]].dropna().itertuples(index=False, name=None):
                 key = film_key(title, int(year))
                 dates[key] = max(dates.get(key, ""), day.date().isoformat())
-            with st.spinner("Finding your franchises…"):
+            with loading_films("Finding your franchises…"):
                 rows, missing = franchise_progress(profile, lambda path, **kw: tmdb_get(path, api_key, **kw), today, dates)
             if not missing:
                 saved_result("franchises", [asdict(row) for row in rows])
@@ -137,7 +137,7 @@ def load_franchises(profile, context, api_key, diary):
         st.caption("Some films couldn’t be matched. Progress may be incomplete.")
         st.button("Retry franchise lookup", on_click=st.session_state.pop, args=("franchise_progress", None))
     if not rows:
-        st.info("No series with multiple released films found.")
+        st.info("Franchises appear here once you’ve watched a film in a series with at least two releases.")
     return rows
 
 
@@ -202,7 +202,6 @@ def series_card(row, show_next, region, api_key):
 
 
 def render_franchises(profile, context, api_key, profile_key, diary):
-    st.subheader("Franchise tracker", anchor=False)
     rows = load_franchises(profile, context, api_key, diary)
     if not rows:
         return
@@ -225,7 +224,7 @@ def render_franchises(profile, context, api_key, profile_key, diary):
                                   required=True,
                                   label_visibility="collapsed", width="stretch", key=status_key)
     if not groups[status]:
-        st.caption("No franchises in this group.")
+        st.caption("No franchises here yet. Choose another status to see your series.")
         return
     sorts = SORTS if status == "In progress" else SORTS[2:]
     order = st.selectbox("Sort by", sorts, key=f"series_sort_{context}_{status}", width=240)

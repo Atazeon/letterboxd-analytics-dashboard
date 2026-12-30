@@ -10,7 +10,7 @@ import streamlit as st
 
 from movie_metadata import CANDIDATE_FIELDS, MetadataError, parallel_lookup, tmdb_get
 from movie_search import filmography, movie_label
-from presentation import film_url, poster_grid, poster_limit, poster_tile, share_highlights, summary_cards, selected_palette
+from presentation import loading_films, film_url, poster_grid, poster_limit, poster_tile, share_highlights, summary_cards, selected_palette
 from recommendation_feedback import read_feedback
 from recommendation_ui import lookup_button, lookup_failed, pool_cache, progress_reporter, render_movie_batches
 from recommendations import based_on_tv, recommend, watched_index, watched_movie
@@ -46,7 +46,7 @@ def cached_rankings(films, column):
 def leaderboard(stats, label, by_rating, *, people_key=None, api_key=None):
     ranked = stats[stats.Rated >= 3] if by_rating else stats
     if ranked.empty:
-        st.caption("No qualifying credits yet.")
+        st.info("Average rating requires three ratings per entry. Try Films watched." if by_rating else "No matching films for this selection.")
         return ranked
     order = ["Average", "Rated", "Name"] if by_rating else ["Films", "Rated", "Name"]
     ranked = ranked.sort_values(order, ascending=[False, False, True])
@@ -170,8 +170,8 @@ def country_picker(countries, profile, context, api_key, feedback_key, films=Non
 
 def render_world_cinema(films, profile, context, api_key, feedback_key):
     if films.empty:
+        st.info("Add watched films to your export to see the countries you’ve explored.")
         return
-    st.subheader("World cinema", anchor=False)
     countries = cached_rankings(films, "Countries")
     if not countries.empty:
         most = countries.sort_values(["Films", "Rated"], ascending=False).iloc[0]
@@ -324,7 +324,7 @@ def show_blind_spots(films, profile, api_key, feedback_key):
     dismissed = read_feedback(feedback_key)
     genres = films["Genres"].dropna().astype(str).str.split(", ").explode()
     try:
-        with st.spinner("Checking classic films…"):
+        with loading_films("Checking classic films…"):
             picks = classic_picks(profile["watched"], set(cached_rankings(films, "Directors").index),
                                   dismissed, set(genres), api_key)
     except MetadataError:

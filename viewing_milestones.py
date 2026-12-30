@@ -101,7 +101,7 @@ def render_challenges(diary, period):
     if dates.empty:
         return
     year = dates.dt.year.max() if period == "All time" else int(period)
-    st.markdown(f"**{year} film challenges**")
+    st.subheader(f"{year} film challenges", anchor=False)
     cards = []
     for title, count, target in challenges(diary, year):
         status = f"{count} · Goal of {target} reached" if count >= target else f"{count} of {target}"

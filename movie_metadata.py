@@ -108,7 +108,7 @@ def _cached_response(path, api_key, hour, **params):
                         raise MetadataError("TMDB is busy. Try the missing films again later.")
                     continue
             if response.status_code in (401, 403):
-                raise MetadataError("Movie details are temporarily unavailable because the app's TMDB key needs attention.")
+                raise MetadataError("Film details are temporarily unavailable because the app's TMDB key needs attention.")
             if response.status_code == 404:
                 raise MovieNotFound("This title is no longer available on TMDB.")
             response.raise_for_status()
@@ -129,7 +129,7 @@ def _cached_response(path, api_key, hour, **params):
             return payload
         except (requests.RequestException, ValueError):
             if attempt == 2:
-                raise MetadataError("TMDB isn't responding right now. Your diary is still available; retry movie details in a moment.") from None
+                raise MetadataError("TMDB isn't responding right now. Your diary is still available; retry film details in a moment.") from None
             time.sleep(2 ** attempt)
 
 

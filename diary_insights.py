@@ -10,7 +10,7 @@ import streamlit as st
 
 from wrapped_story import personality_preview
 from world_cinema import show_blind_spots, favorite_posters, rated_tile
-from presentation import film_url, poster_grid, poster_tile, summary_cards
+from presentation import loading_films, film_url, poster_grid, poster_tile, summary_cards
 from movie_metadata import film_key, title_key, MetadataError, parallel_lookup, rated_movie, tmdb_get
 
 
@@ -46,7 +46,7 @@ def rating_personality(rated):
 def render_gaps(frame):
     films = rating_gaps(frame)
     if films.empty:
-        st.caption("No rating differences to show yet.")
+        st.info("No rating differences found among films with a TMDB score.")
         return
     cards = []
     for film in films.itertuples():
@@ -160,7 +160,7 @@ def render_favorites(films):
     st.subheader("Five-star favorites", anchor=False)
     favorites = films[films["Rating"].eq(5)]
     if favorites.empty:
-        st.caption("No five-star films yet.")
+        st.info("Films you rate five stars will appear here.")
     else:
         cards = [poster_card(row.Name, row.Year, row.Poster_URL, link=row.Film_URL) for row in favorites.itertuples()]
         st.html(poster_grid(cards))
@@ -171,7 +171,7 @@ def render_most_watched(diary):
     grouped = diary.groupby([diary["Name"].map(title_key), "Year"], dropna=False)
     most = grouped.size().max()
     if most < 2:
-        st.caption("Films you’ve logged at least twice will appear here.")
+        st.info("Log a film twice to see your most watched films and rating history.")
         return
     cards = []
     for (_, year), entries in grouped:
@@ -368,7 +368,7 @@ def render_gems(favorites, api_key):
         return
     gems = hidden_gems(favorites, trending)
     if not gems:
-        st.caption("No hidden gems yet.")
+        st.info("No lesser-known films among your highly rated picks yet.")
         return
     cards = []
     for film in gems[:6]:
@@ -585,10 +585,9 @@ def signature_summary(films, rated, _groups):
 
 
 def render_cinema_personality(films, profile, api_key, feedback_key, username, groups=None):
-    st.subheader("Your cinema personality", anchor=False)
     rated = cached_compare_ratings(films)
     if len(rated) < 10:
-        st.caption("Rate at least 10 different films to see patterns in your ratings.")
+        st.info(f"You’ve rated {len(rated)} of the 10 films needed for your cinema personality.")
         return
     (identity, reason), axes = cached_personality_profile(films, rated)
     scales = "".join(
@@ -625,12 +624,12 @@ def render_cinema_personality(films, profile, api_key, feedback_key, username, g
 
 def load_favorites(profile, context, api_key, films):
     if not api_key:
-        st.info("Movie details are unavailable right now.")
+        st.info("Film details are unavailable right now.")
         return
     saved = st.session_state.get("favorite_details")
     if not saved or saved[0] != context:
         try:
-            with st.spinner("Looking up your highest-rated films…"):
+            with loading_films("Looking up your highest-rated films…"):
                 saved = (context, favorite_details(profile["rated"], api_key, films))
                 st.session_state["favorite_details"] = saved
         except MetadataError as error:
@@ -736,7 +735,7 @@ def render_timeline(diary):
     dates = diary["Watched Date"].dropna()
     st.subheader("Taste over time", anchor=False)
     if dates.dt.to_period("M").nunique() < 2:
-        st.caption("Log films in two different months to see your timeline.")
+        st.info("Log films in two different months to see your timeline.")
         return
     options = {"Month": "M", "Quarter": "Q", "Year": "Y"}
     periods = [name for name, freq in options.items() if dates.dt.to_period(freq).nunique() >= 2]
@@ -749,6 +748,7 @@ def render_timeline(diary):
 
 
 cache_analysis = st.cache_data(scope="session", max_entries=3, show_spinner=False)
+cached_breakdown = cache_analysis(breakdown)
 cached_compare_ratings = cache_analysis(compare_ratings)
 cached_calendar_html = cache_analysis(calendar_html)
 cached_movie_records = cache_analysis(movie_records)

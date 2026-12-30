@@ -90,7 +90,7 @@ def render_movie_search(profile, context, api_key):
     key = f"{context}_{kind}"
     with st.form(f"movie_search_{key}"):
         field, button = st.columns([4, 1], vertical_alignment="bottom")
-        query = field.text_input("Name" if people else "Movie title", key=f"search_title_{key}",
+        query = field.text_input("Name" if people else "Film title", key=f"search_title_{key}",
                                  placeholder="Actor or director name" if people else "Try Dune or Dune (1984)",
                                  label_visibility="collapsed").strip()
         submitted = button.form_submit_button("Search", type="primary", width="stretch")
@@ -101,7 +101,7 @@ def render_movie_search(profile, context, api_key):
         return
     query = queries[key]
     if not query:
-        st.info("Enter a name to search." if people else "Enter a movie title to search.")
+        st.info("Enter a name to search." if people else "Enter a film title to search.")
         return
     if not api_key:
         st.warning("Search needs a TMDB connection.")

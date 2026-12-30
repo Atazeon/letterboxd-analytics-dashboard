@@ -150,10 +150,10 @@ class MovieSearchTests(TestCase):
             app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "dashboard.py")).run()
             next(b for b in app.button if b.label == "Try Atazeon’s example").click().run()
             app.button(key="nav_search").click().run()
-            self.assertEqual(app.session_state["page"], "Movie search")
+            self.assertEqual(app.session_state["page"], "Film search")
             self.assertFalse(any(b.label == "Find recommendations" for b in app.button))
             def search(value):
-                next(box for box in app.text_input if box.label == "Movie title").set_value(value)
+                next(box for box in app.text_input if box.label == "Film title").set_value(value)
                 next(b for b in app.button if b.label == "Search").click().run()
                 self.assertFalse(app.exception)
 

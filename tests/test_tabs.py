@@ -70,7 +70,8 @@ class NavigationTests(TestCase):
         def control(key):
             return app.selectbox(key=key)
 
-        self.assertEqual([h.value for h in app.main.subheader][:3], ["Your cinema personality", "What you love", "Your signature films"])
+        self.assertEqual(app.main.title[0].value, "Your cinema personality")
+        self.assertEqual([h.value for h in app.main.subheader][:2], ["What you love", "Your signature films"])
         self.assertFalse(app.exception)
         self.assertTrue(any('class="taste-scales"' in h.value for h in app.get("html")))
         self.assertFalse(app.main.expander)
@@ -103,7 +104,7 @@ class NavigationTests(TestCase):
         app.button(key="nav_group").click().run()
         self.assertTrue(any(b.label == "Load profiles" for b in app.main.button))
         app.button(key="nav_search").click().run()
-        self.assertTrue(any(t.label == "Movie title" for t in app.text_input))
+        self.assertTrue(any(t.label == "Film title" for t in app.text_input))
         next(b for b in app.button if b.label == "Back").click().run()
         self.assertTrue(any(b.label == "Load profiles" for b in app.main.button))
         app.button(key="nav_auto_awesome").click().run()

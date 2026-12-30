@@ -10,7 +10,7 @@ import streamlit as st
 from movie_metadata import MetadataError, parallel_lookup, title_key, tmdb_get
 from recommendation_feedback import clear_feedback, record_feedback
 from recommendations import upcoming_releases, AGE_RATINGS, MOODS, confidence, matched_films, predict_rating, rank_watchlist, rating_history, matches_mood, movie_age_rating, random_watchlist_pick, franchise_note, recommend, recommendation_batch, watched_index
-from presentation import film_url, poster_grid, poster_limit, poster_html, poster_tile
+from presentation import loading_films, film_url, poster_grid, poster_limit, poster_html, poster_tile
 from streaming_preferences import remember_streaming
 from saved_profile_ui import saved_result
 
@@ -209,7 +209,7 @@ def streaming_filters(api_key, key):
     free_key = f"{key}_free"
     st.session_state[free_key] = bool(preferences.get("include_free")) and bool(region)
     include_free = st.checkbox(
-        "Show free and free with ads movies",
+        "Include free films, with or without ads",
         key=free_key,
         disabled=not region,
         on_change=remember_streaming,
@@ -317,7 +317,7 @@ def match_history(ratings, get):
 def prediction_history(profile, context, get):
     cached = st.session_state.get("prediction_history")
     if not cached or cached[0] != context:
-        with st.spinner("Comparing your ratings…"):
+        with loading_films(f"Comparing {len(profile['rated']):,} ratings…"):
             cached = (context, match_history(profile["rated"], get))
             st.session_state["prediction_history"] = cached
     return cached[1]
@@ -369,7 +369,7 @@ def render_watchlist_ranking(profile, context, api_key, streaming=(None, (), Fal
             rows = saved_result("watchlist")
             if rows is None:
                 history = prediction_history(profile, context, get)
-                with st.spinner("Ranking your watchlist…", show_time=True):
+                with loading_films(f"Ranking {len(watchlist):,} watchlist films…"):
                     rows = rank_watchlist(watchlist, history, get)
                 if not any(row.get("retry") for row in rows):
                     saved_result("watchlist", rows)
@@ -394,7 +394,7 @@ def render_watchlist_ranking(profile, context, api_key, streaming=(None, (), Fal
     if region:
         if (services or free) and st.checkbox("Show full watchlist", help="Ignore streaming filters in the ranking only."):
             services, free = [], False
-        with st.spinner("Checking streaming availability…"):
+        with loading_films("Checking streaming availability…"):
             rows, counts, errors = watchlist_availability(rows, profile.get("watched", []), region, services, free, get)
         if counts:
             with st.popover("Compare subscriptions"):
@@ -431,7 +431,8 @@ def render_watchlist_ranking(profile, context, api_key, streaming=(None, (), Fal
     if cards:
         st.html(poster_grid(cards))
     if table:
-        st.dataframe(table, hide_index=True, width="stretch")
+        columns = {"Predicted rating": st.column_config.TextColumn("Prediction", width=104)} if limit == 2 else {}
+        st.dataframe(table, hide_index=True, width="stretch", column_config=columns)
 
 
 def age_and_mood(context, group=False):
@@ -440,7 +441,7 @@ def age_and_mood(context, group=False):
     with age:
         age_rating = st.selectbox(
             "Maximum age rating", ["Any rating", *AGE_RATINGS],
-            key=f"filter_pair_age_{context}" if group else f"filter_age_{context}", help="Uses U.S. film and TV ratings first, then approximate equivalents from the UK, Canada, and Australia. R and NC-17 share the highest option. Movies without a supported rating are skipped when you set a limit.",
+            key=f"filter_pair_age_{context}" if group else f"filter_age_{context}", help="Uses U.S. film and TV ratings first, then approximate equivalents from the UK, Canada, and Australia. R and NC-17 share the highest option. Films without a supported rating are skipped when you set a limit.",
         )
     with tone:
         mood = mood_filter(f"{scope}_mood_{context}")
@@ -453,8 +454,6 @@ def discovery_filters(context, api_key, *, group=False):
 
 
 def render_watchlist(profile, context, api_key, dismissed):
-    st.subheader(f"Watchlist ({len(profile['watchlist']):,})", anchor=False,
-                 help="Ranked by predicted rating. Ranges indicate fewer than five related ratings. Unscored films appear last.")
     streaming = streaming_filters(api_key, "recommendation_watch_region")
     render_watchlist_ranking(profile, context, api_key, streaming)
     random_pick_controls(profile, context, api_key, dismissed, streaming)
@@ -482,7 +481,7 @@ def random_pick_controls(profile, context, api_key, dismissed, streaming):
     if st.button("Random unwatched watchlist pick", type="primary", width="stretch",
                  help="Uses your age, mood and streaming filters. Always picks an unseen watchlist film."):
         try:
-            with st.spinner("Finding an unwatched film…", show_time=True):
+            with loading_films("Finding an unwatched film…"):
                 pick = random_watchlist_pick(profile, lambda path, **params: tmdb_get(path, api_key, **params),
                                              eligible, dismissed, pick["id"] if pick else None)
             st.session_state["random_pick"] = (settings, pick)
@@ -509,7 +508,7 @@ def show_upcoming(profile, context, api_key, dismissed, age_rating):
 
     try:
         history = prediction_history(profile, context, get)
-        with st.spinner("Checking release dates…"):
+        with loading_films("Checking release dates…"):
             picks = upcoming_releases(get, history, profile["watched"], dismissed, today,
                                       None if age_rating == "Any rating" else age_rating)
     except MetadataError:
@@ -530,7 +529,8 @@ def show_upcoming(profile, context, api_key, dismissed, age_rating):
 
 
 def render_recommendations(profile, context, api_key, feedback_key, dismissed, similar=None):
-    st.subheader(f"Films like {similar[1]}" if similar else "Find your next movie", anchor=False)
+    if similar:
+        st.subheader(f"Films like {similar[1]}", anchor=False)
     if dismissed:
         st.button(
             "Clear hidden picks", key=f"clear_feedback_{feedback_key}",
@@ -554,7 +554,7 @@ def render_recommendations(profile, context, api_key, feedback_key, dismissed, s
     result_key = "similar_results" if similar else "recommendations"
     if submitted:
         if not api_key:
-            st.warning("Recommendations aren't available right now because the app's movie service isn't configured. Your diary is still available.")
+            st.warning("Recommendations are temporarily unavailable. Your diary is still available.")
             return
         progress = st.progress(0, text="Preparing recommendations…")
         try:

@@ -1,4 +1,3 @@
-from concurrent.futures import ThreadPoolExecutor
 import hashlib
 from time import perf_counter, monotonic
 from pathlib import Path
@@ -11,7 +10,7 @@ from dotenv import load_dotenv
 
 from app_settings import setting
 from diary_data import diary_films, METADATA_COLUMNS, add_known_metadata, film_library, normalize_diary, read_export
-from diary_insights import breakdown, viewing_chart, render_movie_records, render_calendar, render_top_weekday, render_posters, render_cinema_personality, render_taste, render_evolution
+from diary_insights import cached_breakdown, viewing_chart, render_movie_records, render_calendar, render_top_weekday, render_posters, render_cinema_personality, render_taste, render_evolution
 from export_profile import read_profile
 from franchise_tracker import render_franchises
 from recommendation_feedback import read_feedback
@@ -21,7 +20,7 @@ from viewing_milestones import render_challenges, render_viewing_milestones
 from movie_metadata import MetadataError, apply_matches, fetch_movie_metadata, film_key, flush_movies, parallel_lookup, tmdb_get
 from match_review import review_matches
 from movie_search import comparison_controls, render_movie_search
-from presentation import PALETTES, remember_theme, sync_theme
+from presentation import loading_films, PALETTES, remember_theme, sync_theme
 from pairing_ui import render_pairing
 from recommendation_ui import render_recommendations, render_watchlist
 from saved_profiles import export_identity
@@ -31,6 +30,8 @@ from saved_profile_ui import show_changes, clear_last_profile, forget_device, pr
 started = perf_counter()
 load_dotenv(Path(__file__).with_name(".env"))
 
+TMDB_NOTICE = "This product uses the TMDB API but is not endorsed or certified by TMDB."
+
 st.set_page_config(page_title="Letterboxd Analytics", layout="wide")
 st.html(Path(__file__).with_name("dashboard.css"))
 
@@ -39,14 +40,14 @@ PAGES = {
     "Overview": {"Dashboard": "dashboard", "Achievements": "emoji_events", "Diary": "calendar_month"},
     "Your taste": {"Personality": "fingerprint", "Preferences": "tune", "World Cinema": "public",
                    "People": "groups", "Evolution": "timeline"},
-    "Discover": {"Recommendations": "auto_awesome", "Movie search": "search",
+    "Discover": {"Recommendations": "auto_awesome", "Film search": "search",
                  "Watchlist": "bookmark", "Franchises": "collections"},
-    "Movie Night": {"Find a movie": "theaters", "Compatibility": "group"},
+    "Movie Night": {"Find a film": "theaters", "Compatibility": "group"},
 }
 
 
 def navigate(page):
-    if page == "Movie search" and st.session_state.get("page") != page:
+    if page == "Film search" and st.session_state.get("page") != page:
         st.session_state["search_origin"] = st.session_state.get("page", "Dashboard")
     st.session_state["page"] = page
 
@@ -81,10 +82,13 @@ if opened:
         account_slot = st.empty()
         navigation = st.container(key="navigation", gap=None)
         st.divider()
+    settings = st.sidebar
 else:
-    st.title("Letterboxd Analytics")
+    with st.container(horizontal=True, vertical_alignment="center", key="welcome"):
+        st.title("Letterboxd Analytics", anchor=False, width="stretch")
+        settings = st.container(width="content")
 
-with (st.sidebar if opened else st).popover("Colors", icon=":material/palette:", key="colors"):
+with settings.popover("Colors", icon=":material/palette:", key="colors"):
     palette = st.radio("Color theme", list(PALETTES), key="color_theme", on_change=remember_theme)
 
 background, panel, line, accent, stars = PALETTES[palette]
@@ -100,8 +104,6 @@ if st.session_state.get("matcher_version") != 5:
     reset_views()
     st.session_state["matcher_version"] = 5
 
-if not opened:
-    st.caption("Explore your diary and find your next film.")
 sync_streaming_preferences()
 
 example_path = Path(__file__).with_name("final_enriched_diary.csv")
@@ -137,7 +139,6 @@ def saved_diary(context, _entries):
 
 
 FIELDS = {
-    "Dashboard": ["Genres", "Runtime", "Poster_URL"],
     "Achievements": ["Runtime", "Directors", "Countries", "Genres"],
     "Preferences": ["Genres", "Runtime", "Language", "Poster_URL"],
     "Personality": ["Genres", "Runtime", "Poster_URL", "TMDB_Rating", "Countries", "Directors", "Keywords"],
@@ -152,7 +153,7 @@ def enrich_upload(frame, state, matches, api_key, required):
     pending = [(name, int(year)) for name, year in frame.loc[needed, ["Name", "Year"]].itertuples(index=False)
                if (name, int(year)) not in metadata]
     if api_key and pending and not state["error"]:
-        progress = st.progress(0, text=f"Finding movie details · {len(pending)} films")
+        progress = st.progress(0, text=f"Loading film details · 0 of {len(pending):,}")
         def lookup(key):
             movie_id = matches.get(film_key(*key))
             try:
@@ -170,14 +171,14 @@ def enrich_upload(frame, state, matches, api_key, required):
                 else:
                     metadata[key] = details or {"Review": "No match"}
                 if index % 10 == 0 or index == len(pending):
-                    progress.progress(index / len(pending), text=f"Finding movie details: {index} of {len(pending)}")
+                    progress.progress(index / len(pending), text=f"Loading film details · {index:,} of {len(pending):,}")
         finally:
             progress.empty()
     if state["error"]:
         st.warning(state["error"])
-        st.button("Retry movie details", on_click=state.update, kwargs={"error": ""})
+        st.button("Retry film details", on_click=state.update, kwargs={"error": ""})
     elif pending and not api_key:
-        st.warning("Movie details aren't configured on this app yet. Diary entries, ratings, and viewing trends are still available.")
+        st.warning("Film details aren't configured on this app yet. Diary entries, ratings, and viewing trends are still available.")
     if not pending or not metadata:
         return frame
     result = frame.astype({c: object for c in METADATA_COLUMNS if c in frame and c not in ("Runtime", "TMDB_Rating", "Votes", "Collection")})
@@ -188,11 +189,6 @@ def enrich_upload(frame, state, matches, api_key, required):
             if column == "Review" or (pd.isna(result.at[index, column]) and value is not None):
                 result.at[index, column] = value
     return result
-
-
-@st.cache_resource
-def analysis_worker():
-    return ThreadPoolExecutor(max_workers=1)
 
 
 @st.cache_data(scope="session", max_entries=3, show_spinner=False)
@@ -208,7 +204,7 @@ def render_charts(dates, ratings, films, accent):
     with charts[-1].container(border=True):
         st.markdown("**Films by star rating**")
         if ratings.empty:
-            st.info("No rated films yet.")
+            st.info("Rate a film on Letterboxd to start your rating chart.")
         else:
             counts = ratings.value_counts().reindex([i / 2 for i in range(1, 11)], fill_value=0)
             counts.index = [f"{value:g}" for value in counts.index]
@@ -243,12 +239,13 @@ picker = st.sidebar.expander("Switch profile") if opened else st.container()
 with picker, st.form("diary_input", clear_on_submit=True, border=not opened):
     if not opened:
         st.subheader("Open your diary", anchor=False)
+        st.write("Upload a Letterboxd export or enter a username saved here.")
     upload_column, username_column = (st.container(), st.container()) if opened else st.columns(2)
     with upload_column:
         upload = st.file_uploader("Letterboxd export ZIP", type=["zip"], help="Download your ZIP from Letterboxd under Settings → Data → Export your data. Limit 20 MB.")
-        st.caption("[Export your data on Letterboxd](https://letterboxd.com/settings/data/)")
+        st.caption("[Get your ZIP from Letterboxd](https://letterboxd.com/settings/data/)")
     with username_column:
-        username = st.text_input("Saved Letterboxd username", help="This browser remembers the last saved profile you open. Select Forget this device to remove it.")
+        username = st.text_input("Saved Letterboxd username", placeholder="Username", help="This browser remembers the last saved profile you open. Select Forget this device to remove it.")
     open_column, example_column = (st.container(), st.container()) if opened else st.columns(2)
     with open_column:
         submitted = st.form_submit_button("Open diary", type="primary", width="stretch")
@@ -288,7 +285,7 @@ if selection is None:
     with st.expander("Movie Night · Find a film together"):
         render_pairing(api_key)
         flush_movies()
-        st.caption("This product uses the TMDB API but is not endorsed or certified by TMDB.")
+        st.caption(TMDB_NOTICE)
     st.stop()
 
 source = selection[0]
@@ -340,7 +337,7 @@ try:
             raise ValueError("Upload the ZIP downloaded from Letterboxd.")
         context = hashlib.sha256(content).hexdigest()
         if "parsed_export" not in st.session_state:
-            with st.spinner("Reading your export…", show_time=True):
+            with loading_films("Reading your export…"):
                 df = read_export(content, filename, allow_empty=True)
                 st.session_state["parsed_export"] = df, read_profile(content, filename, df), export_identity(content)
         df, profile, identity = st.session_state["parsed_export"]
@@ -363,8 +360,8 @@ except (ValueError, psycopg.Error) as error:
 
 if df is None:
     df = normalize_diary(pd.DataFrame(columns=["Name", "Year", "Rating", "Watched Date"]), allow_empty=True)
-elif df.empty and st.session_state.get("page", "Dashboard") == "Dashboard":
-    st.info("This export has no diary entries yet.")
+elif df.empty and not profile["watched"] and st.session_state.get("page", "Dashboard") == "Dashboard":
+    st.info("Log a film on Letterboxd and upload your updated ZIP to start your dashboard.")
 
 for key in list(st.session_state):
     if key in VIEW_KEYS or key.startswith(PROFILE_WIDGETS):
@@ -401,8 +398,11 @@ if (!window.letterboxdNavigation) {
 }
 </script>
 """, unsafe_allow_javascript=True)
-if page not in ("Personality", "World Cinema", "Recommendations", "Franchises", "Watchlist"):
-    st.title(page)
+if page == "Watchlist":
+    st.title(f"Watchlist ({len(profile['watchlist']):,})", anchor=False,
+             help="Ranked by predicted rating. Ranges indicate fewer than five related ratings. Unscored films appear last.")
+else:
+    st.title("Your cinema personality" if page == "Personality" else page, anchor=False)
 if page == "Dashboard" and source == "saved":
     render_profile_summary(username, profile, updated)
 
@@ -478,22 +478,25 @@ if (overview and page != "Diary") or taste:
     if page == "People":
         role = st.selectbox("Credits", ["Directors", "Actors"], key="taste_role", width=160)
         required = [role]
+    elif page == "Dashboard":
+        required = []
+        if "Watching habits" in layout:
+            required.append("Genres")
+        if "Hours watched" in layout:
+            required.append("Runtime")
+        if any(section in layout for section in ("On this day", "Five-star favorites", "Most watched", "Film Wrapped")):
+            required.append("Poster_URL")
     else:
         required = FIELDS[page]
-    if not state["ready"].issuperset(required):
-        if source != "example" or (taste and api_key):
+    if "entries" not in state or not state["ready"].issuperset(required):
+        if required and (source != "example" or (taste and api_key)):
             films = enrich_upload(films, state, matches, api_key, required)
         state["films"] = films
         state["entries"] = add_known_metadata(state["diary"], films)
         if not state["error"] and (api_key or source == "example"):
             state["ready"].update(required)
-    if page == "Evolution":
-        df = state["entries"]
-    if page in ("Dashboard", "Preferences", "Personality"):
-        columns = films[["Rating", "Genres", "Year", "Runtime", "Language"]]
-        if "groups" not in state or not columns.equals(state["group_fields"]):
-            state["group_fields"] = columns
-            state["groups"] = analysis_worker().submit(breakdown, columns)
+    if page in ("Preferences", "Personality"):
+        preferences = cached_breakdown(films[["Rating", "Genres", "Year", "Runtime", "Language"]])
 
 page_ready = perf_counter()
 if overview:
@@ -508,7 +511,7 @@ if overview:
         if hours is not None:
             hours.metric("Hours watched", f"{minutes / 60:.1f}" if pd.notna(minutes) else "Unavailable", border=True)
 
-        if "Watching habits" in layout:
+        if "Watching habits" in layout and not films.empty:
             with st.container(key="diary_charts"):
                 st.subheader("Watching habits", anchor=False)
                 dates = df["Watched Date"].dropna()
@@ -516,10 +519,9 @@ if overview:
                 if not dates.empty:
                     render_top_weekday(df)
                     render_calendar(df)
-                if len(df) > len(dates):
-                    st.caption(f"Date-based stats exclude {len(df) - len(dates):,} entries without a viewing date.")
 
-        render_posters(films, df, layout)
+        if not films.empty:
+            render_posters(films, df, layout)
         if "Film Wrapped" in layout:
             render_film_wrapped(full_diary, context, handle, filtered=year != "All time")
         if source != "example" and api_key:
@@ -535,7 +537,6 @@ if overview:
             st.subheader("Records", anchor=False)
             render_movie_records(films, df)
             if years:
-                st.subheader("Challenges", anchor=False)
                 render_challenges(full_diary, year)
     else:
         if not df.empty:
@@ -544,23 +545,25 @@ if overview:
             display["Year"] = display["Year"].astype("string")
             display["Rating"] = display["Rating"].map(lambda value: f"{value:g} ★", na_action="ignore")
             display["Watched Date"] = display["Watched Date"].dt.strftime("%Y-%m-%d")
-            table = display.fillna("—").to_html(index=False, border=0, classes="film-table")
+            display["Film"] = display["Name"] + (" (" + display["Year"] + ")").fillna("")
+            table = display[["Film", "Rating", "Watched Date"]].rename(columns={"Watched Date": "Watched"}).fillna("—").to_html(
+                index=False, border=0, classes=["film-table", "diary-entries"])
             st.html(f'<div class="diary-table" tabindex="0" role="region" aria-label="All diary entries">{table}</div>')
 
         else:
-            st.info("No diary entries for this period.")
+            st.info("Log a viewing with a date on Letterboxd and upload a new export to see it here.")
 
 elif page == "Personality":
-    render_cinema_personality(films, profile, api_key, feedback_key, handle, state["groups"].result())
+    render_cinema_personality(films, profile, api_key, feedback_key, handle, preferences)
 elif page == "Preferences":
-    render_taste(films, state["groups"].result())
+    render_taste(films, preferences)
 elif page == "World Cinema":
     render_world_cinema(films, profile, context, api_key, feedback_key)
 elif page == "People":
     render_people(films, profile, api_key, role)
 elif page == "Evolution":
-    render_evolution(diary=df, films=films, profile=profile, context=context, api_key=api_key)
-elif page == "Movie search":
+    render_evolution(diary=state["entries"], films=films, profile=profile, context=context, api_key=api_key)
+elif page == "Film search":
     st.button("Back", icon=":material/arrow_back:", on_click=navigate,
               args=(st.session_state.get("search_origin", "Dashboard"),))
     seed = render_movie_search(profile, context, api_key)
@@ -569,9 +572,9 @@ elif page == "Franchises":
     render_franchises(profile, context, api_key, feedback_key, df)
 elif page == "Watchlist":
     if not profile["watchlist"]:
-        st.info("Your watchlist is empty.")
+        st.info("Add films to your Letterboxd watchlist and upload a new export to see them ranked here.")
     elif not api_key:
-        st.info("Watchlist ranking needs a TMDB connection.")
+        st.info("Watchlist rankings are temporarily unavailable. Try again later.")
     else:
         render_watchlist(profile, context, api_key, read_feedback(feedback_key))
 elif page == "Recommendations":
@@ -584,8 +587,7 @@ else:
 
 flush_movies()
 st.divider()
-st.caption("This product uses the TMDB API but is not endorsed or certified by TMDB.")
-st.link_button("Movie information from TMDB", "https://www.themoviedb.org/")
+st.caption(TMDB_NOTICE)
 
 if setting("PERFORMANCE_LOG") == "1":
     end = perf_counter()

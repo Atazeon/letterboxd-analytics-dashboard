@@ -18,7 +18,7 @@ from saved_profiles import username_key
 def render_compatibility(profiles, names):
     comparison, favorites, differences = compare_ratings(profiles)
     if comparison is None:
-        st.caption("Rate a film in common to see your Movie Night compatibility.")
+        st.info("Both profiles need to rate at least one film in common to see compatibility.")
         return
 
     score, count = comparison
@@ -66,14 +66,12 @@ def preview_compatibility(names, score, count, favorites):
 
 def genre_averages(rated, lookup):
     ratings = defaultdict(list)
-    matched = 0
     for film in rated:
         genres = lookup(film["title"], film["year"], film["tmdb_id"]) if film.get("tmdb_id") else lookup(film["title"], film["year"])
         if genres:
-            matched += 1
             for genre in set(genres):
                 ratings[genre].append(film["rating"])
-    return {genre: (sum(values) / len(values), len(values)) for genre, values in ratings.items()}, matched
+    return {genre: (sum(values) / len(values), len(values)) for genre, values in ratings.items()}
 
 
 def render_genres(profiles, names, api_key, known):
@@ -115,10 +113,7 @@ def render_genres(profiles, names, api_key, known):
     def lookup(*key):
         return known.get(key)
 
-    (left, a), (right, b) = [genre_averages(p["rated"], lookup) for p in profiles]
-    if a < len(profiles[0]["rated"]) or b < len(profiles[1]["rated"]):
-        st.caption(f"Genre data available for {a} of {len(profiles[0]['rated'])} films by {names[0]} "
-                   f"and {b} of {len(profiles[1]['rated'])} by {names[1]}.")
+    left, right = [genre_averages(p["rated"], lookup) for p in profiles]
     common = left.keys() & right.keys()
     if not common:
         st.caption("No rated genres in common yet.")
@@ -154,9 +149,8 @@ def shared_posters(films, api_key):
 def render_pairing(api_key, loaded_username=None):
     view = st.session_state.get("page") if "diary_source" in st.session_state else None
     comparing = view == "Compatibility"
-    st.subheader("Compare two profiles" if comparing else "Who’s watching?", anchor=False)
-    if not comparing:
-        st.caption("Separate saved usernames with commas for a group.")
+    if view is None:
+        st.subheader("Who’s watching?", anchor=False)
     use_loaded = False
     if loaded_username:
         key = f"pair_use_loaded_{loaded_username.lower()}"
@@ -165,7 +159,6 @@ def render_pairing(api_key, loaded_username=None):
     with st.form("pair_profiles"):
         if use_loaded:
             first_name = loaded_username
-            st.caption(f"Watching as {loaded_username}")
             others = st
         else:
             first, others = st.columns(2)
@@ -175,11 +168,11 @@ def render_pairing(api_key, loaded_username=None):
                                         key="pair_input_friend", placeholder="sam")
         else:
             friends = others.text_input("Friends’ saved usernames", key="pair_input_0" if use_loaded else "pair_input_2",
-                                        placeholder="sam, alex")
+                                        placeholder="sam, alex", help="Separate saved usernames with commas for a group.")
         loaded = st.form_submit_button("Load profiles", type="primary", width="stretch")
     if loaded:
         if comparing and ("," in friends or "," in first_name):
-            st.error("Enter one username per person. For group picks, open Find a movie.")
+            st.error("Enter one username per person. For group picks, open Find a film.")
             return
         st.session_state.pop("night_view", None)
         previous = st.session_state.pop("movie_pair", None)
@@ -190,7 +183,7 @@ def render_pairing(api_key, loaded_username=None):
                 return
             store = profile_store()
             if store is None:
-                st.info("Movie night needs saved profiles, which are unavailable right now.")
+                st.info("Saved profiles are temporarily unavailable. Try Movie Night again later.")
                 return
             lookup = (lambda path, **params: tmdb_get(path, api_key, **params)) if api_key else None
             records = tuple(parallel_lookup(lambda name: store.load(name, get=lookup), names))
@@ -221,7 +214,7 @@ def render_pairing(api_key, loaded_username=None):
                     render_profile_summary(name, *record, share=False)
         if view is None:
             st.session_state.setdefault("night_view", "Compatibility")
-            view = st.segmented_control("Movie Night view", ["Compatibility", "Find a movie"],
+            view = st.segmented_control("Movie Night view", ["Compatibility", "Find a film"],
                                     required=True, key="night_view", label_visibility="collapsed", width="stretch")
         if view == "Compatibility":
             render_compatibility(profiles, names)
@@ -231,8 +224,7 @@ def render_pairing(api_key, loaded_username=None):
     elif comparing:
         return
     else:
-        st.subheader(f"Find a movie for {len(names)} people", anchor=False)
-        st.caption(" · ".join(names))
+        st.caption(f"{len(names)} viewers · " + " · ".join(names))
 
     shared_films = shared_unwatched(profiles)
     if st.button("Create Group Wrapped", icon=":material/share:"):
@@ -259,7 +251,7 @@ def render_pairing(api_key, loaded_username=None):
         submitted = lookup_button("Find movie-night picks", cache, settings)
     if submitted:
         if not api_key:
-            st.warning("The movie service is unavailable right now.")
+            st.warning("The film service is unavailable right now.")
             return
         progress = st.progress(0, text="Preparing Movie Night…")
         try:

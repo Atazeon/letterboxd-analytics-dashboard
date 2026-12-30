@@ -162,12 +162,12 @@ class PairingTests(unittest.TestCase):
             self.assertEqual(sum(c.value.startswith("Last updated") for c in app.caption), 2)
             engine.assert_not_called()
             self.assertFalse(any(b.label == "Find movie-night picks" for b in app.button))
-            next(c for c in app.get("button_group") if c.key == "night_view").set_value("Find a movie").run()
+            next(c for c in app.get("button_group") if c.key == "night_view").set_value("Find a film").run()
             next(b for b in app.button if b.label == "Find movie-night picks").click().run()
             self.assertFalse(app.exception)
             engine.assert_called_once()
             self.assertTrue(any("Shared watchlist" in block.value for block in app.get("html")))
-            for view in ("Compatibility", "Find a movie"):
+            for view in ("Compatibility", "Find a film"):
                 next(c for c in app.get("button_group") if c.key == "night_view").set_value(view).run()
             engine.assert_called_once()
             self.assertTrue(any("Shared watchlist" in block.value for block in app.get("html")))
@@ -197,7 +197,7 @@ class PairingTests(unittest.TestCase):
             self.assertEqual(friend.label, "Friend’s saved username")
             friend.set_value("Sam, Pat")
             next(b for b in app.button if b.label == "Load profiles").click().run()
-            self.assertIn("Find a movie", app.error[0].value)
+            self.assertIn("Find a film", app.error[0].value)
             app.text_input(key="pair_input_friend").set_value("Sam")
             next(b for b in app.button if b.label == "Load profiles").click().run()
             self.assertFalse(app.exception)

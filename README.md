@@ -18,9 +18,9 @@ Explore your viewing history, find your next film, or pick something to watch to
 | **Overview** | **Dashboard** shows your watching habits, favorites, most-watched films and Film Wrapped. Open **Achievements** for milestones, records and challenges or **Diary** for individual entries. |
 | **Your taste** | **Personality** shows your rating habits, signature films, favorite themes and cinema blind spots. **Preferences** covers genres, decades, runtime and original languages. Choose [World Cinema](#world-cinema) for countries or **People** for directors and actors. **Evolution** compares viewing periods, highlights individual rating differences and consistent genre, decade and director biases against TMDB averages and lists hidden gems. |
 | **Discover** | Get **Recommendations**, **Search** for films and people, rank your **Watchlist** or see what’s next in **Franchises**. |
-| **Movie Night** | Choose **Compatibility** for two profiles or **Find a movie** for shared watchlists and picks for two or more people. |
+| **Movie Night** | Choose **Compatibility** for two profiles or **Find a film** for shared watchlists and picks for two or more people. |
 
-Open the sidebar with the arrow in the upper left. Select **Movie search** to look up a film from any page. Select **Back** to return to the view you came from.
+Open the sidebar with the arrow in the upper left. Select **Film search** to look up a film from any page. Select **Back** to return to the view you came from.
 
 ### Overview
 
@@ -60,13 +60,13 @@ Recommendations exclude TV adaptations and spin-offs identified by TMDB keywords
 
 **Discover → Watchlist** ranks your watchlist by predicted stars. Pick a country to see streaming availability, then choose subscriptions or include free films to filter the list. **Compare subscriptions** ranks services by how many distinct unwatched films they include in that country, with add-ons listed separately. The comparison uses the entire watchlist. Listings can be incomplete, and large lists take longer to check.
 
-In **Movie search**, select **Add to comparison** for two or three films, then **Compare films** to compare predictions, runtimes and viewing options for your selected country. Switching profiles clears the comparison.
+In **Film search**, select **Add to comparison** for two or three films, then **Compare films** to compare predictions, runtimes and viewing options for your selected country. Switching profiles clears the comparison.
 
 With one to four related ratings, the estimated range extends half a star below and above the prediction, bounded by 0.5 and 5 stars.
 
 Recommendation cards show your predicted stars separately from TMDB’s score. Movie Night shows a prediction for each username. When there are no related ratings, the card says “Not enough data”.
 
-In **Movie search**, choose **Actors and directors** to look up a person. Choose a title from their filmography to see your predicted rating, viewing options and similar films. Films with acting and directing credits appear once with both roles.
+In **Film search**, choose **Actors and directors** to look up a person. Choose a title from their filmography to see your predicted rating, viewing options and similar films. Films with acting and directing credits appear once with both roles.
 
 Choose **Films** to search for a title like `Dune` and choose the version you want, or enter `Dune (1984)` directly. **Predicted rating** estimates what you might give the film, rounded to the nearest half star. It uses your ratings for films that share a director, cast member or genre. Directors and cast carry more weight than genres. Your average rating helps keep estimates stable when there are few close matches. When the film has at least 50 TMDB votes and you’ve rated at least five other films with that many votes, the prediction uses 20% of this personal estimate and 80% of the TMDB average adjusted by your usual rating difference. Otherwise the personal estimate is the starting point. The app then checks whether you tend to rate films with similar themes higher or lower than usual relative to TMDB. Shared TMDB keywords drive this adjustment, with more weight for films that also share genres. If you’ve already rated the film, you’ll see your actual rating alongside the prediction. The app excludes that film from all calculations and skips the estimate if no other films overlap.
 
@@ -76,7 +76,7 @@ Confidence describes how many distinct rated films share a director, cast member
 
 Personal recommendations and Movie Night use every rating that matches a TMDB film. The app checks every eligible watchlist entry before narrowing down the candidates. Diary details load automatically. The first lookup for a large profile can take a while. The app reuses TMDB responses in memory for up to 24 hours. With PostgreSQL configured, up to 2,048 public film and collection responses are also stored for up to seven days across restarts.
 
-Search for a movie and select **Find similar films**. Adjust the filters and select **Show similar films** to see unseen picks ranked by predicted rating. Films without a prediction come last. Select **Back to regular picks** to return to your usual recommendations.
+Search for a film and select **Find similar films**. Adjust the filters and select **Show similar films** to see unseen picks ranked by predicted rating. Films without a prediction come last. Select **Back to regular picks** to return to your usual recommendations.
 
 Choose a **Mood** in personal recommendations or Movie Night to narrow the picks to comforting, feel-good, suspenseful, emotional, or mind-bending films. Mood is estimated from TMDB genres and keywords. Leave it on **Any mood** to see the full range.
 
@@ -84,7 +84,7 @@ You can set a maximum age rating, include or exclude watchlist films, and allow 
 
 ### Where to watch
 
-Choose a country in the recommendation or Movie Night filters, then open **Where to watch** on each card for JustWatch listings. Select **My streaming services** to limit picks to those services. Select **Show free and free with ads movies** to include free viewing options. If there aren’t enough matches, select **Include rentals**. The app remembers your country and services in the same browser. JustWatch supplies regional plan information. If it’s unavailable, the service list uses built-in exclusions.
+Choose a country in the recommendation or Movie Night filters, then open **Where to watch** on each card for JustWatch listings. Select **My streaming services** to limit picks to those services. Select **Include free films, with or without ads** to include free viewing options. If there aren’t enough matches, select **Include rentals**. The app remembers your country and services in the same browser. JustWatch supplies regional plan information. If it’s unavailable, the service list uses built-in exclusions.
 
 ## Saved profiles
 
@@ -100,18 +100,18 @@ On a personal device, **Remember this browser** allows updates for 30 days. Load
 
 ## Movie Night
 
-After loading two or more profiles in **Find a movie**, choose **Create Group Wrapped** for a downloadable graphic in your selected colors. It summarizes shared viewing and ratings without including usernames.
+After loading two or more profiles in **Find a film**, choose **Create Group Wrapped** for a downloadable graphic in your selected colors. It summarizes shared viewing and ratings without including usernames.
 
 1. Save a profile for each person.
-2. Enter your username or select **Use my loaded profile**. In **Compatibility**, enter one friend’s username. In **Find a movie**, enter one or more friends’ usernames separated by commas. Select **Load profiles**.
+2. Enter your username or select **Use my loaded profile**. In **Compatibility**, enter one friend’s username. In **Find a film**, enter one or more friends’ usernames separated by commas. Select **Load profiles**.
 3. Choose **Compatibility** for shared favorites, rating differences and genre comparisons. Select **Create compatibility card** to preview a Story (1080 × 1920) or square PNG. Usernames are hidden unless you select **Show usernames**. The download matches the preview.
-4. Open **Find a movie** to review the shared watchlist, adjust filters and select **Find movie-night picks**. The shared watchlist shows up to five posters, followed by a table of the remaining titles. Groups go straight to this view. Scores and compatibility cards are for pairs only.
+4. Open **Find a film** to review the shared watchlist, adjust filters and select **Find movie-night picks**. The shared watchlist shows up to five posters, followed by a table of the remaining titles. Groups go straight to this view. Scores and compatibility cards are for pairs only.
 
 Compatibility measures rating agreement across films you both rated. A match scores 100% and a 4½-star gap scores 0%, averaged across shared films. Below the score you’ll see shared favorites (both rated at least four stars) and the five biggest rating differences among the remaining films.
 
 Films everyone saved and nobody has watched come first. Group ranking favors the highest minimum predicted rating, then the highest combined prediction. Among similarly ranked picks, the app favors viewers whose preferences have appeared less often in earlier batches. Each card shows individual estimates when available. By default, films anyone has seen are excluded. Allowing a rewatch admits films seen by just one person. Everyone must have seen a series opener before its sequels can appear.
 
-## Data and movie details
+## Data and film details
 
 ZIP uploads stay in the current session unless you choose to save a profile. Saved profiles store the film data and diary dates needed by the app. The database stores no raw ZIPs, reviews, or unrelated account details.
 

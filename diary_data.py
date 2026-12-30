@@ -59,7 +59,7 @@ def normalize_diary(frame, allow_empty=False):
     frame = frame.copy()
     frame["Name"] = frame["Name"].fillna("").astype(str).str.strip()
     if frame["Name"].eq("").any():
-        raise ValueError("Some diary entries have no movie title. Check the CSV and try again.")
+        raise ValueError("Some diary entries have no film title. Check the CSV and try again.")
     years = pd.to_numeric(frame["Year"], errors="coerce")
     frame["Year"] = years.where(years.between(1800, 2200) & years.mod(1).eq(0)).astype("Int64")
     ratings = pd.to_numeric(frame["Rating"], errors="coerce")

@@ -1,4 +1,5 @@
 import re
+from contextlib import contextmanager
 from html import escape
 from io import BytesIO
 from typing import NamedTuple
@@ -67,6 +68,16 @@ def sync_theme():
 
 def selected_palette():
     return PALETTES.get(st.session_state.get("color_theme"), DEFAULT_PALETTE)
+
+
+@contextmanager
+def loading_films(message):
+    slot = st.empty()
+    slot.html(f'<div class="film-loading" role="status">{escape(message)}<div aria-hidden="true">{"<i></i>" * 5}</div></div>')
+    try:
+        yield
+    finally:
+        slot.empty()
 
 
 def film_url(movie_id):

@@ -109,9 +109,8 @@ class InsightTests(unittest.TestCase):
 
     def test_genres_average_matched_films_only(self):
         genres = {"A": ["Drama", "Comedy"], "B": ["Drama"]}
-        data, matched = genre_averages([film("A"), film("B", rating=2), film("C")],
+        data = genre_averages([film("A"), film("B", rating=2), film("C")],
                                        lambda title, year: genres.get(title))
-        self.assertEqual(matched, 2)
         self.assertEqual(data, {"Drama": (3.5, 2), "Comedy": (5, 1)})
 
     @patch("pairing_ui.st")
