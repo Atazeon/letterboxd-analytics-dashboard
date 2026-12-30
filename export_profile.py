@@ -10,16 +10,16 @@ from movie_metadata import title_key
 def records(frame, date_column="Date"):
     if not {"Name", "Year"}.issubset(frame.columns):
         raise ValueError("Export files must contain Name and Year columns.")
+    years = pd.to_numeric(frame["Year"], errors="coerce")
+    ratings = pd.to_numeric(frame.get("Rating", pd.Series(index=frame.index, dtype=float)), errors="coerce")
+    dates = frame.get(date_column, pd.Series("", index=frame.index)).fillna("")
     result = []
-    for _, row in frame.iterrows():
-        title = str(row["Name"]).strip() if pd.notna(row["Name"]) else ""
-        year = pd.to_numeric(row["Year"], errors="coerce")
+    for title, year, rating, day in zip(frame["Name"].fillna("").astype(str).str.strip(), years, ratings, dates):
         if not title or pd.isna(year) or not 1800 <= year <= 2200 or year % 1:
             continue
-        rating = pd.to_numeric(row.get("Rating"), errors="coerce")
         if pd.isna(rating) or not 0.5 <= rating <= 5 or rating * 2 % 1:
             rating = None
-        result.append({"title": title, "year": int(year), "rating": rating, "date": str(row.get(date_column, ""))})
+        result.append({"title": title, "year": int(year), "rating": rating, "date": str(day)})
     return result
 
 
@@ -33,14 +33,11 @@ def unique_films(films):
 def make_profile(diary, ratings=None, watched=None, watchlist=None):
     diary_films = records(diary, "Watched Date")
     current_ratings = records(ratings) if ratings is not None else []
-    rating_source = unique_films(f for f in diary_films if f["rating"] is not None) if ratings is None else current_ratings
-    rated = {
-        (title_key(film["title"]), film["year"]): film
-        for film in rating_source if film["rating"] is not None
-    }
+    rating_source = diary_films if ratings is None else current_ratings
+    rated = unique_films(film for film in rating_source if film["rating"] is not None)
     watched_films = records(watched) if watched is not None else []
     return {
-        "rated": list(rated.values()),
+        "rated": rated,
         "watched": unique_films(diary_films + current_ratings + watched_films),
         "watchlist": unique_films(records(watchlist)) if watchlist is not None else [],
     }

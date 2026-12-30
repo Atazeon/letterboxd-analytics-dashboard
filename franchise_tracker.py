@@ -3,6 +3,7 @@ from datetime import date
 from html import escape
 from statistics import mean
 
+import pandas as pd
 import streamlit as st
 
 from movie_metadata import CANDIDATE_FIELDS, MetadataError, film_key, parallel_lookup, rated_movie, tmdb_get
@@ -58,10 +59,18 @@ def build_series(collection, seen, today):
                   len(main), len(remaining), mean(ratings) if ratings else None, latest, next_part, gap)
 
 
-def franchise_progress(profile, get, today, dates):
+def franchise_progress(profile, get, today, dates, known=None):
+    ratings = {film_key(f["title"], f["year"]): f["rating"] for f in profile["rated"]}
+
     def resolve(film):
         try:
-            return rated_movie(film["title"], film["year"], get, film.get("tmdb_id"))
+            key = film_key(film["title"], film["year"])
+            mid = film.get("tmdb_id")
+            if known and key in known and not mid:
+                mid, collection = known[key]
+                if key not in ratings:
+                    return {"id": mid, "belongs_to_collection": {"id": collection} if collection else None}
+            return rated_movie(film["title"], film["year"], get, mid)
         except MetadataError:
             return {}
 
@@ -71,12 +80,11 @@ def franchise_progress(profile, get, today, dates):
         except MetadataError:
             return None
 
-    ratings = {film_key(f["title"], f["year"]): f["rating"] for f in profile["rated"]}
     watched = profile["watched"]
-    seen, rated, collections = {}, {}, set()
+    seen, history, collections = {}, {}, set()
     missing = 0
     for film, movie in zip(watched, parallel_lookup(resolve, watched)):
-        if not movie.get("id"):
+        if movie.get("id") is None:
             missing += 1
             continue
         mid = movie["id"]
@@ -84,7 +92,7 @@ def franchise_progress(profile, get, today, dates):
         score = ratings.get(key)
         seen[mid] = (score, dates.get(key, ""))
         if score is not None:
-            rated[mid] = (movie, score)
+            history.update(rating_history([(movie, score)]))
         if movie.get("belongs_to_collection"):
             collections.add(movie["belongs_to_collection"]["id"])
 
@@ -95,7 +103,6 @@ def franchise_progress(profile, get, today, dates):
         elif row := build_series(data, seen, today):
             rows.append(row)
 
-    history = rating_history(rated.values())
     active = [row for row in rows if row.upcoming]
 
     def details(row):
@@ -127,8 +134,13 @@ def load_franchises(profile, context, api_key, diary):
             for title, year, day in diary[["Name", "Year", "Watched Date"]].dropna().itertuples(index=False, name=None):
                 key = film_key(title, int(year))
                 dates[key] = max(dates.get(key, ""), day.date().isoformat())
+            state = st.session_state.get("diary_metadata", {})
+            known = {}
+            if state.get("fingerprint") == context:
+                for row in state["films"].dropna(subset=["Year", "TMDB_ID"]).itertuples():
+                    known[film_key(row.Name, row.Year)] = (int(row.TMDB_ID), int(row.Collection) if pd.notna(row.Collection) else None)
             with loading_films("Finding your franchises…"):
-                rows, missing = franchise_progress(profile, lambda path, **kw: tmdb_get(path, api_key, **kw), today, dates)
+                rows, missing = franchise_progress(profile, lambda path, **kw: tmdb_get(path, api_key, **kw), today, dates, known)
             if not missing:
                 saved_result("franchises", [asdict(row) for row in rows])
         cached = st.session_state["franchise_progress"] = (context, today, rows, missing)

@@ -17,7 +17,7 @@ from recommendation_feedback import read_feedback
 from film_wrapped import render_film_wrapped
 from world_cinema import render_world_cinema, render_people
 from viewing_milestones import render_challenges, render_viewing_milestones
-from movie_metadata import MetadataError, apply_matches, fetch_movie_metadata, film_key, flush_movies, parallel_lookup, tmdb_get
+from movie_metadata import MATCHER_VERSION, MetadataError, apply_matches, fetch_movie_metadata, film_key, flush_movies, parallel_lookup, tmdb_get
 from match_review import review_matches
 from movie_search import comparison_controls, render_movie_search
 from presentation import loading_films, PALETTES, remember_theme, sync_theme
@@ -68,6 +68,7 @@ PROFILE_RESULTS = ("shared_tastes", "world_cache", "recommendation_cache", "pars
 
 def reset_views():
     st.session_state.pop("page", None)
+    st.session_state.pop("saved_version", None)
     for key in list(st.session_state):
         if key in PROFILE_RESULTS + VIEW_KEYS or key.startswith(PROFILE_WIDGETS):
             st.session_state.pop(key)
@@ -100,9 +101,9 @@ if error := st.session_state.pop("profile_error", None):
     st.warning(error)
 if notice := st.session_state.pop("profile_notice", None):
     st.success(notice)
-if st.session_state.get("matcher_version") != 5:
+if st.session_state.get("matcher_version") != MATCHER_VERSION:
     reset_views()
-    st.session_state["matcher_version"] = 5
+    st.session_state["matcher_version"] = MATCHER_VERSION
 
 sync_streaming_preferences()
 
@@ -181,13 +182,11 @@ def enrich_upload(frame, state, matches, api_key, required):
         st.warning("Film details aren't configured on this app yet. Diary entries, ratings, and viewing trends are still available.")
     if not pending or not metadata:
         return frame
-    result = frame.astype({c: object for c in METADATA_COLUMNS if c in frame and c not in ("Runtime", "TMDB_Rating", "Votes", "Collection")})
-    result["Review"] = ""
-    for index, name, year in result[["Name", "Year"]].dropna().itertuples():
-        details = metadata.get((name, int(year)), {})
-        for column, value in details.items():
-            if column == "Review" or (pd.isna(result.at[index, column]) and value is not None):
-                result.at[index, column] = value
+    details = pd.DataFrame.from_records([{"Name": name, "Year": year, **data}
+                                         for (name, year), data in metadata.items()])
+    result = add_known_metadata(frame, details)
+    result["Review"] = [metadata.get((name, year), {}).get("Review", "")
+                        for name, year in frame[["Name", "Year"]].itertuples(index=False)]
     return result
 
 
@@ -289,7 +288,7 @@ if selection is None:
     st.stop()
 
 source = selection[0]
-st.session_state.pop("saved_version", None)
+previous_version = st.session_state.pop("saved_version", None)
 lookup = (lambda path, **params: tmdb_get(path, api_key, **params)) if api_key else None
 
 archive = example_path.with_name("example-export.zip")
@@ -315,7 +314,11 @@ try:
         if saved is None:
             raise ValueError("No saved profile for that username.")
         profile, updated = saved
-        st.session_state["saved_version"] = (username.strip().lower(), updated)
+        version = (username.strip().lower(), updated)
+        if previous_version and previous_version != version:
+            for key in PROFILE_RESULTS:
+                st.session_state.pop(key, None)
+        st.session_state["saved_version"] = version
         context = f"saved-{username.lower()}-{updated.isoformat()}"
         diary = profile.get("diary")
         if diary is not None:

@@ -79,8 +79,8 @@ def normalize_diary(frame, allow_empty=False):
 
 def add_known_metadata(frame, example):
     result = frame.copy()
-    known = example.drop_duplicates(["Name", "Year"]).set_index(["Name", "Year"])
-    keys = pd.MultiIndex.from_frame(result[["Name", "Year"]])
+    known = example.assign(_title=example["Name"].map(title_key)).drop_duplicates(["_title", "Year"]).set_index(["_title", "Year"])
+    keys = pd.MultiIndex.from_arrays([result["Name"].map(title_key), result["Year"]])
     for column in METADATA_COLUMNS:
         if column not in result:
             result[column] = pd.NA

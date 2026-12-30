@@ -251,11 +251,17 @@ def favorite_details(rated, api_key, films=None):
         found = known.get(film_key(film["title"], film["year"]))
         if found and (not film.get("tmdb_id") or film["tmdb_id"] == found["id"]):
             return found
-        return rated_movie(film["title"], film["year"], lambda path, **params: tmdb_get(path, api_key, **params), film.get("tmdb_id"))
+        try:
+            return rated_movie(film["title"], film["year"], lambda path, **params: tmdb_get(path, api_key, **params), film.get("tmdb_id"))
+        except MetadataError:
+            return None
 
     favorites = [film for film in rated if film["rating"] >= 4]
     results = []
     for film, data in zip(favorites, parallel_lookup(lookup, favorites)):
+        if data is None:
+            results.append(None)
+            continue
         results.append({
             **film,
             "id": data.get("id"),
@@ -631,6 +637,9 @@ def load_favorites(profile, context, api_key, films):
         try:
             with loading_films("Looking up your highest-rated films…"):
                 saved = (context, favorite_details(profile["rated"], api_key, films))
+                if None in saved[1]:
+                    st.button("Retry missing favorites")
+                    return [item for item in saved[1] if item is not None]
                 st.session_state["favorite_details"] = saved
         except MetadataError as error:
             st.warning(str(error))

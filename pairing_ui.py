@@ -1,6 +1,7 @@
 from collections import defaultdict
 from html import escape
 from pathlib import Path
+from time import monotonic
 
 import pandas as pd
 import psycopg
@@ -186,6 +187,7 @@ def render_pairing(api_key, loaded_username=None):
                 st.info("Saved profiles are temporarily unavailable. Try Movie Night again later.")
                 return
             lookup = (lambda path, **params: tmdb_get(path, api_key, **params)) if api_key else None
+            revision = store.revision
             records = tuple(parallel_lookup(lambda name: store.load(name, get=lookup), names))
             missing = [name for name, record in zip(names, records) if record is None]
             if missing:
@@ -195,6 +197,7 @@ def render_pairing(api_key, loaded_username=None):
                 st.session_state["movie_pair"] = previous
             else:
                 st.session_state["movie_pair"] = {"names": names, "records": records}
+            st.session_state["movie_pair"].update(revision=revision, checked=monotonic())
         except ValueError as error:
             st.error(str(error))
             return
@@ -206,6 +209,22 @@ def render_pairing(api_key, loaded_username=None):
     if pair is None:
         return
     names, records = pair["names"], pair["records"]
+    if "revision" in pair:
+        try:
+            store = profile_store()
+            if store is None:
+                st.warning("Saved profiles are temporarily unavailable.")
+                return
+            if pair["revision"] != store.revision or monotonic() - pair.get("checked", 0) >= 30:
+                revision = store.revision
+                if not store.versions_current(dict(zip(names, (record[1] for record in records)))):
+                    st.session_state.pop("movie_pair")
+                    st.info("A profile changed. Load the profiles again for updated picks.")
+                    return
+                pair.update(revision=revision, checked=monotonic())
+        except psycopg.Error:
+            st.warning("Couldn’t refresh the profiles. Try again shortly.")
+            return
     profiles = [record[0] for record in records]
     if len(names) == 2:
         with st.container(key="pair_summaries"):

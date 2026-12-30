@@ -11,6 +11,7 @@ import requests
 from cachetools import TTLCache, cached
 
 
+MATCHER_VERSION = 6
 CANDIDATE_FIELDS = "credits,alternative_titles,keywords,release_dates"
 RATED_FIELDS = "credits,recommendations,similar,keywords"
 _requests = BoundedSemaphore(4)
@@ -134,25 +135,29 @@ def _cached_response(path, api_key, hour, **params):
 
 
 def movie_names(movie):
-    aliases = movie.get("alternative_titles", {}).get("titles", [])
+    aliases = (movie.get("alternative_titles") or {}).get("titles") or []
     titles = [movie.get("title", ""), movie.get("original_title", "")]
     titles.extend(alias.get("title", "") for alias in aliases)
     return {title_key(title) for title in titles if title}
 
 
 def matching_movies(title, year, results, get):
-    nearby = [m for m in results if m.get("media_type", "movie") == "movie" and (m.get("release_date") or "")[:4].isdigit()
+    nearby = [m for m in results if m.get("id") is not None and m.get("media_type", "movie") == "movie" and (m.get("release_date") or "")[:4].isdigit()
               and abs(int(m["release_date"][:4]) - year) <= 1]
     nearby.sort(key=lambda m: abs(int(m["release_date"][:4]) - year))
     name = title_key(title)
+    if not name:
+        return []
     matches = [m for m in nearby if name in movie_names(m)]
-    if not matches:
-        for movie in nearby[:3]:
+    if not any(int(m["release_date"][:4]) == year for m in matches):
+        for movie in nearby:
+            if matches and int(movie["release_date"][:4]) != year:
+                break
             try:
                 aliases = get(f"movie/{movie['id']}/alternative_titles")
             except MovieNotFound:
                 continue
-            if any(title_key(alias.get("title", "")) == name for alias in aliases.get("titles", [])):
+            if any(title_key(alias.get("title") or "") == name for alias in aliases.get("titles", [])):
                 matches.append(movie)
     if len(matches) < 2:
         return matches

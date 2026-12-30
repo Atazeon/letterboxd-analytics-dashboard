@@ -678,10 +678,17 @@ def candidate_pools(profiles, get, report, cache, streaming_region, **filters):
     shortlist = list(dict.fromkeys(mid for pool in pools for mid in pool["shortlist"]))
     detail_fields = CANDIDATE_FIELDS + (",watch/providers" if streaming_region else "")
 
+    failures = []
+
     def fetch_details(movie_id):
         try:
             details = get(f"movie/{movie_id}", append_to_response=detail_fields)
+            if details.get("id") != movie_id or not details.get("title"):
+                return None
         except MovieNotFound:
+            return None
+        except MetadataError as error:
+            failures.append(error)
             return None
         if streaming_region:
             details = dict(details)
@@ -693,6 +700,9 @@ def candidate_pools(profiles, get, report, cache, streaming_region, **filters):
         try:
             return first_installment(get(f"collection/{collection}").get("parts", []))
         except MovieNotFound:
+            return None
+        except MetadataError as error:
+            failures.append(error)
             return None
 
     details_by_id = {}
@@ -709,6 +719,10 @@ def candidate_pools(profiles, get, report, cache, streaming_region, **filters):
     for pool in pools:
         pool["candidates"] = resolve_pool(pool, details_by_id, series_openers, **options)
         del pool["shortlist"]
+    if failures:
+        if any(len(pool["candidates"]) < 4 for pool in pools):
+            raise failures[0]
+        return pools
     cache.pop("responses")
     cache.pop("pending")
     cache.update(key=key, pools=pools)
@@ -847,9 +861,15 @@ def upcoming_releases(get, history, watched, dismissed, today, max_age=None):
             return movie, predict_rating(movie, history)
         except MovieNotFound:
             return
+        except MetadataError as error:
+            failures.append(error)
+            return
 
+    failures = []
     ids = list(dict.fromkeys(item["id"] for item in results if item["id"] not in dismissed))
-    picks = filter(None, parallel_lookup(score, ids))
+    picks = [pick for pick in parallel_lookup(score, ids) if pick]
+    if not picks and failures:
+        raise failures[0]
     return sorted(picks, key=lambda pair: (-(pair[1].stars or 0), pair[0]["release_date"]))[:6]
 
 

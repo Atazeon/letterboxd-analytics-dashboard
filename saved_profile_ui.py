@@ -7,7 +7,7 @@ import streamlit as st
 from app_settings import setting
 from email_verification import code_form, device_token, remember_browser, send_code
 from metadata_cache import MovieCache
-from movie_metadata import title_key, use_movie_cache
+from movie_metadata import MATCHER_VERSION, title_key, use_movie_cache
 from recommendations import MODEL
 from saved_profiles import ProfileStore, export_timestamp, older_export_warning, username_key
 
@@ -243,7 +243,7 @@ def offer_save_profile(store, account, profile, diary, context, filename, get=No
 def saved_result(section, value=None):
     current = st.session_state.get("saved_version")
     if current:
-        stamp = f"{MODEL}:{date.today()}"
+        stamp = f"{MODEL}:{MATCHER_VERSION}:{date.today()}"
         return profile_store().result(*current, section, stamp, value)
 
 

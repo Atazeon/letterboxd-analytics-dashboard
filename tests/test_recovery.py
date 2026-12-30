@@ -71,8 +71,11 @@ class ProfileUpdateTests(unittest.TestCase):
     def test_update_and_undo_are_versioned(self):
         first = self.store.save(self.name, {"watched": []}, verified_email=self.email)
         original, _ = self.store.load(self.name)
+        self.assertTrue(self.store.versions_current({self.name: first}))
         changed = {"watched": [{"title": "Arrival", "year": 2016}]}
         updated = self.store.save(self.name.upper(), changed, verified_email=self.email, expected_update=first)
+        self.assertFalse(self.store.versions_current({self.name: first}))
+        self.assertTrue(self.store.versions_current({self.name: updated}))
         self.assertIsNone(self.store.previous_export(self.name, first))
         self.assertEqual(self.store.previous_export(self.name, updated)["watched"], [])
         self.assertNotEqual(self.store.load(self.name)[0], original)

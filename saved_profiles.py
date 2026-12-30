@@ -222,6 +222,14 @@ class ProfileStore:
         except psycopg.Error:
             return None
 
+    def versions_current(self, versions):
+        with self.connect() as db:
+            current = dict(db.execute(
+                "SELECT username, updated_at FROM letterboxd_profiles WHERE username = ANY(%s)",
+                (list(versions),),
+            ).fetchall())
+        return current == versions
+
     def previous_export(self, username, version):
         with self.connect() as db:
             row = db.execute("""
