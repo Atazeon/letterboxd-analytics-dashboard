@@ -1,6 +1,5 @@
 from collections import defaultdict
 from html import escape
-from time import monotonic
 
 import pandas as pd
 import psycopg
@@ -80,8 +79,28 @@ def render_compatibility(profiles, names):
         preview_compatibility(names, score, count, favorites)
 
 
+def pair_current(pair):
+    versions = {name: record[1] for name, record in zip(pair["names"], pair["records"])}
+    try:
+        store = profile_store()
+        if store is None:
+            st.warning("Saved profiles are temporarily unavailable.")
+            return False
+        if store.versions_current(versions):
+            return True
+    except psycopg.Error:
+        st.warning("Couldn’t refresh the profiles. Try again shortly.")
+        return False
+    st.session_state.pop("movie_pair", None)
+    st.info("A profile changed. Load the profiles again for updated picks.")
+    return False
+
+
 @st.dialog("Movie Night card", width="large")
 def preview_compatibility(names, score, count, favorites):
+    pair = st.session_state.get("movie_pair")
+    if not pair or pair["names"] != names or not pair_current(pair):
+        return
     controls, preview = st.columns([3, 2])
     with controls:
         shape = st.segmented_control("Format", ["Story", "Square"], default="Story", required=True)
@@ -213,7 +232,6 @@ def render_pairing(api_key, loaded_username=None):
                 st.info("Saved profiles are temporarily unavailable. Try Movie Night again later.")
                 return
             lookup = (lambda path, **params: tmdb_get(path, api_key, **params)) if api_key else None
-            revision = store.revision
             records = tuple(parallel_lookup(lambda name: store.load(name, get=lookup), names))
             missing = [name for name, record in zip(names, records) if record is None]
             if missing:
@@ -223,7 +241,7 @@ def render_pairing(api_key, loaded_username=None):
                 st.session_state["movie_pair"] = previous
             else:
                 st.session_state["movie_pair"] = {"names": names, "records": records}
-            st.session_state["movie_pair"].update(revision=revision, checked=monotonic())
+
         except ValueError as error:
             st.error(str(error))
             return
@@ -235,22 +253,8 @@ def render_pairing(api_key, loaded_username=None):
     if pair is None:
         return
     names, records = pair["names"], pair["records"]
-    if "revision" in pair:
-        try:
-            store = profile_store()
-            if store is None:
-                st.warning("Saved profiles are temporarily unavailable.")
-                return
-            if pair["revision"] != store.revision or monotonic() - pair.get("checked", 0) >= 30:
-                revision = store.revision
-                if not store.versions_current(dict(zip(names, (record[1] for record in records)))):
-                    st.session_state.pop("movie_pair")
-                    st.info("A profile changed. Load the profiles again for updated picks.")
-                    return
-                pair.update(revision=revision, checked=monotonic())
-        except psycopg.Error:
-            st.warning("Couldn’t refresh the profiles. Try again shortly.")
-            return
+    if not pair_current(pair):
+        return
     profiles = [record[0] for record in records]
     if len(names) == 2:
         with st.container(key="pair_summaries"):
@@ -274,7 +278,7 @@ def render_pairing(api_key, loaded_username=None):
     shared_films = shared_unwatched(profiles)
     if st.button("Create Group Wrapped", icon=":material/share:"):
         share_highlights(f"Group Wrapped · {len(names)} viewers", group_highlights(profiles, len(shared_films)),
-                         "group-wrapped.png")
+                         "group-wrapped.png", check_access=lambda: pair_current(pair))
     if shared_films:
         st.subheader(f"Shared watchlist · {len(shared_films)} unwatched", anchor=False)
         if api_key:

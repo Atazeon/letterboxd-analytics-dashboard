@@ -12,7 +12,7 @@ from ui.recommendation_feedback import clear_feedback, record_feedback
 from core.recommendations import upcoming_releases, AGE_RATINGS, MOODS, confidence, matched_films, predict_rating, rank_watchlist, rating_history, matches_mood, movie_age_rating, random_watchlist_pick, franchise_note, recommend, recommendation_batch, watched_index
 from ui.presentation import loading_films, film_url, poster_grid, poster_limit, poster_html, poster_tile
 from ui.streaming_preferences import remember_streaming
-from ui.saved_profile_ui import saved_result
+from ui.saved_profile_ui import require_current_profile, saved_result
 
 
 def region_from_location(location, names):
@@ -461,6 +461,7 @@ def render_watchlist(profile, context, api_key, dismissed):
 
 @st.fragment
 def random_pick_controls(profile, context, api_key, dismissed, streaming):
+    require_current_profile()
     region, services, free = streaming
     st.subheader("Random watchlist pick", anchor=False)
     with st.container(border=True):
@@ -500,6 +501,7 @@ def random_pick_controls(profile, context, api_key, dismissed, streaming):
 
 @st.dialog("Upcoming releases", width="large")
 def show_upcoming(profile, context, api_key, dismissed, age_rating):
+    require_current_profile()
     today = date.today()
     st.caption("Popular films opening worldwide in the next 180 days, ranked by predicted rating. Local dates may vary.")
 

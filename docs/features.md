@@ -3,7 +3,7 @@
 ## Open a profile
 
 - **New here?** Download your ZIP from Letterboxd under [Settings → Data → Export your data](https://letterboxd.com/settings/data/). Upload it and select **Open diary**, or select **Try Atazeon’s example** to explore without an export.
-- **Share a saved profile** with **Share profile** beside the username. Copy the link to open its analytics directly. Opening a link leaves the browser’s remembered profile unchanged.
+- **Share a public profile** with **Share profile** beside the username. Copy the link to open its analytics directly. Opening a link leaves the browser’s remembered profile unchanged.
 - **Already saved a profile?** Enter your saved username and select **Open diary**. The browser reopens your last saved profile when available. Use **Switch profile** to change diaries or [**Forget this device**](#saved-profiles) to clear local access.
 - **Watching together?** Open [**Movie Night**](#movie-night) directly from the opening screen or from the sidebar.
 
@@ -80,17 +80,27 @@ Choose a country in the recommendation or Movie Night filters, then open **Where
 
 Open your ZIP and select **Save this profile → Save profile**. Enter the six-digit code sent to the email address in the export. The app verifies access to that inbox. It cannot independently verify ownership of the Letterboxd username because ZIP contents are editable. Older profiles link to an inbox on their first verified update.
 
-Anyone who knows the username can open the saved diary, ratings, watched films and watchlist or use Movie Night. The email stays private. To update the profile, upload a new ZIP with the same username and review the changes. Codes go to the original verified address even when the new ZIP lists a different email. Older exports require confirmation. You can undo the latest update in the same session.
+New and existing profiles default to public. Anyone with the username or link can open the diary, dates, ratings, watched films and watchlist or use Movie Night. The linked email is never shown.
 
-Opening or saving a profile remembers its username in this browser. On your next visit the app checks that the profile is available before opening it. Use **Switch profile** to change profiles or **Forget this device** to return to the opening screen and clear the username and local update credentials. Remembering a username gives view access only.
+Select **Private profile** on first save to keep everything private. To switch later, open **Manage profile** and choose **Make private** or **Make public**. Confirm with a fresh email code. Updates retain the setting. Private profiles require an email code to open in a new session, including through old links. They cannot join Movie Night, even when open. You can still download your own cards. Changing visibility cannot recall information someone already viewed or downloaded.
+
+To update the profile, upload a new ZIP with the same username and review the changes. Codes go to the original verified address even when the new ZIP lists a different email. Older exports require confirmation. You can undo the latest update in the same session.
+
+Opening or saving a profile remembers its username in this browser. On your next visit the app checks that the profile is available before opening it. Use **Switch profile** to change profiles or **Forget this device** to return to the opening screen and clear the username and local update credentials. Remembering a username does not unlock a private profile.
 
 On a personal device, **Remember this browser** allows updates for 30 days. Load a saved username and open **Manage profile** to delete the saved profile or change its email. Both require fresh verification. Changing email verifies both inboxes and revokes remembered browsers. Deleting a profile removes its saved data, backup and remembered browsers. It also clears that profile’s feedback and sign-in token in the current browser. Other browsers retain local data. General browser preferences and the separate Neon Auth account remain.
+
+## Account recovery
+
+If you still have access to the linked inbox, use **Manage profile → Change email**. For a disputed username or lost email, contact the dashboard operator privately. If you need a contact channel, [request one on GitHub](https://github.com/Atazeon/letterboxd-analytics-dashboard/issues/new). Issues are public. Leave out usernames, emails, ZIP files and codes.
+
+The operator will ask you to place a temporary public code in your Letterboxd bio and check the live profile. Remove it after review. A separate private reply confirms the replacement inbox. Never post an email verification code in your bio or share an app sign-in code. A disputed profile stays protected until the operator resolves who owns the saved data.
 
 ## Movie Night
 
 After loading two or more profiles in **Find a film**, choose **Create Group Wrapped** for a downloadable graphic in your selected colors. It summarizes shared viewing and ratings without including usernames.
 
-1. Save a profile for each person.
+1. Each person needs a public saved profile.
 2. Enter your username or select **Use my loaded profile**. In **Compatibility**, enter one friend’s username. In **Find a film**, enter one or more friends’ usernames separated by commas. Select **Load profiles**.
 3. Choose **Compatibility** for shared favorites, rating differences and genre comparisons. Select **Create compatibility card** to preview a Story (1080 × 1920) or square PNG. Usernames are hidden unless you select **Show usernames**. The download matches the preview.
 4. Open **Find a film** to review the shared watchlist, adjust filters and select **Find movie-night picks**. The shared watchlist shows up to five posters, followed by a table of the remaining titles. Groups go straight to this view. Scores and compatibility cards are for pairs only.

@@ -10,7 +10,7 @@ Download your ZIP from Letterboxd under [Settings → Data → Export your data]
 
 Exports can include up to 25,000 distinct films and 100,000 total rows across the diary, ratings, watched and watchlist files. Rewatches count toward the row limit.
 
-**Saved profiles are public.** Anyone with the username can view the saved diary, ratings, watched films and watchlist. Uploading a ZIP alone keeps it in your session.
+**Saved profiles are public by default.** Anyone with the username can view a public diary, ratings, watched films and watchlist. Select **Private profile** before saving or change visibility later under **Manage profile**. Private profiles require email verification and cannot join Movie Night. Uploading a ZIP alone keeps it in your session.
 
 ## Run locally
 

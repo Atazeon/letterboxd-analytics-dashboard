@@ -37,3 +37,14 @@ python -m unittest discover -s tests -v
 ```
 
 See [developer prediction checks](predictions.md#developer-prediction-checks) for offline accuracy reports.
+
+## Manual recovery
+
+Use a private channel. Record the exact username and proposed replacement address before issuing any codes. For a dispute, contact the current owner separately without disclosing either party’s address. Review evidence connecting the claimant to the saved data. A recycled username or a bio alone is insufficient. Leave unresolved claims unchanged and never send a claimant the existing export.
+
+After review, run `python -m scripts.recover_profile` from a private administrator terminal with the correct database configured. The command requires a linked account. For an older unlinked profile, verify the live bio manually if disputed and resolve the dispute before directing anyone through first save.
+
+1. Send the generated bio challenge privately to the claimant. Ask them to edit the bio on the exact account under review.
+2. Send the separate reply challenge only to the proposed inbox. Require a reply from that address. Never request an app OTP.
+3. Visit the exact Letterboxd URL printed by the script. Confirm the username and copy the code from the live bio yourself. Reject screenshots and redirects to other usernames. Enter the private reply separately. Abort if either check fails.
+4. Both challenges expire after 30 minutes. Restarting generates new codes. A concurrent profile change blocks recovery. Success changes the linked email, revokes remembered devices and invalidates prior profile versions. Ask the claimant to remove the bio code and open the profile with the new address.

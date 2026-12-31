@@ -2,6 +2,8 @@ import re
 
 import streamlit as st
 
+from ui.saved_profile_ui import require_current_profile
+
 from core.movie_metadata import MetadataError, matching_movies, tmdb_get
 from ui.recommendation_ui import movie_card, prediction_history
 from core.recommendations import predict_rating, movie_age_rating, watched_index, watched_movie
@@ -131,6 +133,7 @@ def render_movie_search(profile, context, api_key):
 
 @st.dialog("Compare films", width="large")
 def compare_dialog(selected, profile, context, api_key):
+    require_current_profile()
     def get(path, **params):
         return tmdb_get(path, api_key, **params)
 

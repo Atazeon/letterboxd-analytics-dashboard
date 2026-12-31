@@ -5,6 +5,8 @@ from io import BytesIO
 from typing import NamedTuple
 
 import streamlit as st
+
+from ui.saved_profile_ui import require_current_profile
 from PIL import Image, ImageDraw, ImageFont
 
 
@@ -163,7 +165,12 @@ def story_canvas(palette):
 
 
 @st.dialog("Share highlights")
-def share_highlights(title, rows, filename):
+def share_highlights(title, rows, filename, *, check_access=None):
+    if check_access:
+        if not check_access():
+            return
+    else:
+        require_current_profile()
     palette = selected_palette()
     image = Image.new("RGB", (1080, 1080), palette.background)
     draw = ImageDraw.Draw(image)

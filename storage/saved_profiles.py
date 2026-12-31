@@ -99,6 +99,12 @@ def older_export_warning(timestamp, diary, saved):
     return None
 
 
+class PrivateProfile(ValueError):
+    def __init__(self, version):
+        self.version = version
+        super().__init__("This profile is private. Movie Night requires public profiles.")
+
+
 class ProfileStore:
     def __init__(self, url):
         self.pool = ConnectionPool(
@@ -177,6 +183,21 @@ class ProfileStore:
 
         self.invalidate(name)
 
+    def set_private(self, username, version, email, private):
+        name = username_key(username)
+        with self.connect() as db:
+            row = db.execute("""
+                UPDATE letterboxd_profiles
+                SET films = jsonb_set(films, '{_private}', to_jsonb(%s::boolean)),
+                    updated_at = now(), results = NULL
+                WHERE username = %s AND updated_at = %s AND owner_email = %s
+                RETURNING updated_at
+            """, (private, name, version, email)).fetchone()
+            if not row:
+                raise ValueError("Profile changed. Reload it and verify again.")
+        self.invalidate(name)
+        return row[0]
+
     def invalidate(self, name):
         with self.lock:
             self.revision += 1
@@ -201,11 +222,12 @@ class ProfileStore:
         except psycopg.Error:
             return None
 
-    def versions_current(self, versions):
+    def versions_current(self, versions, *, public=True):
         with self.connect() as db:
             current = dict(db.execute(
-                "SELECT username, updated_at FROM letterboxd_profiles WHERE username = ANY(%s)",
-                (list(versions),),
+                """SELECT username, updated_at FROM letterboxd_profiles WHERE username = ANY(%s)
+                   AND (NOT %s OR NOT films @> '{"_private": true}')""",
+                (list(versions), public),
             ).fetchall())
         return current == versions
 
@@ -217,30 +239,36 @@ class ProfileStore:
             """, (username_key(username), version)).fetchone()
         return row[0] if row else None
 
-    def load(self, username, get=None):
+    def load(self, username, get=None, *, unlocked=None):
         name = username_key(username)
         key = (name, get is not None)
         with self.lock:
             revision = self.revision
             hit = self.recent.get(key)
-        if hit:
+        if hit and self.versions_current({name: hit[1]}):
             return deepcopy(hit)
 
         with self.connect() as db:
             row = db.execute(
-                "SELECT films, updated_at FROM letterboxd_profiles WHERE username = %s",
-                (username_key(username),),
+                """SELECT CASE WHEN films @> '{"_private": true}' AND updated_at IS DISTINCT FROM %s
+                               THEN NULL ELSE films END, updated_at
+                   FROM letterboxd_profiles WHERE username = %s""",
+                (unlocked, name),
             ).fetchone()
 
         if not row:
             return None
         profile, version = row
+        if profile is None:
+            raise PrivateProfile(version)
         records = profile.pop("_predictions", {})
         processed = profile.pop("_model", None)
         if profile.get("matches"):
             apply_matches(profile, profile["matches"])
         if get and processed != MODEL:
             self.queue_predictions(name, version, profile, records, get)
+        if profile.get("_private"):
+            return row
         snapshot_row = deepcopy(row)
         with self.lock:
             if self.revision == revision:
@@ -287,7 +315,7 @@ class ProfileStore:
 
         self.invalidate(username_key(username))
 
-    def save(self, username, profile, *, diary=None, exported_at=None, expected_update=None, verified_email, remember_token=None, get=None):
+    def save(self, username, profile, *, diary=None, exported_at=None, expected_update=None, verified_email, remember_token=None, get=None, private=False):
         if not verified_email:
             raise ValueError("Verify your email before saving.")
         films = {
@@ -299,6 +327,8 @@ class ProfileStore:
             ]
             for group, entries in profile.items() if group in ("rated", "watched", "watchlist")
         }
+        if private and expected_update is None:
+            films["_private"] = True
         if profile.get("matches"):
             films["matches"] = profile["matches"]
         if diary is not None:
@@ -317,7 +347,7 @@ class ProfileStore:
                 result = db.execute("""
                     UPDATE letterboxd_profiles
                     SET results = NULL, previous_films = films,
-                        films = jsonb_strip_nulls(jsonb_build_object('_predictions', films->'_predictions')) || %s,
+                        films = jsonb_strip_nulls(jsonb_build_object('_predictions', films->'_predictions', '_private', films->'_private')) || %s,
                         updated_at = now(), owner_email = %s
                     WHERE username = %s AND updated_at = %s AND (owner_email IS NULL OR owner_email = %s)
                     RETURNING updated_at, films->'_predictions'
@@ -339,7 +369,9 @@ class ProfileStore:
         with self.connect() as db:
             changed = db.execute("""
                 UPDATE letterboxd_profiles
-                SET results = NULL, films = previous_films, previous_films = NULL, updated_at = now()
+                SET results = NULL, films = (previous_films - '_private') ||
+                    jsonb_strip_nulls(jsonb_build_object('_private', films->'_private')),
+                    previous_films = NULL, updated_at = now()
                 WHERE username = %s AND updated_at = %s AND previous_films IS NOT NULL
             """, (username_key(username), updated)).rowcount == 1
         if changed:

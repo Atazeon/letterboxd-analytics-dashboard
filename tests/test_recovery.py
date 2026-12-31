@@ -5,7 +5,7 @@ import unittest
 from uuid import uuid4
 
 from scripts.migrate import migrate
-from storage.saved_profiles import ProfileStore
+from storage.saved_profiles import ProfileStore, PrivateProfile
 
 
 @unittest.skipUnless(os.getenv("TEST_DATABASE_URL"), "Needs a test Postgres database")
@@ -24,11 +24,9 @@ class ProfileUpdateTests(unittest.TestCase):
             db.execute("DELETE FROM letterboxd_profiles WHERE username = %s", (self.name,))
 
     def test_cached_results_follow_profile_version(self):
-        from unittest.mock import patch
         version = self.store.save(self.name, {"watched": []}, verified_email=self.email)
         self.store.load(self.name)[0]["watched"].append("local edit")
-        with patch.object(self.store, "connect", side_effect=AssertionError("Unexpected database call")):
-            self.assertEqual(self.store.load(self.name)[0]["watched"], [])
+        self.assertEqual(self.store.load(self.name)[0]["watched"], [])
         for key in ("watchlist", "franchises"):
             self.store.result(self.name, version, key, "today", [{"id": 1}])
             self.assertEqual(self.store.result(self.name, version, key, "today"), [{"id": 1}])
@@ -119,6 +117,51 @@ class ProfileUpdateTests(unittest.TestCase):
         self.assertEqual(self.store.owner(self.name), "new@example.org")
         self.store.manage(self.name, self.store.load(self.name)[1], "new@example.org")
         self.assertIsNone(self.store.load(self.name))
+
+    def test_privacy_revokes_cached_profiles_and_survives_undo(self):
+        other = ProfileStore(os.environ["TEST_DATABASE_URL"])
+        self.addCleanup(other.pool.close)
+        original = self.store.save(self.name, {"rated": []}, verified_email=self.email)
+        self.assertIsNotNone(other.load(self.name))
+        other.result(self.name, original, "watchlist", "today", ["hidden"])
+        with self.assertRaises(ValueError):
+            self.store.set_private(self.name, original, "wrong@example.org", True)
+        private = self.store.set_private(self.name, original, self.email, True)
+        self.assertFalse(other.versions_current({self.name: private}))
+        self.assertIsNone(other.result(self.name, original, "watchlist", "today"))
+        for version in (None, original):
+            with self.assertRaises(PrivateProfile):
+                other.load(self.name, unlocked=version)
+        self.assertTrue(other.load(self.name, unlocked=private)[0]["_private"])
+        with self.assertRaises(PrivateProfile):
+            other.load(self.name)
+        updated = self.store.save(self.name, {}, expected_update=private, verified_email=self.email)
+        with self.assertRaises(PrivateProfile):
+            other.load(self.name, unlocked=private)
+        self.assertTrue(self.store.undo_save(self.name, updated))
+        with self.assertRaises(PrivateProfile) as denied:
+            other.load(self.name)
+        self.store.set_private(self.name, denied.exception.version, self.email, False)
+        self.assertFalse(other.load(self.name)[0]["_private"])
+
+    def test_manual_recovery_requires_both_proofs_and_revokes_access(self):
+        from unittest.mock import patch
+        from scripts.recover_profile import recover
+        first = self.store.save(self.name, {}, verified_email=self.email, private=True, remember_token="device")
+        with patch("scripts.recover_profile.secrets.token_hex", return_value="secret"), patch("builtins.print"):
+            for bio, reply, elapsed in [("wrong", "reply-secret", 1), ("LBA-secret", "wrong", 1),
+                                        ("LBA-secret", "reply-secret", 1800)]:
+                with patch("builtins.input", side_effect=[bio, reply]), patch(
+                    "scripts.recover_profile.monotonic", side_effect=[0, elapsed]
+                ), self.assertRaises(ValueError):
+                    recover(self.store, self.name, "new@example.org")
+                self.assertEqual(self.store.owner(self.name), self.email)
+            with patch("builtins.input", side_effect=["LBA-secret", "reply-secret"]):
+                recover(self.store, self.name, "new@example.org")
+        self.assertFalse(self.store.trusted(self.name, "device"))
+        self.assertEqual(self.store.owner(self.name), "new@example.org")
+        with self.assertRaises(PrivateProfile):
+            self.store.load(self.name, unlocked=first)
 
     def test_cooldown(self):
         self.store.reserve_email(self.email)

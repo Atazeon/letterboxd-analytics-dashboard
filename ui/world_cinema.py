@@ -7,6 +7,8 @@ import pandas as pd
 import pycountry
 import streamlit as st
 
+from ui.saved_profile_ui import require_current_profile
+
 from core.app_settings import DATA_DIR
 from core.movie_metadata import (
     CANDIDATE_FIELDS,
@@ -245,6 +247,7 @@ def render_rankings(films, all_stats, role, api_key):
 
 @st.fragment
 def render_people(films, profile, api_key, role):
+    require_current_profile()
     stats = cached_rankings(films, role)
     ranked = render_rankings(films, stats, role, api_key)
     if stats.empty:

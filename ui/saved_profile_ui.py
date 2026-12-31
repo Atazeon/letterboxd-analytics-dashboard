@@ -9,7 +9,7 @@ from storage.email_verification import code_form, device_token, remember_browser
 from storage.metadata_cache import MovieCache
 from core.movie_metadata import MATCHER_VERSION, title_key, use_movie_cache
 from core.recommendations import MODEL
-from storage.saved_profiles import ProfileStore, export_timestamp, older_export_warning, username_key
+from storage.saved_profiles import PrivateProfile, ProfileStore, export_timestamp, older_export_warning, username_key
 
 
 profile_memory = st.components.v2.component(
@@ -94,11 +94,29 @@ def profile_store():
     return open_profile_store(url) if url else None
 
 
+def require_current_profile():
+    saved = st.session_state.get("saved_version")
+    if not saved:
+        return
+    name, version = saved
+    try:
+        store = profile_store()
+        public = st.session_state.get("private_access") != saved
+        if store and store.versions_current({name: version}, public=public):
+            return
+    except psycopg.Error:
+        st.warning("Unable to check profile access. Please try again.")
+        st.stop()
+    st.rerun()
+
+
 def render_profile_summary(username, profile, updated, *, share=True):
     with st.container(border=True, key=f"profile_summary_{share}_{username}"):
         with st.container(horizontal=True, vertical_alignment="center"):
             st.markdown(f"**{username}**", width="content")
-            if share:
+            if profile.get("_private"):
+                st.caption("Private")
+            elif share:
                 with st.popover("Share profile"):
                     st.caption("Anyone with this link can view your saved films, ratings, diary and watchlist.")
                     st.code(f"https://letterboxdanalytics.streamlit.app/?profile={username_key(username)}", language=None, wrap_lines=True)
@@ -115,6 +133,7 @@ def render_profile_summary(username, profile, updated, *, share=True):
 
 @st.dialog("Since last export")
 def show_changes(store, username, updated, profile):
+    require_current_profile()
     try:
         previous = store.previous_export(username, updated)
     except psycopg.Error:
@@ -149,6 +168,36 @@ def profile_changes(profile, previous):
     return changes
 
 
+def recovery_help():
+    st.caption("Lost email access or a disputed username? [Request manual review](https://github.com/Atazeon/letterboxd-analytics-dashboard/blob/main/docs/features.md#account-recovery).")
+
+
+def load_profile(store, username, get=None):
+    name = username_key(username)
+    unlocked = st.session_state.get("private_access")
+    try:
+        if unlocked and unlocked[0] == name:
+            return store.load(name, get=get, unlocked=unlocked[1])
+        return store.load(name, get=get)
+    except PrivateProfile as locked:
+        st.session_state.pop("movie_pair", None)
+        st.session_state.pop("compare_films", None)
+        st.info("This profile is private. Verify the linked email to open it in this session.")
+        recovery_help()
+        action = ("unlock", name, locked.version)
+        challenge = st.session_state.get("challenge")
+        try:
+            if challenge and challenge.action == action:
+                if code_form(store, challenge, "Open private profile")[0]:
+                    st.session_state["private_access"] = (name, locked.version)
+                    st.rerun()
+            elif st.button("Send verification code"):
+                send_code(store, action, store.owner(name))
+        except ValueError as error:
+            st.error(str(error))
+        raise
+
+
 def offer_save_profile(store, account, profile, diary, context, filename, get=None):
     if store is None:
         return
@@ -158,7 +207,10 @@ def offer_save_profile(store, account, profile, diary, context, filename, get=No
                 st.error(account.error)
                 return
             username = account.username
-            previous = store.load(username)
+            try:
+                previous = load_profile(store, username)
+            except PrivateProfile:
+                return
             version = previous[1] if previous else None
             matches = previous[0].get("matches", {}).copy() if previous else {}
             matches.update(st.session_state.get("match_edits", {}))
@@ -188,7 +240,17 @@ def offer_save_profile(store, account, profile, diary, context, filename, get=No
             challenge = st.session_state.get("challenge")
             remember = False
             st.write(f"Save as **{username}**")
-            st.caption("Anyone with this username can see your diary, watched films, ratings and watchlist. Your email stays private. The app saves predictions to compare with later ratings.")
+            private = bool(previous and previous[0].get("_private"))
+            if challenge and challenge.action[:4] == action:
+                private = challenge.action[4]
+            elif not previous:
+                private = st.checkbox("Private profile", key=f"private_{context}")
+            action = (*action, private)
+            if private:
+                st.caption("Only you can open this profile with email verification. Movie Night is unavailable.")
+            else:
+                st.caption("Anyone with your username can see your diary, watched films, ratings and watchlist.")
+            st.caption("Your email stays private. Saved predictions are compared with later ratings.")
             if previous:
                 changes = profile_changes(profile, previous[0])
                 st.markdown("**Update preview**")
@@ -223,10 +285,12 @@ def offer_save_profile(store, account, profile, diary, context, filename, get=No
             entries = diary[["Name", "Year", "Rating", "Watched Date"]].copy()
             entries["Watched Date"] = entries["Watched Date"].dt.strftime("%Y-%m-%d")
             updated = store.save(
-                username, profile, exported_at=timestamp, get=get,
+                username, profile, exported_at=timestamp, get=get, private=private,
                 diary=json.loads(entries.to_json(orient="records")), expected_update=version,
                 verified_email=email, remember_token=remember_browser(username) if remember else None,
             )
+            if private:
+                st.session_state["private_access"] = (username, updated)
             if username in st.session_state.get("movie_pair", {}).get("names", ()):
                 st.session_state.pop("movie_pair")
             st.session_state["last_profile"] = username
@@ -247,24 +311,39 @@ def saved_result(section, value=None):
         return profile_store().result(*current, section, stamp, value)
 
 
-def manage_profile(store, username, version):
+def manage_profile(store, username, version, private=False):
     username = username_key(username)
     with st.expander("Manage profile"):
+        recovery_help()
         try:
             challenge = st.session_state.get("challenge")
+            action = ("privacy", username, version, not private)
+            if challenge and challenge.action == action:
+                st.write(f"Make **{username}** {'public' if private else 'private'}?")
+                if code_form(store, challenge, "Verify and change privacy")[0]:
+                    updated = store.set_private(username, version, challenge.email, not private)
+                    st.session_state["private_access"] = None if private else (username, updated)
+                    st.session_state.pop("movie_pair", None)
+                    st.session_state["profile_notice"] = "Profile is now public." if private else "Profile is now private."
+                    st.rerun()
+                return
             if not challenge or challenge.action[:3] != ("manage", username, version):
-                with st.form(f"manage_{username}_{version}", clear_on_submit=True):
+                with st.form(f"manage_{username}_{version}", clear_on_submit=True, enter_to_submit=False):
                     st.caption("Changes require a fresh code sent to the verified address, even on a remembered browser.")
+                    st.caption("Public profiles are visible by username and link, including diary dates, ratings and watchlists. Private profiles cannot join Movie Night.")
+                    visibility = st.form_submit_button("Make public" if private else "Make private")
                     new = st.text_input("New email address").strip().lower()
                     change = st.form_submit_button("Change email")
                     confirm = st.checkbox("Permanently delete this profile, its backup and saved predictions")
                     delete = st.form_submit_button("Delete profile")
-                if not (change or delete):
+                if not (change or delete or visibility):
                     return
                 owner = store.owner(username)
                 if not owner:
                     st.info("Upload your Letterboxd ZIP and verify your email under Save this profile first.")
                     return
+                if visibility:
+                    send_code(store, action, owner)
                 if change:
                     if not new:
                         raise ValueError("Enter a new email address.")

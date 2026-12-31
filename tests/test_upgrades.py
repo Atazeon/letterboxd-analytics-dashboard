@@ -16,10 +16,13 @@ from test_recommendations import film, movie
 class UpgradeTests(TestCase):
     def test_compatibility_preview_and_download_share_username_choice(self):
         def render():
+            import streamlit as st
             from ui.pairing_ui import preview_compatibility
+            st.session_state["movie_pair"] = {"names": ("alex", "sam"), "records": [({}, 1), ({}, 2)]}
             preview_compatibility(("alex", "sam"), 80, 10, [])
 
         with (
+            patch("ui.pairing_ui.profile_store") as store,
             patch("ui.pairing_ui.compatibility_card", side_effect=[b"anonymous", b"named"]) as draw,
             patch("streamlit.download_button") as download,
             patch("streamlit.delta_generator.DeltaGenerator.image") as preview,
@@ -32,6 +35,12 @@ class UpgradeTests(TestCase):
                 self.assertEqual(draw.call_args.args[0], names)
                 self.assertEqual(download.call_args.args[1], png)
                 self.assertEqual(preview.call_args.args[0], png)
+            store.return_value.versions_current.return_value = False
+            app.run()
+            self.assertFalse(app.exception)
+            self.assertEqual(draw.call_count, 2)
+            self.assertEqual(download.call_count, 2)
+            self.assertNotIn("movie_pair", app.session_state)
 
     def test_card_handles_long_names_and_no_favorites(self):
         for favorites in ([], [("Long film " * 80, 5, 5)]):

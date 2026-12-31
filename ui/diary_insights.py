@@ -8,6 +8,8 @@ import pandas as pd
 import pycountry
 import streamlit as st
 
+from ui.saved_profile_ui import require_current_profile
+
 from ui.wrapped_story import personality_preview
 from ui.world_cinema import show_blind_spots, favorite_posters, rated_tile
 from ui.presentation import loading_films, film_url, poster_grid, poster_tile, summary_cards
@@ -216,6 +218,7 @@ def render_movie_records(films, diary):
 
 @st.fragment
 def render_calendar(frame):
+    require_current_profile()
     years = sorted(frame["Watched Date"].dropna().dt.year.unique(), reverse=True)
     with st.container(horizontal=True, vertical_alignment="center"):
         st.markdown("**Viewing calendar**", width="content")
@@ -308,6 +311,7 @@ def breakdown(films):
 
 @st.fragment
 def render_taste(films, groups):
+    require_current_profile()
     order = st.selectbox("Compare by", ["Most watched", "Highest rated", "Most favorites"],
                          key="taste_metric", width=200)
     metrics = {"Most watched": "Films", "Highest rated": "Average", "Most favorites": "Favorites"}
@@ -741,6 +745,7 @@ def taste_timeline(rows):
 
 @st.fragment
 def render_timeline(diary):
+    require_current_profile()
     dates = diary["Watched Date"].dropna()
     st.subheader("Taste over time", anchor=False)
     if dates.dt.to_period("M").nunique() < 2:

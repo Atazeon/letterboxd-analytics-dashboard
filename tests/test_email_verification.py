@@ -127,6 +127,12 @@ class ProfileFlowTests(unittest.TestCase):
             self.assertNotIn("diary_source", self.app.session_state)
 
     def test_first_save(self):
+        self.first_save(False)
+
+    def test_private_first_save(self):
+        self.first_save(True)
+
+    def first_save(self, private):
         from test_upload import Upload, HEADER, ZipFile
 
         upload = Upload(HEADER.encode())
@@ -137,6 +143,10 @@ class ProfileFlowTests(unittest.TestCase):
         self.app.run()
         self.app.file_uploader[0].upload(upload.name, upload.getvalue(), "application/zip")
         self.click("Open diary")
+        visibility = next(c for c in self.app.checkbox if c.label == "Private profile")
+        self.assertFalse(visibility.value)
+        if private:
+            visibility.check().run()
         self.click("Save profile")
         self.store.save.assert_not_called()
         self.assertEqual(self.auth.call_args.kwargs["email"], "first@example.org")
@@ -145,6 +155,40 @@ class ProfileFlowTests(unittest.TestCase):
         self.click("Verify and save")
         self.assertEqual(self.store.save.call_args.kwargs["verified_email"], "first@example.org")
         self.assertTrue(self.store.save.call_args.kwargs["remember_token"])
+        self.assertEqual(self.store.save.call_args.kwargs["private"], private)
+
+    def test_private_link_requires_email_and_omits_share_button(self):
+        from storage.saved_profiles import PrivateProfile
+        def load(name, get=None, unlocked=None):
+            if unlocked != self.version:
+                raise PrivateProfile(self.version)
+            return dict(self.profile, _private=True), self.version
+
+        self.store.load.side_effect = load
+        self.app.query_params["profile"] = "Example"
+        self.app.session_state["movie_pair"] = {"private": True}
+        self.app.session_state["compare_films"] = {1: "old"}
+        self.app.run()
+        self.assertFalse(self.app.metric)
+        self.assertNotIn("movie_pair", self.app.session_state)
+        self.assertNotIn("compare_films", self.app.session_state)
+        self.auth.assert_not_called()
+        self.click("Send verification code")
+        self.assertEqual(self.auth.call_args.kwargs["email"], "original@example.org")
+        self.fill("Verification code", "123456")
+        self.click("Open private profile")
+        self.assertTrue(self.app.metric)
+        self.assertFalse(self.app.code)
+        self.assertIn("Make public", [b.label for b in self.app.button])
+
+    def test_visibility_needs_fresh_verification(self):
+        self.store.trusted.return_value = True
+        self.load()
+        self.click("Make private")
+        self.store.set_private.assert_not_called()
+        self.fill("Verification code", "123456")
+        self.click("Verify and change privacy")
+        self.store.set_private.assert_called_once_with("example", self.version, "original@example.org", True)
 
     def test_delete_needs_confirmation_and_fresh_code(self):
         self.store.trusted.return_value = True

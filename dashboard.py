@@ -11,7 +11,7 @@ from core.app_settings import setting
 from core.diary_data import normalize_diary, read_export
 from core.export_profile import read_profile
 from core.movie_metadata import MATCHER_VERSION, apply_matches, flush_movies, tmdb_get
-from storage.saved_profiles import export_identity
+from storage.saved_profiles import PrivateProfile, export_identity
 from ui.discover import navigate, render_discover
 from ui.library import (
     EXAMPLE_ZIP,
@@ -25,6 +25,7 @@ from ui.presentation import PALETTES, loading_films, remember_theme, sync_theme
 from ui.saved_profile_ui import (
     clear_last_profile,
     forget_device,
+    load_profile,
     manage_profile,
     offer_save_profile,
     profile_memory,
@@ -138,6 +139,7 @@ if try_example or submitted:
     st.query_params.pop("profile", None)
     if selection != st.session_state.get("diary_source"):
         reset_views()
+        st.session_state.pop("private_access", None)
         st.session_state.pop("match_edits", None)
         st.session_state.pop("challenge", None)
     st.session_state["diary_source"] = selection
@@ -181,7 +183,11 @@ try:
         username = selection[1]
         handle = username.lower()
         feedback_key = "profile-" + handle
-        saved = store.load(username, get=lookup)
+        try:
+            saved = load_profile(store, username, get=lookup)
+        except PrivateProfile:
+            reset_views()
+            st.stop()
         if saved is None:
             raise ValueError("No saved profile for that username.")
         profile, updated = saved
@@ -204,7 +210,7 @@ try:
             profile_memory(data={"action": "save", "username": username.lower()}, key="profile_load")
         account_slot.caption(f"@{username}")
         with st.sidebar:
-            manage_profile(store, username, updated)
+            manage_profile(store, username, updated, profile.get("_private", False))
     else:
         content, filename = selection[1:]
         if not filename.lower().endswith(".zip"):
@@ -290,7 +296,7 @@ elif page in PAGES["Your taste"]:
 elif page in PAGES["Discover"]:
     render_discover(page, df, profile, context, api_key, feedback_key)
 else:
-    render_pairing(api_key, username if source == "saved" else None)
+    render_pairing(api_key, username if saved and not profile.get("_private") else None)
 
 flush_movies()
 st.divider()

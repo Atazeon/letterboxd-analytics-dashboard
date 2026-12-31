@@ -5,6 +5,8 @@ import re
 import pandas as pd
 import requests
 import streamlit as st
+
+from ui.saved_profile_ui import require_current_profile
 from ui.presentation import DEFAULT_PALETTE, draw_line, png_bytes, selected_palette, story_canvas
 from PIL import Image, ImageDraw, ImageOps
 
@@ -67,6 +69,7 @@ def optional_handle(username, key):
 
 @st.dialog("Create a Story", width="large")
 def story_preview(entries, summary, period, username):
+    require_current_profile()
     controls, preview = st.columns([3, 2])
     with controls:
         options = {"Unique films": str(summary["unique"]), "Viewings": str(summary["viewings"])}
@@ -125,6 +128,7 @@ def personality_png(identity, preferences, picks, patterns, handle, palette):
 
 @st.dialog("Share cinema personality")
 def personality_preview(identity, preferences, picks, patterns, username):
+    require_current_profile()
     handle = optional_handle(username, f"personality_username_{username}")
     png = personality_png(identity, preferences, picks, patterns, handle, selected_palette())
     st.image(png, width="stretch")

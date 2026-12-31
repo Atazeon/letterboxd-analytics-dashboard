@@ -120,6 +120,19 @@ class PairingTests(unittest.TestCase):
             picks = recommend_pair(names, self.profiles, self.get)["movies"]
         self.assertEqual([m["id"] for m in picks], [5, 9, 10, 8])
 
+    def test_private_profile_blocks_movie_night(self):
+        from storage.saved_profiles import PrivateProfile
+        with patch("ui.pairing_ui.profile_store") as store:
+            store.return_value.load.side_effect = PrivateProfile(datetime.now(timezone.utc))
+            app = AppTest.from_file("../dashboard.py", default_timeout=15).run()
+            app.text_input(key="pair_input_1").set_value("Alex")
+            app.text_input(key="pair_input_2").set_value("Sam")
+            next(b for b in app.button if b.label == "Load profiles").click().run()
+            self.assertFalse(app.exception)
+            self.assertIn("private", app.error[0].value)
+            self.assertNotIn("movie_pair", app.session_state)
+            self.assertFalse(app.get("download_button"))
+
     def test_group_input_rejects_duplicates_and_skips_pair_comparison(self):
         store = MagicMock()
         store.load.return_value = self.profiles[0], datetime.now(timezone.utc)
@@ -299,6 +312,7 @@ class PairingTests(unittest.TestCase):
             st.session_state["movie_pair"] = {"names": ("a", "b", "c"), "records": [(profile, None)] * 3}
             render_pairing("test")
 
+        self.enterContext(patch("ui.pairing_ui.profile_store"))
         self.enterContext(patch("ui.pairing_ui.poster_limit", return_value=3))
         with patch("ui.pairing_ui.rated_movie", return_value={"poster_path": "/film.jpg"}) as lookup:
             app = AppTest.from_function(render, default_timeout=15).run()
