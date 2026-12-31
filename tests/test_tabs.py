@@ -16,7 +16,7 @@ class NavigationTests(TestCase):
         app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "dashboard.py"), default_timeout=15).run()
         next(b for b in app.button if b.label == "Try Atazeon’s example").click().run()
         routes = {b.key: b.label for b in app.sidebar.button if (b.key or "").startswith("nav_")}
-        self.assertEqual(len(routes), 14)
+        self.assertEqual(len(routes), 15)
         for key, page in routes.items():
             with self.subTest(page=page):
                 app.button(key=key).click().run()
@@ -72,7 +72,7 @@ class NavigationTests(TestCase):
         next(b for b in app.button if b.label == "Try Atazeon’s example").click().run()
         self.assertFalse(app.exception)
         self.assertFalse(app.tabs)
-        self.assertEqual(len([b for b in app.sidebar.button if (b.key or "").startswith("nav_")]), 14)
+        self.assertEqual(app.button(key="nav_checklist").label, "List progress")
         self.assertTrue(any('aria-label="Rating history"' in block.value and "→" in block.value
                             for block in app.main.get("html")))
         self.assertFalse(app.main.expander)

@@ -38,6 +38,7 @@ To enable verification codes, configure `NEON_AUTH_URL` and `APP_ORIGIN` as desc
 ## Guides
 
 - [Dashboard and film discovery](docs/features.md)
+- [List progress](docs/features.md#list-progress) tracks watched films and suggests what to watch next from a Letterboxd list.
 - [Saved profiles](docs/features.md#saved-profiles) and [Movie Night](docs/features.md#movie-night)
 - [Predicted ratings and confidence](docs/predictions.md)
 - [Development, example refresh and tests](docs/development.md)

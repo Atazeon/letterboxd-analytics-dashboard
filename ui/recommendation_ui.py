@@ -354,6 +354,20 @@ def watchlist_availability(rows, watched, region, services, free, get):
     return visible, subscriptions, sum(v is None for v in listings.values())
 
 
+def prediction_label(row):
+    stars = row["Predicted rating"]
+    return row["Estimated range"] or (f"{stars:g} ★" if stars is not None else "—")
+
+
+def prediction_tile(row):
+    details = ""
+    if row["Predicted rating"] is not None:
+        details = f'<div class="poster-stats"><span>Predicted rating</span><b>{escape(prediction_label(row))}</b></div>'
+    if "Streaming" in row:
+        details += f'<small>{escape(row["Streaming"])}</small>'
+    return poster_tile(row["Film"], row.get("poster"), details, film_url(row.get("id")))
+
+
 def render_watchlist_ranking(profile, context, api_key, streaming=(None, (), False)):
     watchlist = profile["watchlist"]
     if not watchlist or not api_key:
@@ -417,15 +431,10 @@ def render_watchlist_ranking(profile, context, api_key, streaming=(None, (), Fal
     cards = []
     table = []
     for row in rows:
-        stars = row["Predicted rating"]
-        rating = row["Estimated range"] or (f"{stars:g} ★" if stars is not None else "—")
-        if stars is not None and len(cards) < limit:
-            details = f'<div class="poster-stats"><span>Predicted rating</span><b>{escape(rating)}</b></div>'
-            if region:
-                details += f'<small>{escape(row["Streaming"])}</small>'
-            cards.append(poster_tile(row["Film"], row.get("poster"), details, film_url(row.get("id"))))
+        if row["Predicted rating"] is not None and len(cards) < limit:
+            cards.append(prediction_tile(row))
         else:
-            table.append({"Film": row["Film"], "Predicted rating": rating})
+            table.append({"Film": row["Film"], "Predicted rating": prediction_label(row)})
             if region:
                 table[-1]["Streaming"] = row["Streaming"]
     if cards:

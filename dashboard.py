@@ -50,7 +50,7 @@ PAGES = {
     "Your taste": {"Personality": "fingerprint", "Preferences": "tune", "World Cinema": "public",
                    "People": "groups", "Evolution": "timeline"},
     "Discover": {"Recommendations": "auto_awesome", "Film search": "search",
-                 "Watchlist": "bookmark", "Franchises": "collections"},
+                 "Watchlist": "bookmark", "List progress": "checklist", "Franchises": "collections"},
     "Movie Night": {"Find a film": "theaters", "Compatibility": "group"},
 }
 
@@ -61,7 +61,7 @@ PROFILE_WIDGETS = ("filter_", "pair_use_loaded_", "watchlist_filter_", "recommen
 VIEW_KEYS = ("search_kind",)
 PROFILE_RESULTS = ("shared_tastes", "world_cache", "recommendation_cache", "parsed_export", "favorite_details", "diary_metadata", "prediction_history", "watchlist_ranking",
                    "movie_pair", "recommendations", "random_pick", "search_queries", "franchise_progress", "world_picks",
-                   "compare_films", "similar_seed", "similar_results", "search_origin", "match_results")
+                   "list_source", "list_ranking", "compare_films", "similar_seed", "similar_results", "search_origin", "match_results")
 
 
 def reset_views():

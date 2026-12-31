@@ -13,7 +13,7 @@
 | --- | --- |
 | **Overview** | **Dashboard** shows your watching habits, favorites, most-watched films and Film Wrapped. Open **Achievements** for milestones, records and challenges or **Diary** for individual entries. |
 | **Your taste** | **Personality** shows your rating habits, signature films, favorite themes and cinema blind spots. **Preferences** covers genres, decades, runtime and original languages. Choose [World Cinema](#world-cinema) for countries or **People** for directors and actors. **Evolution** compares viewing periods, highlights individual rating differences and consistent genre, decade and director biases against TMDB averages and lists hidden gems. |
-| **Discover** | Get **Recommendations**, **Film search** for films and people, rank your **Watchlist** or see what’s next in **Franchises**. |
+| **Discover** | Get **Recommendations**, **Film search** for films and people, rank your **Watchlist**, track **List progress** or see what’s next in **Franchises**. |
 | **Movie Night** | Choose **Compatibility** for two profiles or **Find a film** for shared watchlists and picks for two or more people. |
 
 Open the sidebar with the arrow in the upper left. Select **Film search** to look up a film from any page. Select **Back** to return to the view you came from.
@@ -71,6 +71,14 @@ Search for a film and select **Find similar films**. Adjust the filters and sele
 Choose a **Mood** in personal recommendations or Movie Night to narrow the picks to comforting, feel-good, suspenseful, emotional, or mind-bending films. Mood is estimated from TMDB genres and keywords. Leave it on **Any mood** to see the full range.
 
 You can set a maximum age rating, include or exclude watchlist films, and allow rewatches. Recommendations come in groups of four. The app favors variety across batches, including themes, franchises, directors and lead actors. With fewer than five matched ratings, community scores carry more weight in ranking. **More recommendations** adds another group without repeating titles. If a lookup fails, select **Retry failed lookups** to reuse successful requests in the same session.
+
+### List progress
+
+Open **Discover → List progress** and choose a list from your uploaded Letterboxd export. You can also upload a single CSV from the ZIP’s `lists/` folder or a different export ZIP. Switching profiles clears the list. List uploads are never added to a saved profile.
+
+Progress counts each title and year once against your watched and rated films, including diary entries. **Up next** follows list order. Turn on **Rank unwatched films by predicted rating** to put the strongest matches first. The table lets you check which films you’ve watched and filter to those remaining.
+
+**Open on Letterboxd** links to the original list when its URL is included in the export. A link alone cannot import a list.
 
 ### Where to watch
 

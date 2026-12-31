@@ -1,6 +1,7 @@
 import streamlit as st
 
 from ui.franchise_tracker import render_franchises
+from ui.list_progress import render_list_progress
 from ui.movie_search import comparison_controls, render_movie_search
 from ui.recommendation_feedback import read_feedback
 from ui.recommendation_ui import render_recommendations, render_watchlist
@@ -23,6 +24,8 @@ def render_discover(page, df, profile, context, api_key, feedback_key):
                   args=(st.session_state.get("search_origin", "Dashboard"),))
         seed = render_movie_search(profile, context, api_key)
         comparison_controls(seed, profile, context, api_key, similar_picks)
+    elif page == "List progress":
+        render_list_progress(profile, context, api_key)
     elif page == "Franchises":
         render_franchises(profile, context, api_key, feedback_key, df)
     elif page == "Watchlist":
