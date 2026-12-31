@@ -8,9 +8,12 @@ import requests
 import streamlit as st
 
 from core.movie_metadata import MetadataError, parallel_lookup, title_key, tmdb_get
-from ui.recommendation_feedback import clear_feedback, record_feedback
+from ui.recommendation_feedback import clear_feedback, save_item as record_feedback
 from core.recommendations import upcoming_releases, AGE_RATINGS, MOODS, confidence, matched_films, predict_rating, rank_watchlist, rating_history, matches_mood, movie_age_rating, random_watchlist_pick, franchise_note, recommend, recommendation_batch, watched_index
 from ui.presentation import loading_films, film_url, poster_grid, poster_limit, poster_html, poster_tile
+from core.recommendations import excluded_content, EXCLUSIONS
+from ui.pick_filters import pick_filters, WATCHLIST, DISPLAY
+from ui.watchlist_tools import watchlist_tools
 from ui.streaming_preferences import remember_streaming
 from ui.saved_profile_ui import require_current_profile, saved_result
 
@@ -359,16 +362,18 @@ def prediction_label(row):
     return row["Estimated range"] or (f"{stars:g} ★" if stars is not None else "—")
 
 
-def prediction_tile(row):
+def prediction_tile(row, days=None):
     details = ""
     if row["Predicted rating"] is not None:
         details = f'<div class="poster-stats"><span>Predicted rating</span><b>{escape(prediction_label(row))}</b></div>'
+    if days is not None:
+        details += f"<small>{days:,} days on list</small>"
     if "Streaming" in row:
         details += f'<small>{escape(row["Streaming"])}</small>'
     return poster_tile(row["Film"], row.get("poster"), details, film_url(row.get("id")))
 
 
-def render_watchlist_ranking(profile, context, api_key, streaming=(None, (), False)):
+def render_watchlist_ranking(profile, context, api_key, streaming=(None, (), False), diary=None, owner="example"):
     watchlist = profile["watchlist"]
     if not watchlist or not api_key:
         return
@@ -404,6 +409,7 @@ def render_watchlist_ranking(profile, context, api_key, streaming=(None, (), Fal
         if not any(row.get("retry") for row in rows):
             saved_result("watchlist", rows)
         st.rerun()
+    ages = watchlist_tools(rows, profile, diary, owner)
     region, services, free = streaming
     if region:
         if (services or free) and st.checkbox("Show full watchlist", help="Ignore streaming filters in the ranking only."):
@@ -432,9 +438,11 @@ def render_watchlist_ranking(profile, context, api_key, streaming=(None, (), Fal
     table = []
     for row in rows:
         if row["Predicted rating"] is not None and len(cards) < limit:
-            cards.append(prediction_tile(row))
+            cards.append(prediction_tile(row, ages.get(row["Film"])))
         else:
             table.append({"Film": row["Film"], "Predicted rating": prediction_label(row)})
+            if ages:
+                table[-1]["Days on list"] = ages.get(row["Film"])
             if region:
                 table[-1]["Streaming"] = row["Streaming"]
     if cards:
@@ -462,9 +470,9 @@ def discovery_filters(context, api_key, *, group=False):
     return (*age_and_mood(context, group), *streaming_filters(api_key, key))
 
 
-def render_watchlist(profile, context, api_key, dismissed):
+def render_watchlist(profile, context, api_key, dismissed, diary=None, owner="example"):
     streaming = streaming_filters(api_key, "recommendation_watch_region")
-    render_watchlist_ranking(profile, context, api_key, streaming)
+    render_watchlist_ranking(profile, context, api_key, streaming, diary, owner)
     random_pick_controls(profile, context, api_key, dismissed, streaming)
 
 
@@ -475,7 +483,9 @@ def random_pick_controls(profile, context, api_key, dismissed, streaming):
     st.subheader("Random watchlist pick", anchor=False)
     with st.container(border=True):
         age, mood = age_and_mood(context)
-    settings = (context, age, mood, region, services, free)
+        excluded = st.multiselect("Exclude", EXCLUSIONS, key=f"filter_exclude_{context}")
+        display = st.selectbox("Blind recommendations", DISPLAY, key=f"filter_display_{context}")
+    settings = (context, age, mood, region, services, free, excluded)
 
     def eligible(movie):
         tier, label = movie_age_rating(movie)
@@ -483,7 +493,7 @@ def random_pick_controls(profile, context, api_key, dismissed, streaming):
             return False
         movie["age_rating"] = label
         movie["streaming"] = movie.get("watch/providers", {}).get("results", {}).get(region, {})
-        return matches_mood(movie, mood) and (not (services or free) or matches_streaming(movie, services, False, free))
+        return not excluded_content(movie, excluded) and matches_mood(movie, mood) and (not (services or free) or matches_streaming(movie, services, False, free))
 
     saved, pick = st.session_state.get("random_pick", (None, None))
     if saved != settings or (pick and pick["id"] in dismissed):
@@ -504,12 +514,12 @@ def random_pick_controls(profile, context, api_key, dismissed, streaming):
             history = prediction_history(profile, context, lambda path, **params: tmdb_get(path, api_key, **params))
         except MetadataError:
             history = {}
-        card = movie_card({**pick, "reasons": []}, None, api_key, region, histories={"Predicted rating": history})
+        card = movie_card({**pick, "reasons": []}, None, api_key, region, histories={"Predicted rating": history}, display=display)
         st.html(f'<div class="search-result">{card}</div>')
 
 
 @st.dialog("Upcoming releases", width="large")
-def show_upcoming(profile, context, api_key, dismissed, age_rating):
+def show_upcoming(profile, context, api_key, dismissed, age_rating, excluded, display):
     require_current_profile()
     today = date.today()
     st.caption("Popular films opening worldwide in the next 180 days, ranked by predicted rating. Local dates may vary.")
@@ -521,7 +531,7 @@ def show_upcoming(profile, context, api_key, dismissed, age_rating):
         history = prediction_history(profile, context, get)
         with loading_films("Checking release dates…"):
             picks = upcoming_releases(get, history, profile["watched"], dismissed, today,
-                                      None if age_rating == "Any rating" else age_rating)
+                                      None if age_rating == "Any rating" else age_rating, excluded)
     except MetadataError:
         st.warning("Couldn’t load upcoming releases. Try again later.")
         return
@@ -534,6 +544,8 @@ def show_upcoming(profile, context, api_key, dismissed, age_rating):
         days = (release - today).days
         countdown = "Tomorrow" if days == 1 else f"In {days} days"
         stars = prediction.estimated_range or (f"{prediction.stars:g} ★" if prediction.stars else "Unranked")
+        if display != DISPLAY[0]:
+            stars = f"<details><summary>Rating</summary>{stars}</details>"
         details = f'<div class="poster-stats"><span>{release:%b %d} · {countdown}</span><b>{stars}</b></div>'
         cards.append(poster_tile(movie["title"], movie.get("poster_path"), details, film_url(movie["id"])))
     st.html(poster_grid(cards, ranked=True))
@@ -551,17 +563,18 @@ def render_recommendations(profile, context, api_key, feedback_key, dismissed, s
     with st.container(border=True, key=f"recommendation_options_{context}"):
         age_rating, mood, region, services, include_free = discovery_filters(context, api_key)
         watchlist_filter = st.selectbox(
-            "Watchlist", ["Include watchlist films", "Watchlist only", "Exclude watchlist films"],
+            "Watchlist", WATCHLIST,
             disabled=not profile["watchlist"], key=f"watchlist_filter_{context}",
         )
         watchlist_only = bool(profile["watchlist"]) and watchlist_filter == "Watchlist only"
         exclude_watchlist = bool(profile["watchlist"]) and watchlist_filter == "Exclude watchlist films"
         allow_rewatches = not similar and st.checkbox("Allow rewatches", key=f"filter_rewatch_{context}")
-        settings = (context, age_rating, mood, watchlist_filter, allow_rewatches, region, services, include_free, similar)
+        excluded, display = pick_filters(context, similar=bool(similar))
+        settings = (context, excluded, age_rating, mood, watchlist_filter, allow_rewatches, region, services, include_free, similar)
         cache = pool_cache(st.session_state, "recommendation_cache")
         submitted = lookup_button("Show similar films" if similar else "Find recommendations", cache, settings)
     if not similar and api_key and st.button("Upcoming releases", icon=":material/calendar_month:"):
-        show_upcoming(profile, context, api_key, dismissed, age_rating)
+        show_upcoming(profile, context, api_key, dismissed, age_rating, excluded, display)
     result_key = "similar_results" if similar else "recommendations"
     if submitted:
         if not api_key:
@@ -575,7 +588,7 @@ def render_recommendations(profile, context, api_key, feedback_key, dismissed, s
                 max_age_rating=None if age_rating == "Any rating" else age_rating, watchlist_only=watchlist_only, allow_rewatches=allow_rewatches,
                 cache=cache,
                 progress=progress_reporter(progress), exclude_watchlist=exclude_watchlist, candidate_pool=True, dismissed_ids=dismissed,
-                streaming_region=region if services or include_free else None, mood=mood, similar=similar, explore=True,
+                streaming_region=region if services or include_free else None, mood=mood, similar=similar, explore=True, excluded=excluded,
             )
         except MetadataError as error:
             lookup_failed(cache, settings, error)
@@ -591,10 +604,10 @@ def render_recommendations(profile, context, api_key, feedback_key, dismissed, s
     saved = st.session_state.get(result_key, {})
     if saved.get("settings") != settings:
         return
-    render_movie_batches(saved, profile["watched"], api_key, context, feedback_key, region, dismissed)
+    render_movie_batches(saved, profile["watched"], api_key, context, feedback_key, region, dismissed, display)
 
 
-def render_movie_batches(saved, watched_films, api_key, context, feedback_key=None, region=None, dismissed=()):
+def render_movie_batches(saved, watched_films, api_key, context, feedback_key=None, region=None, dismissed=(), display=DISPLAY[0]):
     result = saved["result"]
     if not result["movies"]:
         st.info(result["notes"][-1] if result["notes"] else "No matches. Try changing your filters.")
@@ -643,7 +656,7 @@ def render_movie_batches(saved, watched_films, api_key, context, feedback_key=No
     histories = result.get("histories", {})
 
     def card(movie):
-        return movie_card(movie, watched, api_key, region, histories=histories)
+        return movie_card(movie, watched, api_key, region, histories=histories, display=display)
 
     cards = dict(zip((movie["id"] for movie in shown), parallel_lookup(card, shown)))
     for batch in batches:
@@ -669,7 +682,7 @@ def render_movie_batches(saved, watched_films, api_key, context, feedback_key=No
 
 
 
-def movie_card(movie, watched, api_key, region=None, prediction=None, histories=None):
+def movie_card(movie, watched, api_key, region=None, prediction=None, histories=None, display=DISPLAY[0]):
     movie_id = int(movie["id"])
     year = (movie.get("release_date") or "")[:4]
     title = escape(movie["title"]) + (f" ({escape(year)})" if year else "")
@@ -700,7 +713,11 @@ def movie_card(movie, watched, api_key, region=None, prediction=None, histories=
     if movie.get("runtime"):
         metadata.append(f"{movie['runtime']} min")
     if movie.get("vote_count") and movie.get("vote_average") is not None:
-        metadata.append(f"TMDB {movie['vote_average']:.1f}/10")
+        score = f"TMDB {movie['vote_average']:.1f}/10"
+        if display == DISPLAY[0]:
+            metadata.append(score)
+        else:
+            match = f"<p>{score}</p>" + match
     meta = escape(" · ".join(filter(None, metadata)))
     reasons = list(movie["reasons"])
     count = movie.get("support_count")
@@ -722,6 +739,15 @@ def movie_card(movie, watched, api_key, region=None, prediction=None, histories=
     synopsis = escape(movie.get("overview") or "No synopsis available.")
     if genre := movie.get("explore_genre"):
         explanation = f'<strong class="explore-genre">Try something different · {escape(genre)}</strong>' + explanation
+    plot = f'<details><summary aria-label="Synopsis for {title}">Synopsis</summary><p>{synopsis}</p></details>'
+    if display != DISPLAY[0]:
+        reveal = "Reveal ratings"
+        if display == DISPLAY[2]:
+            reveal += " and synopsis"
+            explanation += f"<p>{synopsis}</p>"
+            plot = ""
+        explanation = f"<details><summary>{reveal}</summary>{match}{explanation}</details>"
+        match = ""
     availability = watch_options(movie_id, region, api_key, movie.get("streaming"), title) if region and api_key else ""
     return f"""
         <article class="movie-card" aria-label="{title}">
@@ -731,7 +757,7 @@ def movie_card(movie, watched, api_key, region=None, prediction=None, histories=
             </div>
             {explanation}
             <div class="movie-card-actions">
-                <details><summary aria-label="Synopsis for {title}">Synopsis</summary><p>{synopsis}</p></details>
+                {plot}
                 {availability}
             </div>
         </article>

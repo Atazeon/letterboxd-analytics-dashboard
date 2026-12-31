@@ -1,5 +1,5 @@
 from core.movie_metadata import title_key
-from core.recommendations import candidate_pools, predict_rating, rank_movies, watched_index, watched_movie
+from core.recommendations import excluded_content, candidate_pools, predict_rating, rank_movies, watched_index, watched_movie
 
 
 def compatible(left, right):
@@ -78,7 +78,7 @@ def shared_unwatched(profiles):
     return shared
 
 
-def recommend_pair(names, profiles, get, max_age_rating=None, allow_rewatch=False, progress=None, streaming_region=None, mood=None, cache=None):
+def recommend_pair(names, profiles, get, max_age_rating=None, allow_rewatch=False, progress=None, streaming_region=None, mood=None, cache=None, excluded=()):
     report = progress or (lambda message, *counts: None)
     shared_keys = {(title_key(f["title"]), f["year"]) for f in shared_unwatched(profiles)}
     seen = [watched_index(profile["watched"]) for profile in profiles]
@@ -92,7 +92,7 @@ def recommend_pair(names, profiles, get, max_age_rating=None, allow_rewatch=Fals
     combined = {key: movie for pool in pools for key, movie in pool["candidates"].items()}
     candidates = [
         movie for movie in combined.values()
-        if sum(watched_movie(movie, history) for history in seen) <= int(allow_rewatch)
+        if not excluded_content(movie, excluded) and sum(watched_movie(movie, history) for history in seen) <= int(allow_rewatch)
     ]
 
     report("Ranking films for everyone", 0, len(profiles) + 1)

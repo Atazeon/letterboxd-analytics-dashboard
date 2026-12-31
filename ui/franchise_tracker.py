@@ -9,7 +9,7 @@ import streamlit as st
 from core.movie_metadata import CANDIDATE_FIELDS, MetadataError, film_key, parallel_lookup, rated_movie, tmdb_get
 from ui.presentation import loading_films, film_url, poster_grid, poster_html, poster_tile, summary_cards
 from ui.saved_profile_ui import require_current_profile, saved_result
-from ui.recommendation_feedback import read_feedback, record_feedback
+from ui.recommendation_feedback import read_feedback, save_item as record_feedback
 from ui.recommendation_ui import watch_options
 from core.recommendations import based_on_tv, predict_rating, rating_history
 

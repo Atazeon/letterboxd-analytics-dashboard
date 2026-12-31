@@ -46,7 +46,7 @@ class SavedProfileTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, error):
                 export_username(buffer.getvalue())
 
-    def test_save_includes_watchlist_and_omits_dates(self):
+    def test_save_preserves_only_watchlist_dates(self):
         store = ProfileStore("unused")
         connection = MagicMock()
         db = connection.__enter__.return_value
@@ -57,6 +57,7 @@ class SavedProfileTests(unittest.TestCase):
         username, films, email = db.execute.call_args.args[1]
         self.assertEqual(username, "example")
         self.assertEqual(films.obj["watchlist"][0]["title"], "Arrival")
+        self.assertEqual(films.obj["watchlist"][0]["date"], "2026-01-01")
         self.assertEqual(films.obj["watched"][0]["date"], "")
         self.assertEqual(films.obj["rated"][0]["rating"], 5)
 

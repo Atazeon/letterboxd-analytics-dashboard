@@ -6,7 +6,7 @@ from typing import NamedTuple
 from hashlib import sha256
 import io
 import re
-from datetime import datetime
+from datetime import date, datetime
 from zipfile import BadZipFile, ZipFile
 
 from cachetools import TTLCache
@@ -103,6 +103,13 @@ class PrivateProfile(ValueError):
     def __init__(self, version):
         self.version = version
         super().__init__("This profile is private. Movie Night requires public profiles.")
+
+
+def watchlist_date(value):
+    try:
+        return date.fromisoformat(value).isoformat()
+    except (TypeError, ValueError):
+        return ""
 
 
 class ProfileStore:
@@ -322,7 +329,7 @@ class ProfileStore:
             group: [
                 {"title": film["title"], "year": film["year"],
                  "rating": float(film["rating"]) if group == "rated" else None,
-                 "date": ""}
+                 "date": watchlist_date(film.get("date")) if group == "watchlist" else ""}
                 for film in sorted(entries, key=lambda item: item.get("date", ""), reverse=True)
             ]
             for group, entries in profile.items() if group in ("rated", "watched", "watchlist")

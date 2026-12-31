@@ -94,3 +94,13 @@ class ListProgressTests(TestCase):
             app.selectbox[0].select("Watched").run()
             self.assertEqual(len(app.dataframe[0].value), 2)
             self.assertEqual(rank.call_count, 2)
+
+    def test_compare_csv_with_remakes_and_duplicates(self):
+        self.enterContext(patch("ui.list_progress.rank_watchlist", return_value=[]))
+        app = AppTest.from_function(render).run()
+        app.file_uploader[0].upload("first.csv", LIST, "text/csv").run()
+        app.file_uploader[1].upload("other.csv", b"Name,Year\nDune,2021\nDune,2021\nOther,1999\n", "text/csv").run()
+        self.assertFalse(app.exception)
+        self.assertEqual(app.dataframe[0].value["Lists"].tolist(), [2, 1, 1, 1])
+        app.selectbox[0].select("On every list").run()
+        self.assertEqual(app.dataframe[0].value["Film"].tolist(), ["Dune (2021)"])

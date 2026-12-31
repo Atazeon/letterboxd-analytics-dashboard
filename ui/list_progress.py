@@ -6,7 +6,8 @@ from zipfile import BadZipFile, ZipFile
 import streamlit as st
 
 from core.diary_data import MAX_BYTES
-from core.list_progress import list_files, list_progress, read_list
+from core.export_profile import MAX_FILMS
+from core.list_progress import compare_lists, list_files, list_progress, read_list
 from core.movie_metadata import MetadataError, tmdb_get
 from core.recommendations import rank_watchlist
 from ui.presentation import loading_films, poster_grid, poster_limit
@@ -27,15 +28,26 @@ def select_list():
     name, data = source
     if len(data) > MAX_BYTES:
         raise ValueError("Choose a file smaller than 20 MB.")
+    extras = []
     if name.lower().endswith(".zip"):
         with ZipFile(BytesIO(data)) as archive:
             files = list_files(archive)
             if not files:
                 raise ValueError("No lists found in this ZIP. Upload an individual list CSV.")
             name = st.selectbox("List", files, format_func=lambda f: PurePosixPath(f).stem)
+            more = st.multiselect("Compare with other lists in this ZIP", [f for f in files if f != name],
+                                  format_func=lambda f: PurePosixPath(f).stem, max_selections=9)
+            if sum(archive.getinfo(f).file_size for f in [name, *more]) > MAX_BYTES:
+                raise ValueError("Choose lists totaling at most 20 MB.")
+            extras = [(PurePosixPath(f).stem, archive.read(f)) for f in more]
             with archive.open(name) as stream:
                 data = stream.read(MAX_BYTES + 1)
-    return PurePosixPath(name).stem, data
+    with st.popover("Compare with CSV files"):
+        uploads = st.file_uploader("Additional lists", type="csv", accept_multiple_files=True)
+    if len(uploads) + len(extras) > 9 or len(data) + sum(len(d) for _, d in extras) + sum(u.size for u in uploads) > MAX_BYTES:
+        raise ValueError("Compare up to 10 lists totaling at most 20 MB.")
+    extras.extend((PurePosixPath(u.name).stem, u.getvalue()) for u in uploads)
+    return PurePosixPath(name).stem, data, extras
 
 
 def render_list_progress(profile, context, api_key):
@@ -44,8 +56,29 @@ def render_list_progress(profile, context, api_key):
         if not selected:
             st.caption("[Export your Letterboxd data](https://letterboxd.com/user/exportdata/) and upload the ZIP or a CSV from its lists folder.")
             return
-        filename, data = selected
+        filename, data, extras = selected
         name, url, films = read_list(data)
+        if extras:
+            lists = [((name or filename)[:100], films)]
+            for label, content in extras:
+                title, _, entries = read_list(content)
+                if sum(len(items) for _, items in lists) + len(entries) > MAX_FILMS:
+                    raise ValueError(f"Compare at most {MAX_FILMS:,} list entries in total.")
+                lists.append(((title or label)[:100], entries))
+            comparison = compare_lists([(f"{i}. {label}", entries) for i, (label, entries) in enumerate(lists, 1)], profile)
+            common = sum(r["Lists"] == len(lists) for r in comparison)
+            st.subheader(f"{common:,} in common · {len(comparison) - common:,} differences")
+            view = st.selectbox("Compare lists", ["Most appearances", "On every list", "Missing from some", "Only on one list"])
+            if view != "Most appearances":
+                comparison = [r for r in comparison if {"On every list": r["Lists"] == len(lists),
+                              "Missing from some": r["Lists"] < len(lists), "Only on one list": r["Lists"] == 1}[view]]
+            if st.checkbox("Unwatched only"):
+                comparison = [r for r in comparison if r["Status"] == "Unwatched"]
+            if comparison:
+                st.dataframe(comparison, hide_index=True, width="stretch")
+            else:
+                st.info("No films match this comparison.")
+            return
         remaining, rows = list_progress(films, profile)
     except ValueError as error:
         st.error(str(error))

@@ -30,6 +30,7 @@ from ui.presentation import (
     selected_palette,
     share_highlights,
 )
+from ui.pick_filters import pick_filters
 from ui.recommendation_ui import (
     discovery_filters,
     lookup_button,
@@ -295,7 +296,8 @@ def render_pairing(api_key, loaded_username=None):
     with st.container(border=True, key=f"pair_options_{context}"):
         rating, mood, region, services, include_free = discovery_filters(context, api_key, group=True)
         rewatch = st.checkbox("Allow a rewatch for one person", key=f"filter_pair_rewatch_{context}")
-        settings = (rating, mood, rewatch, region, services, include_free)
+        excluded, display = pick_filters(context, group=True)
+        settings = (excluded, rating, mood, rewatch, region, services, include_free)
         cache = pool_cache(pair, "cache")
         submitted = lookup_button("Find movie-night picks", cache, settings)
     if submitted:
@@ -309,7 +311,7 @@ def render_pairing(api_key, loaded_username=None):
                 lambda path, **params: tmdb_get(path, api_key, **params),
                 max_age_rating=None if rating == "Any rating" else rating,
                 allow_rewatch=rewatch, progress=progress_reporter(progress, group=True), cache=cache,
-                streaming_region=region if services or include_free else None, mood=mood,
+                streaming_region=region if services or include_free else None, mood=mood, excluded=excluded,
             )
         except MetadataError as error:
             lookup_failed(cache, settings, error)
@@ -319,4 +321,4 @@ def render_pairing(api_key, loaded_username=None):
         pair["picks"] = {"result": result, "settings": settings, "services": services, "include_free": include_free}
     picks = pair.get("picks")
     if picks and picks.get("settings") == settings:
-        render_movie_batches(picks, None, api_key, f"pair-{context}", region=region)
+        render_movie_batches(picks, None, api_key, f"pair-{context}", region=region, display=display)

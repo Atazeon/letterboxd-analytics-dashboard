@@ -46,6 +46,8 @@ Under **Your taste → People**, select a director or actor by portrait, table r
 
 Open **Discover → Recommendations** to find films. About once every three batches, **Try something different** features one well-rated film from a genre that makes up less than 5% of your matched ratings. It respects your filters and skips the suggestion when there’s no suitable film. Movie Night, country discovery, similar films and watchlist-only searches keep their usual selection rules.
 
+**More filters & presets** lets you exclude concerts, stand-up specials, documentaries and shorts independently. Shorts use the short film tag or a runtime below 40 minutes. Missing tags and runtimes can affect these filters. Blind recommendations keep scores and reasons hidden until you reveal them on a card. You can include the synopsis in that reveal. Save, apply or delete named presets in this browser, separately for Recommendations and Movie Night.
+
 Recommendations exclude TV adaptations and spin-offs identified by TMDB keywords or known film and collection IDs. Incomplete metadata can let some through. Select **Not interested** or **Seen it** to hide a pick in this browser.
 
 **Franchises** automatically checks your watched films against TMDB collections. Progress counts released films and skips identified optional spin-offs. Select **View all films** for release order, your ratings and upcoming installments. The next pick flags earlier films you missed and shows a prediction and streaming options when available.
@@ -62,6 +64,10 @@ In **Film search**, choose **Actors and directors** to look up a person. Choose 
 
 Choose **Films** to search for a title like `Dune` and choose the version you want, or enter `Dune (1984)` directly. See [predicted ratings and confidence](predictions.md) for how the estimate works.
 
+Watchlist hours sum known runtimes for unseen films before streaming filters. The finish month and year-end estimate assume every new watch comes from this list. They use distinct first diary entries over the past year, with at least three films and a minimum observation window of 30 days. The estimates ignore future additions and release dates.
+
+Watchlist dates come from the export. Update older profiles to populate missing dates. **Worth revisiting** highlights the highest predicted film waiting at least 180 days with a prediction of four stars or more. **Watchlist notes** are stored per profile in this browser and anyone using the same browser can read them.
+
 In **Watchlist**, **Random unwatched watchlist pick** uses the same mood, age and streaming filters as Recommendations. Mood and age affect only the random pick on this tab. Choose a country for availability. The picker skips hidden films, upcoming releases and sequels whose first film you haven't seen.
 
 Personal recommendations and Movie Night use every rating that matches a TMDB film. The app checks every eligible watchlist entry before narrowing down the candidates. Diary details load automatically. The first lookup for a large profile can take a while. The app reuses TMDB responses in memory for up to 24 hours. With PostgreSQL configured, up to 2,048 public film and collection responses are also stored for up to seven days across restarts.
@@ -74,7 +80,7 @@ You can set a maximum age rating, include or exclude watchlist films, and allow 
 
 ### List progress
 
-Open **Discover → List progress** and choose a list from your uploaded Letterboxd export. You can also upload a single CSV from the ZIP’s `lists/` folder or a different export ZIP. Switching profiles clears the list. List uploads are never added to a saved profile.
+Open **Discover → List progress** and choose a list from your uploaded Letterboxd export. You can also upload a single CSV from the ZIP’s `lists/` folder or a different export ZIP. Select more lists from the ZIP or add CSV files to compare up to ten lists totaling 20 MB and 25,000 entries. Films are matched by title and year, counted once per list and sorted by appearances. Filter for shared titles, differences, unique entries or unwatched films. Switching profiles clears the list. List uploads are never added to a saved profile.
 
 Progress counts each title and year once against your watched and rated films, including diary entries. **Up next** follows list order. Turn on **Rank unwatched films by predicted rating** to put the strongest matches first. The table lets you check which films you’ve watched and filter to those remaining.
 

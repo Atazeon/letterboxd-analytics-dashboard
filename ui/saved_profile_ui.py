@@ -249,7 +249,7 @@ def offer_save_profile(store, account, profile, diary, context, filename, get=No
             if private:
                 st.caption("Only you can open this profile with email verification. Movie Night is unavailable.")
             else:
-                st.caption("Anyone with your username can see your diary, watched films, ratings and watchlist.")
+                st.caption("Anyone with your username can see your diary, watched films, ratings and watchlist (including dates added).")
             st.caption("Your email stays private. Saved predictions are compared with later ratings.")
             if previous:
                 changes = profile_changes(profile, previous[0])
@@ -307,7 +307,7 @@ def offer_save_profile(store, account, profile, diary, context, filename, get=No
 def saved_result(section, value=None):
     current = st.session_state.get("saved_version")
     if current:
-        stamp = f"{MODEL}:{MATCHER_VERSION}:{date.today()}"
+        stamp = f"2:{MODEL}:{MATCHER_VERSION}:{date.today()}"
         return profile_store().result(*current, section, stamp, value)
 
 
@@ -330,7 +330,7 @@ def manage_profile(store, username, version, private=False):
             if not challenge or challenge.action[:3] != ("manage", username, version):
                 with st.form(f"manage_{username}_{version}", clear_on_submit=True, enter_to_submit=False):
                     st.caption("Changes require a fresh code sent to the verified address, even on a remembered browser.")
-                    st.caption("Public profiles are visible by username and link, including diary dates, ratings and watchlists. Private profiles cannot join Movie Night.")
+                    st.caption("Public profiles are visible by username and link, including diary dates, ratings and watchlist dates. Private profiles cannot join Movie Night.")
                     visibility = st.form_submit_button("Make public" if private else "Make private")
                     new = st.text_input("New email address").strip().lower()
                     change = st.form_submit_button("Change email")

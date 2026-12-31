@@ -127,6 +127,7 @@ def rank_watchlist(watchlist, history, get, previous=()):
         prediction = predict_rating(movie, history) if movie else None
         return {
             "retry": film if failed else None,
+            "runtime": movie.get("runtime") if movie else None,
             "key": (title_key(film["title"]), film["year"]),
             "id": movie.get("id") if movie else None,
             "poster": movie.get("poster_path") if movie else None,
@@ -190,6 +191,21 @@ TV_COLLECTIONS = {
     50457: "Sex and the City", 37139: "The Naked Gun", 747168: "Borat",
 }
 TV_SPINOFFS = {16320: "Serenity", 11299: "Cowboy Bebop", 1923: "Twin Peaks", 504827: "Bob’s Burgers"}
+
+
+EXCLUSIONS = ("Concert films", "Stand-up specials", "Documentaries", "Short films")
+
+
+def excluded_content(movie, excluded):
+    if not excluded:
+        return False
+    tags = {k.get("name", "").casefold() for k in movie.get("keywords", {}).get("keywords", [])}
+    return bool(
+        ("Concert films" in excluded and tags & {"concert", "live concert", "concert film", "concert movie"})
+        or ("Stand-up specials" in excluded and tags & {"stand-up comedy", "stand-up", "stand up comedy", "stand-up special"})
+        or ("Documentaries" in excluded and any(g["id"] == 99 for g in movie.get("genres", [])))
+        or ("Short films" in excluded and ("short film" in tags or 0 < (movie.get("runtime") or 0) < 40))
+    )
 
 
 def based_on_tv(movie):
@@ -731,7 +747,7 @@ def candidate_pools(profiles, get, report, cache, streaming_region, **filters):
 
 def recommend(profile, get, watchlist_only=False, allow_rewatches=False, progress=None, exclude_watchlist=False,
               max_age_rating=None, candidate_pool=False, dismissed_ids=(), streaming_region=None, mood=None,
-              country=None, similar=None, cache=None, explore=False):
+              country=None, similar=None, cache=None, explore=False, excluded=()):
     explore = explore and candidate_pool and not (country or similar or watchlist_only)
     report = progress or (lambda *_: None)
     pool, = candidate_pools([profile], get, report, cache, streaming_region,
@@ -742,7 +758,7 @@ def recommend(profile, get, watchlist_only=False, allow_rewatches=False, progres
     ratings = profile["rated"]
     rated_movies = pool["ratings"]
     movies = rank_movies(
-        pool["candidates"].values(), rated_movies, pool["mean"], pool["sources"], pool["watchlist_ids"], pool["own_seen"],
+        [m for m in pool["candidates"].values() if not excluded_content(m, excluded)], rated_movies, pool["mean"], pool["sources"], pool["watchlist_ids"], pool["own_seen"],
         allow_rewatches=allow_rewatches and not similar, limit=pool["limit"] if candidate_pool or similar else 12,
         max_age_rating=max_age_rating, diversify=not (candidate_pool or similar), explore=explore,
     )
@@ -833,7 +849,7 @@ def recommendation_batch(candidates, shown, ranked=False, allow_partial=False, e
     return batch
 
 
-def upcoming_releases(get, history, watched, dismissed, today, max_age=None):
+def upcoming_releases(get, history, watched, dismissed, today, max_age=None, excluded=()):
     end = today + timedelta(days=180)
     seen = watched_index(watched)
     results = get("discover/movie", sort_by="popularity.desc", **{
@@ -847,7 +863,7 @@ def upcoming_releases(get, history, watched, dismissed, today, max_age=None):
             release = movie.get("release_date") or ""
             if not today.isoformat() < release <= end.isoformat() or movie.get("adult") or based_on_tv(movie):
                 return
-            if watched_movie(movie, seen) or movie.get("status") == "Canceled":
+            if excluded_content(movie, excluded) or watched_movie(movie, seen) or movie.get("status") == "Canceled":
                 return
             if max_age:
                 tier, _ = movie_age_rating(movie)

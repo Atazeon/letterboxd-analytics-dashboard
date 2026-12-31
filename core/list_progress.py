@@ -78,3 +78,17 @@ def list_progress(films, profile):
                      "Status": "Watched" if seen else "Unwatched",
                      "Rating": f"{ratings[key]:g} ★" if ratings.get(key) else "—"})
     return remaining, rows
+
+
+def compare_lists(lists, profile):
+    films = {}
+    membership = {}
+    for name, entries in lists:
+        films.update(entries)
+        for key in entries:
+            membership.setdefault(key, []).append(name)
+    _, rows = list_progress(films, profile)
+    for row, names in zip(rows, membership.values()):
+        row["Lists"] = len(names)
+        row["Appears in"] = " · ".join(names)
+    return sorted(rows, key=lambda row: (-row["Lists"], row["Film"].casefold()))

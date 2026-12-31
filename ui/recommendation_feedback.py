@@ -16,7 +16,7 @@ feedback_storage = st.components.v2.component(
                 } else if (data.action.reason === null) {
                     delete choices[data.action.id];
                 } else {
-                    choices[data.action.id] = data.action.reason;
+                    Object.defineProperty(choices, data.action.id, {value: data.action.reason, enumerable: true});
                 }
                 localStorage.setItem(key, JSON.stringify(choices));
             }
@@ -29,7 +29,7 @@ feedback_storage = st.components.v2.component(
 )
 
 
-def read_feedback(profile_key):
+def browser_items(profile_key):
     pending_key = f"pending_feedback_{profile_key}"
     action = st.session_state.get(pending_key)
     component = feedback_storage(
@@ -47,12 +47,17 @@ def read_feedback(profile_key):
         else:
             choices[str(action["id"])] = action["reason"]
     if response.get("available") is False:
-        st.caption("Browser storage is unavailable. Feedback only applies to this session.")
+        st.caption("Browser storage is unavailable. Changes only apply to this session.")
         choices.update(st.session_state.get(f"session_feedback_{profile_key}", {}))
+    return {key: value for key, value in choices.items() if value is not None}
+
+
+def read_feedback(profile_key):
+    choices = browser_items(profile_key)
     return {int(movie_id) for movie_id in choices if movie_id.isdecimal() and choices[movie_id] is not None}
 
 
-def record_feedback(profile_key, movie_id, reason):
+def save_item(profile_key, movie_id, reason):
     st.session_state[f"pending_feedback_{profile_key}"] = {"id": movie_id, "reason": reason}
     st.session_state.setdefault(f"session_feedback_{profile_key}", {})[str(movie_id)] = reason
 

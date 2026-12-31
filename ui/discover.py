@@ -34,7 +34,7 @@ def render_discover(page, df, profile, context, api_key, feedback_key):
         elif not api_key:
             st.info("Watchlist rankings are temporarily unavailable. Try again later.")
         else:
-            render_watchlist(profile, context, api_key, read_feedback(feedback_key))
+            render_watchlist(profile, context, api_key, read_feedback(feedback_key), df, feedback_key)
     elif page == "Recommendations":
         similar = st.session_state.get("similar_seed")
         if similar:
