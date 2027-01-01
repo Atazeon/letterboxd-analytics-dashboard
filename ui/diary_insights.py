@@ -861,7 +861,7 @@ def render_cinema_personality(films, username, groups=None):
         personality_preview(identity, secondary, axes, picks, patterns[:3], username)
 
 
-def load_favorites(profile, context, api_key, films):
+def load_favorites(rated, context, api_key, films):
     if not api_key:
         st.info("Film details are unavailable right now.")
         return
@@ -869,7 +869,7 @@ def load_favorites(profile, context, api_key, films):
     if not saved or saved[0] != context:
         try:
             with loading_films("Looking up your highest-rated films…"):
-                saved = (context, favorite_details(profile["rated"], api_key, films))
+                saved = (context, favorite_details(rated, api_key, films))
                 if None in saved[1]:
                     st.button("Retry missing favorites")
                     return [item for item in saved[1] if item is not None]
@@ -917,8 +917,7 @@ def rating_bias(rated):
     return [(kind, name, gap, n) for kind, (_, name, gap, n) in strongest.items()]
 
 
-def render_evolution(diary, films, profile, context, api_key):
-    render_timeline(diary)
+def render_rating_differences(films):
     st.subheader("Biggest rating differences with TMDB", anchor=False)
     rated = cached_compare_ratings(films)
     render_gaps(rated)
@@ -929,65 +928,6 @@ def render_evolution(diary, films, profile, context, api_key):
             f"<section>{kind}<strong>{escape(name)}</strong>{gap:+.2f} ★ vs TMDB · {n} films</section>"
             for kind, name, gap, n in patterns
         ]))
-    st.subheader("Hidden gems", anchor=False)
-    favorites = load_favorites(profile, context, api_key, films)
-    if favorites:
-        render_gems(favorites, api_key)
-
-
-def taste_periods(diary, frequency):
-    rows = []
-    for period, entries in diary.groupby(diary["Watched Date"].dt.to_period(frequency)):
-        genres = entries.dropna(subset=["Rating", "Genres"]).copy()
-        genres["Genre"] = genres["Genres"].str.split(", ")
-        stats = genres.explode("Genre").groupby("Genre")["Rating"].agg(["mean", "size"])
-        top = stats[stats["size"] >= 2].sort_values(["mean", "size"], ascending=False).head(3)
-        label = period.strftime("%Y" if frequency == "Y" else "%b %Y")
-        if frequency == "Q":
-            label = f"{period.start_time:%b}–{period.end_time:%b %Y}"
-        ratings = entries["Rating"].dropna()
-        rows.append((label, len(entries), len(ratings), ratings.mean(), top["mean"].to_dict()))
-    return rows
-
-
-def taste_timeline(rows):
-    cards = []
-    for label, views, rated, average, genres in reversed(rows):
-        volume = f"{views} viewing" + ("s" if views != 1 else "")
-        if rated != views:
-            volume += f" · {rated} rated"
-        score = f"{average:.2f} ★" if rated else "Unrated"
-        width = average * 20 if rated else 0
-        favorites = "".join(
-            f'<span>{escape(name)} <b>{value:.1f} ★</b></span>' for name, value in genres.items()
-        )
-        cards.append(f"""
-            <div class="taste-period">
-                <div><strong>{label}</strong><small>{volume}</small></div>
-                <div class="taste-average"><b>{score}</b>
-                    <div class="taste-track"><div style="width:{width:.2f}%"></div></div>
-                </div>
-                <div class="taste-genres">{favorites or '<small>Too few ratings</small>'}</div>
-            </div>""")
-    return f'<div class="taste-timeline" tabindex="0" role="region" aria-label="Taste over time">{"".join(cards)}</div>'
-
-
-@st.fragment
-def render_timeline(diary):
-    require_current_profile()
-    dates = diary["Watched Date"].dropna()
-    st.subheader("Taste over time", anchor=False)
-    if dates.dt.to_period("M").nunique() < 2:
-        st.info("Log films in two different months to see your timeline.")
-        return
-    options = {"Month": "M", "Quarter": "Q", "Year": "Y"}
-    periods = [name for name, freq in options.items() if dates.dt.to_period(freq).nunique() >= 2]
-    default = "Year" if dates.dt.year.nunique() >= 4 else "Quarter" if "Quarter" in periods else "Month"
-    if len(periods) > 1:
-        st.session_state.setdefault("taste_period", default)
-        default = st.selectbox("Group viewings by", periods, width=150, key="taste_period",
-                                       label_visibility="collapsed")
-    st.html(taste_timeline(cached_taste_periods(diary, options[default])))
 
 
 cache_analysis = st.cache_data(scope="session", max_entries=3, show_spinner=False)
@@ -996,4 +936,3 @@ cached_compare_ratings = cache_analysis(compare_ratings)
 cached_calendar_html = cache_analysis(calendar_html)
 cached_movie_records = cache_analysis(movie_records)
 cached_personality_profile = cache_analysis(personality_profile)
-cached_taste_periods = cache_analysis(taste_periods)

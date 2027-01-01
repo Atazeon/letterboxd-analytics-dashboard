@@ -3,6 +3,8 @@ import streamlit as st
 
 from core.diary_data import diary_films
 from ui.diary_insights import (
+    load_favorites,
+    render_gems,
     render_calendar,
     render_movie_records,
     render_posters,
@@ -12,7 +14,7 @@ from ui.diary_insights import (
 from ui.film_wrapped import render_film_wrapped
 from ui.library import library_state, load_details
 from ui.match_review import review_matches
-from ui.saved_profile_ui import show_changes
+from ui.saved_profile_ui import require_current_profile, show_changes
 from ui.viewing_milestones import render_challenges, render_viewing_milestones
 
 
@@ -43,7 +45,7 @@ def render_charts(dates, ratings, films, accent):
 
 
 METRICS = ["Total viewings", "Average rating", "5-star films", "Hours watched", "Unique films"]
-SECTIONS = ["Watching habits", "On this day", "Five-star favorites", "Most watched", "Film Wrapped"]
+SECTIONS = ["Watching habits", "On this day", "Five-star favorites", "Most watched", "Hidden gems", "Film Wrapped"]
 
 
 def customize_dashboard():
@@ -138,7 +140,7 @@ def render_overview(page, df, profile, matches, context, api_key, source, handle
             required.append("Genres")
         if "Hours watched" in layout:
             required.append("Runtime")
-        if any(section in layout for section in ("On this day", "Five-star favorites", "Most watched", "Film Wrapped")):
+        if any(section in layout for section in ("On this day", "Five-star favorites", "Most watched", "Hidden gems", "Film Wrapped")):
             required.append("Poster_URL")
     else:
         required = ["Runtime", "Directors", "Countries", "Genres", "Poster_URL"]
@@ -164,6 +166,8 @@ def render_overview(page, df, profile, matches, context, api_key, source, handle
 
         if not films.empty:
             render_posters(films, df, layout)
+        if "Hidden gems" in layout and api_key and not films.empty:
+            dashboard_gems(films, context, year, api_key)
         if "Film Wrapped" in layout:
             render_film_wrapped(full_diary, context, handle, filtered=year != "All time")
         if source != "example" and api_key:
@@ -171,3 +175,33 @@ def render_overview(page, df, profile, matches, context, api_key, source, handle
 
     else:
         render_achievements(df, films, minutes, year, full_diary, years)
+
+
+_gem_marker = st.components.v2.component(
+    "gem_marker", html="<div></div>", js="""
+    export default function ({parentElement, setStateValue}) {
+        const observer = new IntersectionObserver(([entry]) => {
+            if (entry.isIntersecting) {
+                observer.disconnect();
+                setStateValue("visible", true);
+            }
+        }, {rootMargin: "400px"});
+        observer.observe(parentElement.querySelector("div"));
+        return () => observer.disconnect();
+    }
+    """,
+)
+
+
+@st.fragment
+def dashboard_gems(films, context, year, api_key):
+    require_current_profile()
+    st.subheader("Hidden gems", anchor=False)
+    marker = _gem_marker(key="gem_marker", default={"visible": False}, on_visible_change=lambda: None)
+    if marker.visible:
+        rated = [{"title": r.Name, "year": int(r.Year), "rating": r.Rating,
+                  "tmdb_id": int(r.TMDB_ID) if pd.notna(getattr(r, "TMDB_ID", None)) else None}
+                 for r in films[films.Rating.ge(4) & films.Year.notna()].itertuples()]
+        favorites = load_favorites(rated, (context, year), api_key, films)
+        if favorites:
+            render_gems(favorites, api_key)

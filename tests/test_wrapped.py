@@ -28,11 +28,13 @@ class WrappedTests(TestCase):
     def test_wrapped_opens_in_overview(self):
         from streamlit.testing.v1 import AppTest
 
+        from unittest.mock import patch
+        self.enterContext(patch.dict("os.environ", {"TMDB_API_KEY": "test"}))
         app = AppTest.from_file("../dashboard.py").run()
         next(button for button in app.button if button.label == "Try Atazeon’s example").click().run()
         self.assertEqual([h.value.split(" (")[0] for h in app.subheader if not h.value.startswith("On this day")], [
             "Watching habits", "Five-star favorites", "Most watched",
-            "Film Wrapped",
+            "Hidden gems", "Film Wrapped",
         ])
         blocks = [block.value for block in app.get("html")]
         positions = [next(i for i, block in enumerate(blocks) if key in block)

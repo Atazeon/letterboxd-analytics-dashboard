@@ -8,7 +8,7 @@ from PIL import Image
 from streamlit.testing.v1 import AppTest
 
 from ui.compatibility_card import compatibility_card
-from ui.diary_insights import taste_periods, taste_timeline
+from ui.evolution import taste_periods, period_label
 from core.recommendations import confidence, random_watchlist_pick, rank_movies
 from test_recommendations import film, movie
 
@@ -93,18 +93,18 @@ class UpgradeTests(TestCase):
     def test_taste_by_viewing_year(self):
         frame = pd.DataFrame({"Watched Date": pd.to_datetime(["2025-01-01", "2025-01-02", "2026-01-01", None]),
                               "Rating": [4, 5, 1, 2], "Genres": ["Drama, Crime", "Drama", None, "Drama"]})
-        self.assertEqual(taste_periods(frame, "Y"), [
-            ("2025", 2, 2, 4.5, {"Drama": 4.5}), ("2026", 1, 1, 1, {}),
-        ])
+        stats = taste_periods(frame, "Y")
+        self.assertEqual(list(stats.index.map(period_label)), ["2025", "2026"])
+        self.assertEqual(stats.values.tolist(), [[2, 2, 4.5], [1, 1, 1]])
 
     def test_taste_quarters_show_rating_counts_and_missing_data(self):
         frame = pd.DataFrame({"Watched Date": pd.to_datetime(["2026-01-01", "2026-03-31", "2026-04-01"]),
                               "Rating": [4, None, None], "Genres": ["Drama"] * 3})
-        html = taste_timeline(taste_periods(frame, "Q"))
-        self.assertLess(html.index("Apr–Jun 2026"), html.index("Jan–Mar 2026"))
-        self.assertIn("2 viewings · 1 rated", html)
-        self.assertIn("Unrated", html)
-        self.assertNotIn("nan", html)
+        stats = taste_periods(frame, "Q")
+        self.assertEqual(list(stats.index.map(period_label)), ["2026 Q1", "2026 Q2"])
+        self.assertEqual(stats.iloc[0].tolist(), [2, 1, 4])
+        self.assertEqual(stats.iloc[1].Rated, 0)
+        self.assertTrue(pd.isna(stats.iloc[1].Average))
         self.assertEqual(len(taste_periods(frame, "M")), 3)
 
     def test_year_and_filters_survive_tab_changes(self):

@@ -12,7 +12,7 @@
 | Sidebar section | What you’ll find |
 | --- | --- |
 | **Overview** | **Dashboard** shows your watching habits, favorites, most-watched films and Film Wrapped. Open **Achievements** for milestones, records and challenges. |
-| **Your taste** | **Personality** shows your strongest personality matches, viewing traits, signature films, interactive themes, a personal summary and films that break your usual patterns. **Preferences** covers genres, decades, runtime and original languages. Choose [World Cinema](#world-cinema) for countries or **People** for directors and actors. **Evolution** compares viewing periods, highlights individual rating differences and consistent genre, decade and director biases against TMDB averages and lists hidden gems. |
+| **Your taste** | **Personality** shows your strongest personality matches, viewing traits, signature films, interactive themes, a personal summary and films that break your usual patterns. **Preferences** covers genres, decades, runtime and original languages. Choose [World Cinema](#world-cinema) for countries or **People** for directors and actors. **Evolution** compares dated viewing periods, highlights changes in genre ratings and shows viewing eras and rewatch history. |
 | **Discover** | Get **Recommendations**, **Film search** for films and people, rank your **Watchlist**, track **List progress** or see what’s next in **Franchises**. |
 | **Movie Night** | Choose **Compatibility** for two profiles or **Find a film** for shared watchlists and picks for two or more people. |
 
@@ -137,7 +137,11 @@ Films everyone saved and nobody has watched come first. Group ranking favors the
 
 ZIP uploads stay in the current session unless you choose to save a profile. Saved profiles store the film data and diary dates needed by the app. The database stores no raw ZIPs, reviews, or unrelated account details.
 
-In **Evolution**, choose month, quarter or year above the timeline. Rating differences and hidden gems each show up to five films on desktop and six on screens up to 760 pixels wide. **Hidden gems** includes favorites released at least six months ago with 1–999 TMDB votes and a TMDB popularity score below 10. Films on either of TMDB’s daily and weekly top 20 trending lists are excluded.
+In **Evolution**, choose month, quarter or year and move the slider handles to compare two periods. Only dated viewings count. Select a rating point to see that period’s top films. Highs and lows require three ratings. Genre changes require three distinct rated films in each period and a difference of at least 0.25 stars. The rating distribution uses each period’s share of rated viewings. The TMDB gap is the average absolute difference on a five-star scale.
+
+Viewing eras use quarters with at least five films with genre data. A genre or theme must appear in at least four films and 40% of the quarter, at least 20 percentage points above the rest of your history. Consecutive quarters with the same pattern merge. The latest three qualifying eras appear alongside the largest changes between first and last dated ratings. **Share your evolution** creates a Story for the selected comparison with optional username and the current theme.
+
+**Personality** shows your biggest rating differences from TMDB and recurring differences by genre, release decade and director. **Hidden gems** follows the year filter on Dashboard and can be hidden under **Customize dashboard**. Rating differences and hidden gems each show up to five films on desktop and six on screens up to 760 pixels wide. **Hidden gems** includes favorites released at least six months ago with 1–999 TMDB votes and a TMDB popularity score below 10. Films on either of TMDB’s daily and weekly top 20 trending lists are excluded.
 
 Film matching checks the title, original title and alternate names within one year of the Letterboxd year. When titles overlap, a feature matching the exact year takes priority. Vote count, popularity and runtime help resolve ties. The app flags unusually long runtimes for review and only searches TMDB’s film catalog. This helps when a festival premiere and wider release fall in different years. Search with a year to see nearby matches.
 

@@ -72,6 +72,7 @@ class NavigationTests(TestCase):
         next(b for b in app.button if b.label == "Try Atazeon’s example").click().run()
         self.assertFalse(app.exception)
         self.assertFalse(app.tabs)
+        self.assertIn("Hidden gems", [h.value for h in app.main.subheader])
         self.assertEqual(app.button(key="nav_checklist").label, "List progress")
         self.assertTrue(any('aria-label="Rating history"' in block.value and "→" in block.value
                             for block in app.main.get("html")))
@@ -95,6 +96,7 @@ class NavigationTests(TestCase):
         self.assertEqual([h.value for h in app.main.subheader][:2], ["Your viewing traits", "Your signature films"])
         self.assertFalse(app.exception)
         self.assertTrue(any('class="taste-scales"' in h.value for h in app.get("html")))
+        self.assertIn("Biggest rating differences with TMDB", [h.value for h in app.main.subheader])
         self.assertFalse(app.main.expander)
         self.assertFalse(app.dataframe)
         next(b for b in app.sidebar.button if b.label == "Preferences").click().run()
@@ -120,14 +122,26 @@ class NavigationTests(TestCase):
         self.assertTrue(any('person-score' in h.value for h in app.get("html")))
         details.assert_not_called()
         next(b for b in app.sidebar.button if b.label == "Evolution").click().run()
-        self.assertEqual([h.value for h in app.main.subheader][-3:], ["Taste over time", "Biggest rating differences with TMDB", "Hidden gems"])
-        self.assertEqual(control("taste_period").value, "Quarter")
+        headings = [h.value for h in app.main.subheader]
+        self.assertEqual(headings[:2], ["Then vs. now", "Rating timeline"])
+        self.assertNotIn("Hidden gems", headings)
+        self.assertNotIn("Biggest rating differences with TMDB", headings)
+        def grouping():
+            return next(g for g in app.get("button_group") if g.key == "taste_period")
+
+        self.assertEqual(grouping().value, "Quarter")
         dates = pd.to_datetime(pd.read_csv(Path(__file__).resolve().parents[1] / "data" / "diary.csv")["Watched Date"])
         for period, frequency in [("Month", "M"), ("Year", "Y"), ("Quarter", "Q")]:
             expected = dates.dt.to_period(frequency).nunique()
-            control("taste_period").set_value(period).run()
-            timeline = next(block.value for block in app.get("html") if 'class="taste-timeline"' in block.value)
-            self.assertEqual(timeline.count('class="taste-period"'), expected)
+            grouping().set_value(period).run()
+            self.assertFalse(app.exception)
+            self.assertTrue(app.get("vega_lite_chart"))
+            if expected > 2:
+                self.assertEqual(len(app.select_slider[0].options), expected)
+        with patch("ui.evolution.poster", return_value=None):
+            next(b for b in app.button if b.label == "Share your evolution").click().run()
+            self.assertFalse(app.exception)
+            self.assertTrue(app.get("download_button"))
         next(b for b in app.sidebar.button if b.label == "People").click().run()
         self.assertTrue(app.checkbox(key="taste_favorites").value)
         self.assertEqual(role_switch().value, "Actors")
@@ -144,4 +158,15 @@ class NavigationTests(TestCase):
         self.assertFalse(app.exception)
         self.assertTrue(any("First pick" in b.value for b in app.main.get("html")))
         engine.assert_called_once()
-        details.assert_called_once()
+        details.assert_not_called()
+        with patch("ui.overview._gem_marker") as marker:
+            marker.return_value.visible = True
+            app.button(key="nav_dashboard").click().run()
+            self.assertFalse(app.exception)
+            details.assert_called_once()
+            app.run()
+            details.assert_called_once()
+            year = next(box for box in app.selectbox if box.label == "Overview period")
+            year.select(year.options[1]).run()
+            self.assertFalse(app.exception)
+            self.assertEqual(details.call_count, 2)
