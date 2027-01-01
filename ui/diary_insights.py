@@ -227,7 +227,7 @@ def busiest_days(diary, dates):
         for _, row in entries.iterrows():
             year = f" ({row['Year']})" if pd.notna(row["Year"]) else ""
             titles.append(f'<li>{record_poster(row)}<span>{escape(row["Name"])}{year}</span></li>')
-        sections.append(f'<header>{day:%b %d, %Y}</header><ul>{"".join(titles)}</ul>')
+        sections.append(f'<article><header>{day:%b %d, %Y}</header><ul>{"".join(titles)}</ul></article>')
     return '<aside class="record-days">' + "".join(sections) + "</aside>"
 
 

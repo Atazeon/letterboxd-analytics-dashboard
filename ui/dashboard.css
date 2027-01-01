@@ -691,7 +691,12 @@
     .annual-goals li { grid-template-columns: 1fr auto; }
     .annual-goals li span { grid-column: 1 / -1; }
 }
-.record-days { max-height: 20rem; overflow-y: auto; }
+.movie-records article:has(> .record-days) { flex: 1; }
+.record-days {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+    gap: 1rem;
+}
 .record-days header { margin: .65rem 0 .35rem; color: var(--muted); }
 .record-days ul { margin: 0; padding: 0; }
 .record-days li { display: flex; gap: .65rem; align-items: center; padding: .2rem 0; overflow-wrap: anywhere; }
