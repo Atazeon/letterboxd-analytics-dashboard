@@ -32,7 +32,7 @@ For a shareable recap, choose a period under **Film Wrapped** and select **Creat
 
 ### World cinema
 
-Under **Your taste → Preferences**, compare genres, decades, runtimes and original languages by films watched, average rating or number of favorites. Percentages use all distinct watched films. A film can count toward several genres. Choose a category to see its top favorites.
+**Your taste → Preferences** highlights the highest average in each category with at least three ratings. Genre bars show the share of all distinct films, with positive differences from your average marked in stars. A film can count toward several genres. Decade columns show film counts, runtime bars show average ratings and original languages are ranked by films watched. Select a row or column to see up to five films, highest rated first. Choose **Show all** to see more than eight genres or languages.
 
 Open **Your taste → World Cinema** to see your most watched and highest rated production countries. Choose a country to see your favorites and find new films, or select **Surprise me with a new country** to explore a selection of countries outside your matched library. Missing credits can affect which countries appear new.
 

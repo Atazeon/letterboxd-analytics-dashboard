@@ -131,7 +131,8 @@ def country_map(stats, palette):
 
 def rated_tile(row, reason=""):
     title = row.Name + (f" ({int(row.Year)})" if pd.notna(row.Year) else "")
-    details = f'<div class="poster-stats"><b>{row.Rating:g} ★</b>{escape(reason)}</div>'
+    score = f"{row.Rating:g} ★" if pd.notna(row.Rating) else "Unrated"
+    details = f'<div class="poster-stats"><b>{score}</b>{escape(reason)}</div>'
     return poster_tile(title, row.Poster_URL if pd.notna(row.Poster_URL) else None, details, getattr(row, "Film_URL", None))
 
 

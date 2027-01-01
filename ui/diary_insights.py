@@ -11,7 +11,7 @@ import streamlit as st
 from ui.saved_profile_ui import require_current_profile
 
 from ui.wrapped_story import personality_preview
-from ui.world_cinema import favorite_posters, rated_tile
+from ui.world_cinema import rated_tile
 from ui.presentation import loading_films, film_url, poster_grid, poster_html, poster_tile, summary_cards
 from core.movie_metadata import film_key, title_key, MetadataError, parallel_lookup, rated_movie, tmdb_get
 
@@ -372,8 +372,6 @@ def group_counts(films, labels):
 def preference_stats(stats, metric):
     if metric == "Average":
         stats = stats[stats.Rated >= 3]
-    elif metric == "Favorites":
-        stats = stats[stats.Favorites > 0]
     return stats.sort_values([metric, "Rated"], ascending=False, kind="stable")
 
 
@@ -383,46 +381,75 @@ def breakdown(films):
             for kind, labels in [*preference_groups(films), ("Language", languages)]]
 
 
-@st.fragment
+def preference_panel(films, kind, labels, counts, best):
+    stats = preference_stats(counts, "Films")
+    if kind == "Decade":
+        stats = stats.sort_index()
+    elif kind == "Runtime":
+        stats = stats.reindex([runtime_band(m) for m in (80, 90, 120, 150, 180)]).dropna(subset=["Films"])
+    overall = films.Rating.mean()
+    peak = stats.Films.max()
+    members = labels.groupby(labels).groups
+    rows = []
+    for rank, (name, row) in enumerate(stats.iterrows(), 1):
+        count = int(row.Films)
+        title = escape(str(name))
+        score = f"{row.Average:.2f} ★" if row.Rated else "Unrated"
+        volume = f"{count} {'film' if count == 1 else 'films'}"
+        share = "&lt;1%" if count * 100 < len(films) else f"{count / len(films):.0%}"
+        width = 100 * count / (len(films) if kind == "Genre" else peak)
+        if kind == "Decade":
+            content = (f'<b>{score}</b><i style="height:{width * .085:.2f}rem">{count}</i>'
+                       f'<strong>{title}</strong>')
+        elif kind == "Language":
+            content = f'<strong>{rank}. {title}</strong><span>{volume} · {share}</span><b>{score}</b>'
+        else:
+            detail = volume
+            if kind == "Genre":
+                detail += f" · {share}"
+                if row.Rated >= 3 and row.Average - overall >= .01:
+                    detail += f' · <em>+{row.Average - overall:.2f} ★</em>'
+            else:
+                width = 20 * row.Average if row.Rated else 0
+            content = (f'<strong>{title}</strong><span>{detail}</span><b>{score}</b>'
+                       f'<i style="width:{width:.2f}%"></i>')
+        subset = films.loc[members[name]].sort_values(["Rating", "Name"], ascending=[False, True])
+        tiles = [rated_tile(r) for r in subset.head(5).itertuples()]
+        leading = "leading" if name == best else ""
+        rows.append(f'<details name="prefs-{kind}" class="{leading}"><summary>{content}</summary>'
+                    f'<div class="pref-picks">{title} · {int(row.Rated)} rated · {int(row.Favorites)} rated 4+'
+                    f'{poster_grid(tiles)}</div></details>')
+    if kind in ("Genre", "Language") and len(rows) > 8:
+        rows[8:] = ['<details class="pref-more"><summary>Show all</summary>' + "".join(rows[8:]) + '</details>']
+    heading = {"Genre": "Genres", "Decade": "Decades", "Runtime": "Runtime", "Language": "Original languages"}[kind]
+    note = {"Genre": "Select a genre to see films. + indicates a rating above your average.",
+            "Decade": "Films watched by release decade", "Runtime": "Average rating out of 5"}
+    caption = f'<p>{note[kind]}</p>' if kind in note else ""
+    return (f'<section class="prefs-{kind}"><h3>{heading}</h3>{caption}'
+            f'<div class="pref-chart">{"".join(rows)}</div></section>')
+
+
 def render_taste(films, groups):
     require_current_profile()
-    order = st.selectbox("Compare by", ["Most watched", "Highest rated", "Most favorites"],
-                         key="taste_metric", width=200)
-    metrics = {"Most watched": "Films", "Highest rated": "Average", "Most favorites": "Favorites"}
-    metric = metrics[order]
-    shown = False
+    cards, panels = [], []
     for kind, labels, counts in groups:
-        stats = preference_stats(counts, metric)
-        if stats.empty:
+        if counts.empty:
             continue
-        shown = True
-        best = stats.index[0]
-        scale = 5 if metric == "Average" else stats[metric].max()
-        if kind == "Decade":
-            stats = stats.sort_index(ascending=False)
-        elif kind == "Runtime":
-            stats = stats.reindex([runtime_band(m) for m in (80, 90, 120, 150)]).dropna(subset=["Films"])
-        st.subheader({"Genre": "Genres", "Decade": "Decades", "Runtime": "Runtime",
-                      "Language": "Original languages"}[kind], anchor=False)
-        rows = []
-        for name, row in stats.iterrows():
-            avg = f"{row.Average:.2f} ★" if row.Rated else "Unrated"
-            count = int(row.Films)
-            detail = f"{count} {'film' if count == 1 else 'films'} · {count/len(films):.0%}"
-            if metric == "Favorites":
-                detail = f"{int(row.Favorites)} favorites · {detail}"
-            rows.append(f'<div class="{"leading" if name == best else ""}"><strong>{escape(name)}</strong>'
-                        f'<span>{detail}</span><b>{avg}</b><i style="width:{row[metric]/scale:.2%}"></i></div>')
-        st.html('<div class="preference-bars" tabindex="0">' + "".join(rows) + '</div>')
-        choices = stats.index[stats.Favorites > 0].tolist()
-        if choices:
-            selected = st.selectbox(f"Favorites by {kind.lower()}", choices, index=None,
-                                    placeholder=f"Explore favorites by {kind.lower()}", label_visibility="collapsed",
-                                    key=f"taste_pick_{kind}_{metric}")
-            if selected:
-                favorite_posters(films.loc[labels[labels == selected].index])
-    if not shown:
-        st.info("No groups qualify yet. Try Most watched." if metric != "Films" else "No film details available yet.")
+        ranked = preference_stats(counts, "Average")
+        best = None
+        if not ranked.empty:
+            best = ranked.index[0]
+            row = ranked.iloc[0]
+            label = "Ideal runtime" if kind == "Runtime" else f"Favorite {kind.lower()}"
+            cards.append(f'<section><strong>{label}</strong><b>{escape(str(best))}</b>'
+                         f'<div>{row.Average:.2f} ★ · {int(row.Rated)} rated</div></section>')
+        panels.append(preference_panel(films, kind, labels, counts, best))
+    if cards:
+        st.html(summary_cards(cards, "pref-highlights"))
+    if panels:
+        st.html('<div class="preferences">' + "".join(panels) + '</div>')
+    else:
+        st.info("No film details available yet.")
 
 
 def render_top_weekday(diary):
@@ -468,7 +495,9 @@ def runtime_band(minutes):
         return "Under 90 min"
     if minutes < 120:
         return "90–119 min"
-    return "120–149 min" if minutes < 150 else "150+ min"
+    if minutes < 150:
+        return "120–149 min"
+    return "150–179 min" if minutes < 180 else "180+ min"
 
 
 def favorites_by_category(rated, groups=None):

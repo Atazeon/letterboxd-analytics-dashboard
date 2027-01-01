@@ -21,6 +21,22 @@ class TasteTests(unittest.TestCase):
             favorites = favorite_details(rated, "test")
         self.assertEqual([f["title"] for f in hidden_gems(favorites)], ["1", "2"])
 
+    def test_preference_runtime_boundaries_and_unrated_films(self):
+        import pandas as pd
+        from ui.diary_insights import preference_panel, runtime_band
+
+        self.assertEqual([runtime_band(n) for n in (89, 90, 119, 120, 149, 150, 179, 180)],
+                         ["Under 90 min", "90–119 min", "90–119 min", "120–149 min",
+                          "120–149 min", "150–179 min", "150–179 min", "180+ min"])
+        films = pd.DataFrame({"Rating": [None, 4, 5], "Name": ["Unknown", "Second", "First"],
+                              "Poster_URL": [None] * 3, "Year": [2000] * 3})
+        labels = pd.Series(["180+ min", "Under 90 min", "Under 90 min"])
+        chart = preference_panel(films, "Runtime", labels, group_counts(films, labels), None)
+        self.assertLess(chart.index("First"), chart.index("Second"))
+        self.assertLess(chart.index("Second"), chart.index("Unknown"))
+        self.assertIn("Unrated", chart)
+        self.assertNotIn("nan%", chart)
+
     def test_preferences_count_favorite_films_once_without_duplicate_directors(self):
         import pandas as pd
         films = pd.DataFrame({"Rating": [5, 4, 3, None], "Year": [1990, 1999, 2001, 2002],
@@ -32,7 +48,7 @@ class TasteTests(unittest.TestCase):
         self.assertEqual(stats.loc["Comedy", "Rated"], 1)
         self.assertEqual(stats.loc["Drama", "Favorites"], 2)
         self.assertTrue(preference_stats(group_counts(films, groups["Genre"]), "Average").empty)
-        self.assertEqual(preference_stats(group_counts(films, groups["Decade"]), "Favorites").index.tolist(), ["1990s"])
+        self.assertEqual(group_counts(films, groups["Decade"]).Favorites.to_dict(), {"1990s": 2, "2000s": 0})
         self.assertEqual(groups["Runtime"].nunique(), 4)
         self.assertEqual(language_name("ja"), "Japanese")
 
