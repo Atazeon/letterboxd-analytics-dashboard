@@ -5,7 +5,7 @@ import pandas as pd
 from streamlit.testing.v1 import AppTest
 
 from ui.diary_insights import record_history
-from ui.evolution import consistent_genres, genre_ratings
+from ui.evolution import consistent_genres, films_by_genre, genre_ratings
 from ui.recommendation_ui import closest_agreement
 
 
@@ -27,7 +27,7 @@ class DashboardImprovements(unittest.TestCase):
         self.assertEqual(consistent_genres(diary).loc["Drama", "close"], .8)
         diary["Genres"] = float("nan")
         self.assertTrue(consistent_genres(diary).empty)
-        self.assertTrue(genre_ratings(diary).empty)
+        self.assertTrue(genre_ratings(films_by_genre(diary)).empty)
 
     def test_agreement_requires_all_predictions_and_prefers_higher_ties(self):
         def pick(title, scores):
@@ -67,16 +67,16 @@ class DashboardImprovements(unittest.TestCase):
         def hidden():
             import streamlit as st
             from ui.recommendation_ui import hidden_films
-            st.session_state["hidden_choices"] = {
-                str(mid): {"title": str(mid), "reason": "Seen it"} for mid in [1, 2]
+            choices = {
+                mid: {"title": str(mid), "reason": "Seen it"} for mid in [1, 2]
             }
             if "pending_feedback_demo" not in st.session_state:
-                hidden_films("demo", None)
+                hidden_films("demo", None, choices)
 
         app = AppTest.from_function(hidden).run(timeout=15)
         app.button(key="restore_2").click().run()
         self.assertFalse(app.exception)
-        self.assertEqual(app.session_state["pending_feedback_demo"], {"id": "2", "reason": None})
+        self.assertEqual(app.session_state["pending_feedback_demo"], {"id": 2, "reason": None})
 
     def test_custom_ranges_include_endpoints(self):
         def compare():

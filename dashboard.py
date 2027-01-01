@@ -26,6 +26,7 @@ from ui.pairing_ui import render_pairing
 from ui.presentation import PALETTES, loading_films, remember_theme, sync_theme
 from ui.saved_profile_ui import (
     clear_last_profile,
+    clear_profile_link,
     forget_device,
     load_profile,
     manage_profile,
@@ -137,8 +138,7 @@ if try_example or submitted:
     else:
         st.info("Upload a Letterboxd export ZIP or enter a saved Letterboxd username.")
         st.stop()
-    st.query_params.pop("profile", None)
-    st.query_params.pop("page", None)
+    clear_profile_link()
     if selection != st.session_state.get("diary_source"):
         reset_views()
         st.session_state.pop("private_access", None)
@@ -227,8 +227,7 @@ try:
 except (ValueError, psycopg.Error) as error:
     message = str(error) if isinstance(error, ValueError) else "Could not load the saved profile. Try again shortly."
     if source == "saved":
-        st.query_params.pop("profile", None)
-        st.query_params.pop("page", None)
+        clear_profile_link()
         st.session_state["profile_error"] = message
         if selection[1].lower() == st.session_state.get("last_profile"):
             clear_last_profile()

@@ -27,19 +27,21 @@ def taste_periods(diary, frequency):
     return diary.groupby(periods).Rating.agg(Viewings="size", Rated="count", Average="mean")
 
 
-def genre_ratings(entries):
+def films_by_genre(entries):
     films = diary_films(entries.dropna(subset=["Rating", "Genres"]))
-    if films.empty:
-        return pd.Series(dtype=float)
-    genres = films.assign(Genre=films.Genres.str.split(", ")).explode("Genre")
-    stats = genres.groupby("Genre").Rating.agg(["size", "mean"])
+    return films.assign(Genre=films.Genres.astype("string").str.split(", ")).explode("Genre").groupby("Genre")
+
+
+def genre_ratings(groups):
+    stats = groups.Rating.agg(["size", "mean"])
     return stats[stats["size"] >= 3]["mean"].sort_values(ascending=False)
 
 
 def comparison(entries):
     ratings = entries.Rating.dropna()
     stats = {"Viewings": (len(entries), "")}
-    genres = genre_ratings(entries)
+    groups = films_by_genre(entries)
+    genres = genre_ratings(groups)
     if len(ratings) >= 3:
         stats["Rating spread"] = (ratings.std(ddof=0), " ★")
         stats["Average rating"] = (ratings.mean(), " ★")
@@ -56,7 +58,7 @@ def comparison(entries):
     gaps = compare_ratings(entries).Gap.dropna()
     if len(gaps) >= 3:
         stats["Mean gap from TMDB"] = (gaps.abs().mean(), " ★")
-    return stats, genres
+    return stats, genres, groups
 
 
 def comparison_rows(before, after):
@@ -125,13 +127,13 @@ def show_timeline(stats, groups, frequency, palette):
         st.caption("Select a point to see your top films from that period.")
 
 
-def shifts_html(changes, frames, labels):
+def shifts_html(changes, film_groups, labels):
     cards = []
     for genre, delta in changes.items():
         picks = []
-        for frame, label in zip(frames, labels):
-            films = frame[frame.Genres.fillna("").str.split(", ").map(lambda genres, genre=genre: genre in genres)]
-            picks.append(f'<strong>{label}</strong>' + poster_grid([rated_tile(r) for r in top_films(films).head(3).itertuples()]))
+        for groups, label in zip(film_groups, labels):
+            films = groups.get_group(genre).sort_values("Rating", ascending=False).head(3)
+            picks.append(f'<strong>{label}</strong>' + poster_grid([rated_tile(r) for r in films.itertuples()]))
         cards.append(f'<details name="shifts"><summary>{escape(genre)} <b>{delta:+.2f} ★</b></summary>'
                      f'<div>{"".join(picks)}</div></details>')
     return '<div class="genre-shifts">' + "".join(cards) + '</div>'
@@ -297,10 +299,7 @@ def custom_periods(diary):
 
 
 def consistent_genres(diary):
-    films = diary_films(diary.dropna(subset=["Rating", "Genres"]))
-    if films.empty:
-        return pd.DataFrame()
-    ratings = films.assign(Genre=films.Genres.str.split(", ")).explode("Genre").groupby("Genre").Rating
+    ratings = films_by_genre(diary).Rating
     stats = ratings.agg(["size", "median"])
     stats["close"] = ratings.apply(lambda scores: (scores - scores.median()).abs().le(.5).mean())
     return stats[stats["size"] >= 5].sort_values(["close", "size"], ascending=False)
@@ -362,7 +361,7 @@ def render_evolution(entries, username):
             selection = [start, end], [groups.get_group(stats.index[available.index(label)]) for label in (start, end)]
     if selection:
         labels, frames = selection
-        (before, old), (after, new) = map(comparison, frames)
+        (before, old, first), (after, new, second) = map(comparison, frames)
         rows = comparison_rows(before, after)
         table = pd.DataFrame(rows, columns=["", *labels, "Change"]).to_html(index=False, border=0, classes="film-table")
         st.html(f'<div class="evolution-table">{table}</div>')
@@ -378,7 +377,7 @@ def render_evolution(entries, username):
                                    ("Losing interest", shifts[shifts < 0].nsmallest(3))):
                 if not changes.empty:
                     st.markdown(f"**{title}**")
-                    st.html(shifts_html(changes, frames, labels))
+                    st.html(shifts_html(changes, (first, second), labels))
         distribution(frames, labels, palette)
     rating_consistency(diary)
     show_history(diary)

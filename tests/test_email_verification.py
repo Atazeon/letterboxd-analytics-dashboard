@@ -119,11 +119,13 @@ class ProfileFlowTests(unittest.TestCase):
     def test_invalid_and_missing_profile_links(self):
         self.store.load.return_value = None
         for username in ("bad/name", "missing"):
+            self.app.query_params["page"] = "watchlist"
             self.app.query_params["profile"] = username
             self.app.run()
             self.assertFalse(self.app.exception)
             self.assertTrue(self.app.warning)
             self.assertNotIn("profile", self.app.query_params)
+            self.assertNotIn("page", self.app.query_params)
             self.assertNotIn("diary_source", self.app.session_state)
 
     def test_first_save(self):

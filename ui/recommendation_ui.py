@@ -598,18 +598,15 @@ def show_upcoming(profile, context, api_key, dismissed, age_rating, excluded, di
 
 
 @st.dialog("Hidden films")
-def hidden_films(key, api_key):
+def hidden_films(key, api_key, choices):
     require_current_profile()
-    choices = st.session_state.get("hidden_choices", {})
     for mid, value in choices.items():
-        if not mid.isdecimal():
-            continue
         if isinstance(value, dict):
             title, reason = value.get("title", f"Film {mid}"), value.get("reason", "Hidden")
         else:
             reason = value
             try:
-                title = tmdb_get(f"movie/{int(mid)}", api_key)["title"]
+                title = tmdb_get(f"movie/{mid}", api_key)["title"]
             except (MetadataError, KeyError):
                 title = f"Film {mid}"
         with st.container(horizontal=True, vertical_alignment="center"):
@@ -663,14 +660,15 @@ def shortlist_controls(shortlist, display):
             st.button("Clear shortlist", on_click=shortlist.clear)
 
 
-def render_recommendations(profile, context, api_key, feedback_key, dismissed, similar=None):
+def render_recommendations(profile, context, api_key, feedback_key, choices, similar=None):
+    dismissed = set(choices)
     if similar:
         st.subheader(f"Films like {similar[1]}", anchor=False)
     shortlist = st.session_state.setdefault("shortlists", {})
     for mid in dismissed:
         shortlist.pop(mid, None)
     if dismissed and st.button(f"Hidden films ({len(dismissed)})", icon=":material/visibility_off:"):
-        hidden_films(feedback_key, api_key)
+        hidden_films(feedback_key, api_key, choices)
     with st.container(border=True, key=f"recommendation_options_{context}"):
         filters, options = discovery_filters(
             context, api_key, similar=bool(similar), has_watchlist=bool(profile["watchlist"]),

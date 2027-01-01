@@ -52,10 +52,12 @@ def browser_items(profile_key):
     return {key: value for key, value in choices.items() if value is not None}
 
 
+def film_feedback(profile_key):
+    return {int(mid): value for mid, value in browser_items(profile_key).items() if mid.isdecimal()}
+
+
 def read_feedback(profile_key):
-    choices = browser_items(profile_key)
-    st.session_state["hidden_choices"] = choices
-    return {int(movie_id) for movie_id in choices if movie_id.isdecimal() and choices[movie_id] is not None}
+    return set(film_feedback(profile_key))
 
 
 def save_item(profile_key, movie_id, reason):

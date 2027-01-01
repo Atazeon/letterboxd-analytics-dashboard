@@ -169,7 +169,8 @@ def show_blind_spots(films, profile, api_key, feedback_key):
     if not remaining:
         st.success("You’ve watched all 100 essentials.")
         return
-    others = [m for m in remaining if m["id"] not in shown | dismissed]
+    excluded = shown | dismissed
+    others = [m for m in remaining if m["id"] not in excluded]
     hidden = sum(m["id"] in dismissed for m in remaining)
     above = len(remaining) - len(others) - hidden
     if hidden or above:

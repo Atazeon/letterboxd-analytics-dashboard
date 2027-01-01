@@ -20,6 +20,19 @@ def library_export(diary=""):
 
 
 class LibraryTests(TestCase):
+    def test_diary_refreshes_only_when_film_details_change(self):
+        from ui.library import load_details
+
+        diary = read_export(library_export("Sample A,2000,4,2025-01-01\n").getvalue(), "export.zip")
+        state = {"films": diary, "diary": diary, "movies": {}, "error": "", "ready": set()}
+        load_details(state, {}, "key", ["Year"])
+        entries = state["entries"]
+        load_details(state, {}, "key", ["Name"])
+        self.assertIs(state["entries"], entries)
+        with patch("core.movie_metadata.fetch_movie_metadata", return_value={"Runtime": 90}):
+            load_details(state, {}, "key", ["Runtime"])
+        self.assertEqual(state["entries"].Runtime.tolist(), [90])
+
     def test_current_rating_replaces_history_without_losing_rewatches(self):
         content = library_export("Sample A,2000,5,2020-02-01\nSample A,2000,4,2021-02-01\n").getvalue()
         diary = read_export(content, "sample.zip")

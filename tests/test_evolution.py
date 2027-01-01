@@ -5,7 +5,7 @@ from unittest.mock import patch
 import pandas as pd
 from PIL import Image
 
-from ui.evolution import comparison, comparison_rows, evolution_png, rewatch_changes, viewing_eras
+from ui.evolution import comparison, comparison_rows, evolution_png, rewatch_changes, shifts_html, viewing_eras
 from ui.presentation import DEFAULT_PALETTE
 
 
@@ -21,7 +21,7 @@ class EvolutionTests(TestCase):
 
     def test_comparisons_and_story(self):
         frames = [self.entries.head(5), self.entries.tail(5)]
-        (before, old), (after, new) = map(comparison, frames)
+        (before, old, first), (after, new, second) = map(comparison, frames)
         rows = comparison_rows(before, after)
         self.assertIn(("Average rating", "3.00 ★", "5.00 ★", "+2.00 ★"), rows)
         self.assertIn(("Five stars", "0.0%", "100.0%", "+100.0 pp"), rows)
@@ -29,6 +29,9 @@ class EvolutionTests(TestCase):
         self.assertEqual(before["Mean gap from TMDB"][0], 1)
         shifts = (new - old).dropna()
         self.assertEqual(shifts.to_dict(), {"Drama": 2})
+        html = shifts_html(shifts, (first, second), ["2025", "2026"])
+        self.assertIn("Film 0 (2020)", html)
+        self.assertIn("Film 10 (2020)", html)
         with patch("ui.evolution.poster", return_value=Image.new("RGB", (262, 393), "red")):
             png = evolution_png(rows, ["2025", "2026"], shifts, frames, "@test", DEFAULT_PALETTE)
         image = Image.open(BytesIO(png))

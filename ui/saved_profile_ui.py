@@ -47,6 +47,11 @@ profile_memory = st.components.v2.component(
 )
 
 
+def clear_profile_link():
+    st.query_params.pop("profile", None)
+    st.query_params.pop("page", None)
+
+
 def sync_profile_memory():
     state = st.session_state
     action = state.pop("profile_memory_action", None)
@@ -57,8 +62,7 @@ def sync_profile_memory():
         try:
             state["diary_source"] = ("saved", username_key(st.query_params["profile"]))
         except ValueError:
-            del st.query_params["profile"]
-            st.query_params.pop("page", None)
+            clear_profile_link()
             state["profile_error"] = "This profile link has an invalid username."
     elif "diary_source" not in state and "last_profile" not in state:
         name = profile_memory(data={"action": "read"}, key="profile_read", on_username_change=lambda: None).get("username")
@@ -82,8 +86,7 @@ def clear_last_profile():
 
 
 def forget_device():
-    st.query_params.pop("profile", None)
-    st.query_params.pop("page", None)
+    clear_profile_link()
     st.session_state.clear()
     st.session_state["last_profile"] = None
     st.session_state["profile_memory_action"] = "forget"
@@ -387,8 +390,7 @@ def manage_profile(store, username, version, private=False, coverage=None):
             st.session_state.pop("movie_pair", None)
             st.session_state.pop("undo_profile_save", None)
             if not new:
-                st.query_params.pop("profile", None)
-                st.query_params.pop("page", None)
+                clear_profile_link()
                 st.session_state.clear()
                 st.session_state["last_profile"] = None
                 st.session_state["deleted_profile"] = username

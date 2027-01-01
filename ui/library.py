@@ -58,6 +58,7 @@ def enrich_upload(frame, state, matches, api_key, required):
     needed = frame[required].isna().any(axis=1) & frame.Year.notna()
     pending = [(name, int(year)) for name, year in frame.loc[needed, ["Name", "Year"]].itertuples(index=False)
                if (name, int(year)) not in metadata]
+    previous_count = len(metadata)
     if api_key and pending and not state["error"]:
         progress = st.progress(0, text=f"Loading film details · 0 of {len(pending):,}")
         def lookup(key):
@@ -85,7 +86,7 @@ def enrich_upload(frame, state, matches, api_key, required):
         st.button("Retry film details", on_click=state.update, kwargs={"error": ""})
     elif pending and not api_key:
         st.warning("Film details aren't configured on this app yet. Diary entries, ratings, and viewing trends are still available.")
-    if not pending or not metadata:
+    if len(metadata) == previous_count:
         return frame
     details = pd.DataFrame.from_records([{"Name": name, "Year": year, **data}
                                          for (name, year), data in metadata.items()])
@@ -128,8 +129,9 @@ def load_details(state, matches, api_key, required, example=False):
     if "entries" not in state or not state["ready"].issuperset(required):
         if required and not example:
             films = enrich_upload(films, state, matches, api_key, required)
-        state["films"] = films
-        state["entries"] = add_known_metadata(state["diary"], films)
+        if "entries" not in state or films is not state["films"]:
+            state["entries"] = add_known_metadata(state["diary"], films)
+            state["films"] = films
         if not state["error"] and (api_key or example):
             state["ready"].update(required)
     return state["films"]
