@@ -158,7 +158,7 @@ def streaming_filters(api_key, key):
     with st.container(key=f"{key}_filters"):
         country_column, service_column = st.columns(2)
     region = country_column.selectbox(
-        "Country for streaming availability",
+        "Country",
         sorted(names, key=names.get),
         index=None,
         format_func=names.get,
@@ -177,7 +177,7 @@ def streaming_filters(api_key, key):
         except MetadataError:
             pass
 
-    placeholder = "Choose services to filter picks"
+    placeholder = "Any service"
     if not region:
         placeholder = "Select a country first"
     elif not services:
@@ -189,7 +189,7 @@ def streaming_filters(api_key, key):
     st.session_state[main_key] = [name for name in main if service_key(name) in saved_names]
     st.session_state[channels_key] = [name for name in channels if service_key(name) in saved_names]
     selected = service_column.multiselect(
-        "My streaming services",
+        "Services",
         main,
         placeholder=placeholder,
         disabled=not main,
@@ -470,9 +470,31 @@ def age_and_mood(context, group=False):
     return age_rating, mood
 
 
-def discovery_filters(context, api_key, *, group=False):
+def discovery_filters(context, api_key, *, group=False, similar=False, has_watchlist=False):
     key = "pair_watch_region" if group else "recommendation_watch_region"
-    return (*age_and_mood(context, group), *streaming_filters(api_key, key))
+    age, mood = age_and_mood(context, group)
+    streaming, options = st.columns(2)
+    with streaming.popover("Where to watch", icon=":material/live_tv:", width="stretch"):
+        region, services, free = streaming_filters(api_key, key)
+    with options:
+        watchlist, rewatch, excluded, display = pick_filters(context, group, similar, has_watchlist)
+
+    active = []
+    if region:
+        active.extend([region, *st.session_state[key + "_services"], *st.session_state[key + "_channels"]])
+    if free:
+        active.append("Free with or without ads")
+    if watchlist != WATCHLIST[0]:
+        active.append(watchlist)
+    if rewatch:
+        active.append("One rewatch allowed" if group else "Rewatches allowed")
+    if excluded:
+        active.append("Excluding " + ", ".join(excluded))
+    if display != DISPLAY[0]:
+        active.append(display)
+    if active:
+        st.caption(" · ".join(active))
+    return (age, mood, region, services, free), (watchlist, rewatch, excluded, display)
 
 
 def render_watchlist(profile, context, api_key, dismissed, diary=None, owner="example"):
@@ -568,15 +590,13 @@ def render_recommendations(profile, context, api_key, feedback_key, dismissed, s
             on_click=clear_feedback, args=(feedback_key,),
         )
     with st.container(border=True, key=f"recommendation_options_{context}"):
-        age_rating, mood, region, services, include_free = discovery_filters(context, api_key)
-        watchlist_filter = st.selectbox(
-            "Watchlist", WATCHLIST,
-            disabled=not profile["watchlist"], key=f"watchlist_filter_{context}",
+        filters, options = discovery_filters(
+            context, api_key, similar=bool(similar), has_watchlist=bool(profile["watchlist"]),
         )
-        watchlist_only = bool(profile["watchlist"]) and watchlist_filter == "Watchlist only"
-        exclude_watchlist = bool(profile["watchlist"]) and watchlist_filter == "Exclude watchlist films"
-        allow_rewatches = not similar and st.checkbox("Allow rewatches", key=f"filter_rewatch_{context}")
-        excluded, display = pick_filters(context, similar=bool(similar))
+        age_rating, mood, region, services, include_free = filters
+        watchlist_filter, allow_rewatches, excluded, display = options
+        watchlist_only = watchlist_filter == "Watchlist only"
+        exclude_watchlist = watchlist_filter == "Exclude watchlist films"
         settings = (context, excluded, age_rating, mood, watchlist_filter, allow_rewatches, region, services, include_free, similar)
         cache = pool_cache(st.session_state, "recommendation_cache")
         submitted = lookup_button("Show similar films" if similar else "Find recommendations", cache, settings)

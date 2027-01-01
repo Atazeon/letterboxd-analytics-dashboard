@@ -18,7 +18,7 @@ def apply_preset(values, keys):
         st.session_state["streaming_revision"] = st.session_state.get("streaming_revision", 0) + 1
 
 
-def pick_filters(context, group=False, similar=False):
+def pick_filters(context, group=False, similar=False, has_watchlist=False):
     scope = "pair" if group else "recommendation"
     prefix = "filter_pair_" if group else "filter_"
     keys = {
@@ -32,11 +32,17 @@ def pick_filters(context, group=False, similar=False):
     if not group:
         keys["watchlist"] = (f"watchlist_filter_{context}", WATCHLIST)
     store = "presets-" + scope
-    presets = browser_items(store)
-    with st.popover("More filters & presets"):
+    with st.popover("More filters", icon=":material/tune:", width="stretch"):
+        watchlist = WATCHLIST[0]
+        if not group and has_watchlist:
+            watchlist = st.selectbox("Watchlist", WATCHLIST, key=keys["watchlist"][0])
+        rewatch = not similar and st.checkbox(
+            "Allow a rewatch for one person" if group else "Allow rewatches", key=keys["rewatch"][0],
+        )
         excluded = st.multiselect("Exclude", EXCLUSIONS, key=keys["exclude"][0],
                                   help="Uses TMDB tags and genres. Shorts include films under 40 minutes.")
         display = st.selectbox("Blind recommendations", DISPLAY, key=keys["display"][0])
+        presets = browser_items(store)
         st.markdown("**Presets in this browser**")
         if presets:
             selected = st.selectbox("Saved filters", sorted(presets))
@@ -56,4 +62,4 @@ def pick_filters(context, group=False, similar=False):
             save_item(store, name, values)
 
         st.button("Update preset" if name in presets else "Save preset", disabled=not name, on_click=save)
-    return tuple(excluded), display
+    return watchlist, rewatch, tuple(excluded), display

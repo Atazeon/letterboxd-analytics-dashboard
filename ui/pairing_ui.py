@@ -30,7 +30,6 @@ from ui.presentation import (
     selected_palette,
     share_highlights,
 )
-from ui.pick_filters import pick_filters
 from ui.recommendation_ui import (
     discovery_filters,
     lookup_button,
@@ -276,27 +275,11 @@ def render_pairing(api_key, loaded_username=None):
     else:
         st.caption(f"{len(names)} viewers · " + " · ".join(names))
 
-    shared_films = shared_unwatched(profiles)
-    if st.button("Create Group Wrapped", icon=":material/share:"):
-        share_highlights(f"Group Wrapped · {len(names)} viewers", group_highlights(profiles, len(shared_films)),
-                         "group-wrapped.png", check_access=lambda: pair_current(pair))
-    if shared_films:
-        st.subheader(f"Shared watchlist · {len(shared_films)} unwatched", anchor=False)
-        if api_key:
-            limit = poster_limit("shared_columns")
-            shared_posters(shared_films[:limit], api_key)
-            shared_films = shared_films[limit:]
-        if shared_films:
-            st.dataframe(pd.DataFrame([(film["title"], film["year"]) for film in shared_films],
-                                      columns=["Film", "Year"]), hide_index=True, width="stretch")
-    else:
-        st.caption("No unseen films on everyone’s watchlist yet.")
-
     context = "-".join(names)
     with st.container(border=True, key=f"pair_options_{context}"):
-        rating, mood, region, services, include_free = discovery_filters(context, api_key, group=True)
-        rewatch = st.checkbox("Allow a rewatch for one person", key=f"filter_pair_rewatch_{context}")
-        excluded, display = pick_filters(context, group=True)
+        filters, options = discovery_filters(context, api_key, group=True)
+        rating, mood, region, services, include_free = filters
+        _, rewatch, excluded, display = options
         settings = (excluded, rating, mood, rewatch, region, services, include_free)
         cache = pool_cache(pair, "cache")
         submitted = lookup_button("Find movie-night picks", cache, settings)
@@ -322,3 +305,19 @@ def render_pairing(api_key, loaded_username=None):
     picks = pair.get("picks")
     if picks and picks.get("settings") == settings:
         render_movie_batches(picks, None, api_key, f"pair-{context}", region=region, display=display)
+
+    shared_films = shared_unwatched(profiles)
+    if st.button("Create Group Wrapped", icon=":material/share:"):
+        share_highlights(f"Group Wrapped · {len(names)} viewers", group_highlights(profiles, len(shared_films)),
+                         "group-wrapped.png", check_access=lambda: pair_current(pair))
+    if shared_films:
+        st.subheader(f"Shared watchlist · {len(shared_films)} unwatched", anchor=False)
+        if api_key:
+            limit = poster_limit("shared_columns")
+            shared_posters(shared_films[:limit], api_key)
+            shared_films = shared_films[limit:]
+        if shared_films:
+            st.dataframe(pd.DataFrame([(film["title"], film["year"]) for film in shared_films],
+                                      columns=["Film", "Year"]), hide_index=True, width="stretch")
+    else:
+        st.caption("No unseen films on everyone’s watchlist yet.")
