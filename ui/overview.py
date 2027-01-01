@@ -123,7 +123,7 @@ def render_overview(page, df, profile, matches, context, api_key, source, handle
                 show_changes(store, *saved, profile)
 
     show_review = page == "Dashboard" and source != "example" and api_key
-    review = st.container() if show_review and st.session_state.get("review_first") else None
+    review = st.container() if show_review and st.session_state.get("edit_match") else None
     state = library_state(df, profile, matches, context)
     films = state["films"]
     if page == "Dashboard":
@@ -162,7 +162,9 @@ def render_overview(page, df, profile, matches, context, api_key, source, handle
         required = ["Runtime", "Directors", "Countries", "Genres", "Language", "Poster_URL"]
     films = load_details(state, matches, api_key, required, example=source == "example")
     full_diary = state["entries"]
-    library = films
+    if review is not None:
+        with review:
+            review_matches(films, profile, api_key, context, store, saved)
     df = selected_period(full_diary)
     if year != "All time":
         films = diary_films(df)
@@ -184,9 +186,6 @@ def render_overview(page, df, profile, matches, context, api_key, source, handle
             render_posters(films, df, layout)
         if "Hidden gems" in layout and api_key and not films.empty:
             dashboard_gems(films, context, year, api_key)
-        if show_review:
-            with review or st.container():
-                review_matches(library, profile, api_key, context, store, saved)
 
     else:
         render_achievements(df, films, minutes, year, full_diary, years)

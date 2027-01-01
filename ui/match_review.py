@@ -8,15 +8,20 @@ from ui.movie_search import movie_label
 from ui.presentation import film_url, poster_html
 
 
+def open_match_editor():
+    st.session_state.update(page="Dashboard", edit_match=True)
+
+
 def review_matches(films, profile, api_key, context, store, saved):
     choices = {(row.Name, int(row.Year)): row.Review for row in films.itertuples() if pd.notna(row.Year)}
     for film in profile["watchlist"]:
         choices.setdefault((film["title"], film["year"]), "")
+    with st.container(horizontal=True, vertical_alignment="center"):
+        st.markdown("**Edit film match**", width="stretch")
+        st.button("Done", on_click=st.session_state.pop, args=("edit_match", None))
     if not choices:
+        st.info("No films available to edit.")
         return
-    flagged = sum(bool(reason) for reason in choices.values())
-    label = f"Review film matches · {flagged} to check" if flagged else "Review film matches"
-    st.subheader(label, anchor=False)
     with st.container(border=True):
         try:
             if saved:

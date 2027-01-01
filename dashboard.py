@@ -21,6 +21,7 @@ from ui.library import (
     example_profile,
     saved_diary,
 )
+from ui.match_review import open_match_editor
 from ui.overview import render_overview
 from ui.pairing_ui import render_pairing
 from ui.presentation import PALETTES, loading_films, remember_theme, sync_theme
@@ -68,6 +69,7 @@ PROFILE_RESULTS = ("shortlists", "blind_results", "shared_tastes", "people_sugge
 
 
 def reset_views():
+    st.session_state.pop("edit_match", None)
     st.session_state.pop("page", None)
     st.session_state.pop("saved_version", None)
     for key in list(st.session_state):
@@ -269,8 +271,10 @@ page = st.session_state.get("page", resume)
 if page not in routes.values():
     page = "Dashboard"
 st.session_state["page"] = page
+if source != "example" and api_key:
+    settings.button("Edit film match", key="edit_film", type="tertiary", on_click=open_match_editor)
 if page != "Dashboard":
-    st.session_state.pop("review_first", None)
+    st.session_state.pop("edit_match", None)
 if page != "Recommendations" and page not in PAGES["Movie Night"]:
     sync_streaming_preferences()
 if source == "saved" and "profile" not in st.query_params:
@@ -292,7 +296,7 @@ st.html("""
 if (!window.letterboxdNavigation) {
     window.letterboxdNavigation = true;
     document.addEventListener("click", event => {
-        if (!event.target.closest(".st-key-navigation button")) return;
+        if (!event.target.closest(".st-key-navigation button, .st-key-edit_film button")) return;
         document.querySelector('[data-testid="stMain"]')?.scrollTo(0, 0);
         if (matchMedia("(max-width: 760px)").matches) {
             document.querySelector('[data-testid="stSidebarCollapseButton"] button')?.click();
@@ -330,9 +334,7 @@ if coverage:
         matched = films.TMDB_ID.notna()
         missing = films[["Runtime", "Genres", "Poster_URL"]].isna().any(axis=1)
         coverage[0].caption(f"{matched.sum():,} of {len(films):,} films matched · "
-                            f"{(matched & missing).sum():,} missing runtime, genre or poster. Review matches on Dashboard.")
-    else:
-        coverage[0].caption("Open Dashboard to check film matches.")
+                            f"{(matched & missing).sum():,} missing runtime, genre or poster.")
 
 if long_page:
     st.html("""

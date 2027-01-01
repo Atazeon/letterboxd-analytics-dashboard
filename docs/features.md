@@ -73,7 +73,7 @@ Recommendations exclude TV adaptations and spin-offs identified by TMDB keywords
 
 **Recommended** combines your series average and the predicted rating for the next film. **Recently watched** uses diary dates. Hidden franchises stay in **Hidden** in this browser until you unhide them.
 
-Use **Review film matches** on Franchises to open the Dashboard correction form when film matching is incomplete. Short films, compilations, anthologies and TV spin-offs are filtered from discovery picks when identified. Music documentaries can appear in the Music section of Cinema blind spots.
+Use **Edit film match** on Franchises to open the Dashboard correction form when film matching is incomplete. Short films, compilations, anthologies and TV spin-offs are filtered from discovery picks when identified. Music documentaries can appear in the Music section of Cinema blind spots.
 
 **Recommendations → Upcoming releases** ranks popular films from the next 180 days by predicted stars. Countdowns use worldwide release dates. The age limit applies, and films without enough matching history appear last.
 
@@ -182,6 +182,6 @@ Average rating, rating distribution, five-star favorites and TMDB comparisons us
 
 **Unique films** counts each film once. **Total viewings** includes rewatches. All-time totals count watched and rated films without diary dates once. Year filters use dated diary entries.
 
-Open **Review film matches** on Dashboard to check flagged titles or search for the correct TMDB entry. Corrections on uploads are kept when you save the export. Corrections on saved profiles require a remembered browser or email verification.
+Select **Edit film match** in the sidebar to check flagged titles or search for the correct TMDB entry. Corrections on uploads are kept when you save the export. Corrections on saved profiles require a remembered browser or email verification.
 
 Hours watched and genre counts include each watched or rated film once, plus additional diary viewings. They use available TMDB runtimes and genres. Only diary entries contribute to the monthly chart, calendar, most watched films and rating history.

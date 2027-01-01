@@ -7,6 +7,7 @@ import pandas as pd
 import streamlit as st
 
 from core.movie_metadata import CANDIDATE_FIELDS, MetadataError, film_key, parallel_lookup, rated_movie, tmdb_get
+from ui.match_review import open_match_editor
 from ui.presentation import loading_films, film_url, poster_grid, poster_html, poster_tile, summary_cards
 from ui.saved_profile_ui import require_current_profile, saved_result
 from ui.recommendation_feedback import read_feedback, save_item as record_feedback
@@ -149,9 +150,7 @@ def load_franchises(profile, context, api_key, diary):
         st.caption("Some films couldn’t be matched. Progress may be incomplete.")
         with st.container(horizontal=True):
             if (st.session_state.get("diary_source") or ["example"])[0] != "example":
-                if st.button("Review film matches"):
-                    st.session_state.update(page="Dashboard", review_first=True)
-                    st.rerun()
+                st.button("Edit film match", key="franchise_edit_match", on_click=open_match_editor)
             st.button("Retry franchise lookup", on_click=st.session_state.pop, args=("franchise_progress", None))
     if not rows:
         st.info("Franchises appear here once you’ve watched a film in a series with at least two releases.")
