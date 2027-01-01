@@ -31,10 +31,6 @@
 [data-testid="stSidebarHeader"] { height: 44px; margin-bottom: 0; }
 [data-testid="stSidebarUserContent"] { padding: 0 .25rem; }
 [data-testid="stVerticalBlock"]:has(> [data-testid="stLayoutWrapper"] > .st-key-navigation) {
-    display: grid;
-    grid-template-rows: auto auto minmax(7rem, 1fr) auto;
-    grid-template-columns: minmax(0, 1fr);
-    height: calc(100dvh - 44px);
     gap: .6rem;
 }
 .sidebar-account {
@@ -55,18 +51,9 @@
     font-weight: 700;
 }
 .sidebar-account small { display: block; color: var(--muted); }
-[data-testid="stLayoutWrapper"]:has(> .st-key-navigation) {
-    min-height: 7rem;
-    overflow-y: auto;
-    scrollbar-width: thin;
-    scrollbar-color: var(--line) transparent;
-}
 .st-key-sidebar_settings {
     border-top: 1px solid var(--line);
     padding-block: .65rem;
-    max-height: 45dvh;
-    overflow-y: auto;
-    scrollbar-width: thin;
 }
 .st-key-navigation [data-testid="stIconMaterial"] { font-size: 1.15rem; }
 .st-key-navigation button > div, .st-key-navigation [data-has-shortcut] {
@@ -74,7 +61,7 @@
     justify-content: flex-start;
 }
 .st-key-navigation .nav-group {
-    padding: .65rem .7rem .15rem;
+    padding: clamp(.25rem, 1dvh - .2rem, .65rem) .7rem .1rem;
     font-weight: 600;
     color: var(--muted);
     text-transform: uppercase;
@@ -83,10 +70,10 @@
 }
 .st-key-navigation button {
     justify-content: flex-start;
-    min-height: 2.1rem;
+    min-height: clamp(1.75rem, 3.7dvh, 2.1rem);
     color: #e2eaf1;
     transition: background-color .15s, color .15s;
-    padding: .2rem .7rem;
+    padding: .1rem .7rem;
     border-radius: .55rem;
 }
 .st-key-navigation button:hover { background: color-mix(in srgb, var(--accent) 9%, transparent); color: var(--accent); }
