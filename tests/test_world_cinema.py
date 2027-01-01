@@ -9,6 +9,59 @@ from ui.world_cinema import leaderboard, rankings
 
 
 class WorldTests(TestCase):
+    def test_country_coverage_and_discovery(self):
+        from ui.world_cinema import CONTINENTS, COUNTRIES, discovery_options
+
+        codes = " ".join(CONTINENTS.values()).split()
+        self.assertCountEqual(codes, list(COUNTRIES))
+        films = pd.DataFrame({"Countries": ["JP", "JP,CA", "FR", "US"],
+                              "Genres": ["Animation, Family", "Animation", "Comedy", "Comedy"],
+                              "Rating": [5, 4, 4.5, 2]})
+        options = discovery_options(films, rankings(films, "Countries"), "US")
+        self.assertEqual(len(options), 3)
+        self.assertIn("2 animation", options["JP"])
+        self.assertIn("Revisit", options["FR"])
+        self.assertNotIn("US", options)
+        self.assertTrue(any("New to you" in reason for reason in options.values()))
+
+    def test_world_story_and_country_navigation(self):
+        from io import BytesIO
+        from PIL import Image
+        from streamlit.testing.v1 import AppTest
+        from ui.presentation import DEFAULT_PALETTE
+        from ui.world_cinema import world_png
+
+        def render():
+            import pandas as pd
+            from ui.world_cinema import render_world_cinema
+            films = pd.DataFrame({"Countries": ["JP", "US", "US"], "Genres": ["Drama"] * 3,
+                                  "Rating": [5, 4, 4], "Year": [2000] * 3, "Poster_URL": [None] * 3,
+                                  "Directors": ['{"1":"Sam"}'] * 3, "Name": ["One", "Two", "Three"]})
+            render_world_cinema(films, {"watched": []}, "test", "key", "test", "tester")
+
+        app = AppTest.from_function(render, default_timeout=15).run()
+        self.assertFalse(app.exception)
+        for mode in ("Highest rated", "Unexplored", "Most watched"):
+            app.selectbox[0].select(mode).run()
+            self.assertFalse(app.exception)
+        app.button(key="rank_JP").click().run()
+        self.assertEqual(app.selectbox(key="world_country_test").value, "JP")
+        self.assertTrue(any("One (2000)" in h.value for h in app.get("html")))
+        with patch("ui.world_cinema.recommend", return_value={"movies": [], "notes": []}) as search:
+            app.button(key="explore_KR").click().run()
+            self.assertFalse(app.exception)
+            self.assertEqual(search.call_args.kwargs["country"], "KR")
+        next(b for b in app.button if b.label == "Share World Cinema").click().run()
+        app.checkbox(key="world_username_tester").check().run()
+        self.assertFalse(app.exception)
+        self.assertTrue(app.get("download_button"))
+        films = pd.DataFrame({"Name": ["One"], "Poster_URL": ["mock"], "Countries": ["JP"], "Rating": [5]})
+        with patch("ui.world_cinema.poster", return_value=Image.new("RGB", (262, 393), "red")):
+            png = world_png(rankings(films, "Countries"), films, "@test", DEFAULT_PALETTE)
+        image = Image.open(BytesIO(png))
+        self.assertEqual(image.size, (1080, 1920))
+        self.assertEqual(image.getpixel((540, 1450)), (255, 0, 0))
+
     def test_coproductions_directors_and_rating_threshold(self):
         films = pd.DataFrame({
             "Countries": ["CA,US,CA", "CA", "CA", "US", None],

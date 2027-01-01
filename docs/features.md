@@ -34,11 +34,15 @@ For a shareable recap, choose a period under **Film Wrapped** and select **Creat
 
 **Your taste → Preferences** highlights the highest average in each category with at least three ratings. Genre bars show the share of all distinct films, with positive differences from your average marked in stars. A film can count toward several genres. Decade columns show film counts, runtime bars show average ratings and original languages are ranked by films watched. Select a row or column to see up to five films, highest rated first. Choose **Show all** to see more than eight genres or languages.
 
-Open **Your taste → World Cinema** to see your most watched and highest rated production countries. Choose a country to see your favorites and find new films, or select **Surprise me with a new country** to explore a selection of countries outside your matched library. Missing credits can affect which countries appear new.
+Open **Your taste → World Cinema** and select a production country on the map, in search or in the rankings. The spotlight shows distinct films, average rating, favorites (4 stars or higher), directors and top-rated films. Switch map shading between films watched, highest ratings (at least three ratings) and unexplored countries. Missing credits can make a country appear unexplored.
+
+**Share World Cinema** creates a 1080 × 1920 PNG with your colors, explored countries, highest-rated countries (most watched if none qualify), up to three posters and an optional username.
+
+**Where to explore next** suggests places tied to your favorite genres, countries with five or fewer films and a high average, and new countries from a curated shortlist. Select a suggestion or **Surprise me with a new country** to search for films.
 
 Country discovery prioritizes personal matches and fills gaps with popular and highly rated releases. It works without ratings and can show fewer than four films when choices are limited. Watched films, dismissed titles and sequels that require an unseen first film stay excluded.
 
-Country rankings sit below the map. Director and actor rankings are under **People**. Each distinct film counts once per credit. Ranking by average requires three rated films. **Favorites only** limits rankings to films rated 4 stars or higher, leaving the map and discovery unchanged. The map uses [World Atlas](https://github.com/topojson/world-atlas) boundaries from Natural Earth. The rankings include smaller territories omitted from the map.
+Rankings show eight countries by default. Select **Show all** for the full list. Percentages use distinct films in the current ranking filter. Co-productions count for each country. Continental coverage counts countries and territories, including those that are too small to appear on the map. Director and actor rankings are under **People**. Each distinct film counts once per credit. Ranking by average requires three rated films. **Favorites only** limits rankings to films rated 4 stars or higher, leaving the map and discovery unchanged. The map uses [World Atlas](https://github.com/topojson/world-atlas) boundaries from Natural Earth. The rankings include smaller territories omitted from the map.
 
 Under **Your taste → People**, select a director or actor by portrait, table row or name to see their released credits, including shorts. Switch between watched and unwatched films.
 

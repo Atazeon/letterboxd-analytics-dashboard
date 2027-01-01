@@ -833,3 +833,10 @@
     .streak .streak-gap { grid-column: 1 / -1; max-width: none; }
     .streak-gap br { display: none; }
 }
+
+.world-spotlight strong { color: var(--accent); margin: .35rem 0 0; }
+.st-key-world_ranks button { justify-content: flex-start; text-align: left; }
+.st-key-world_ranks button strong { color: var(--accent); }
+@media (max-width: 640px) {
+    .world-spotlight { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; }
+}

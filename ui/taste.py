@@ -12,7 +12,7 @@ from ui.world_cinema import render_people, render_world_cinema
 FIELDS = {
     "Preferences": ["Genres", "Runtime", "Language", "Poster_URL"],
     "Personality": ["Genres", "Runtime", "Poster_URL", "TMDB_Rating", "Countries", "Directors", "Keywords", "Votes", "Collection", "Language"],
-    "World Cinema": ["Countries", "Poster_URL"],
+    "World Cinema": ["Countries", "Poster_URL", "Directors", "Genres"],
     "Evolution": ["Poster_URL", "TMDB_Rating", "Genres", "Directors"],
 }
 
@@ -32,7 +32,7 @@ def render_taste_page(page, df, profile, matches, context, api_key, feedback_key
     elif page == "Preferences":
         render_taste(films, preferences)
     elif page == "World Cinema":
-        render_world_cinema(films, profile, context, api_key, feedback_key)
+        render_world_cinema(films, profile, context, api_key, feedback_key, handle)
     elif page == "People":
         render_people(films, profile, api_key, role)
     elif page == "Evolution":
