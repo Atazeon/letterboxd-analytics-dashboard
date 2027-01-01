@@ -783,7 +783,7 @@ def recommend(profile, get, watchlist_only=False, allow_rewatches=False, progres
 
 
 
-def recommendation_batch(candidates, shown, ranked=False, allow_partial=False, explore=False):
+def recommendation_batch(candidates, shown, ranked=False, allow_partial=False, explore=False, variety_mode="Balanced"):
     def variety(movie):
         info = movie.get("features", {})
         keys = {("director", key) for key, _ in info.get("directors", [])}
@@ -839,6 +839,10 @@ def recommendation_batch(candidates, shown, ranked=False, allow_partial=False, e
             if ranked:
                 prediction = movie.get("predictions", {}).get("Predicted rating")
                 floor = (prediction.stars or 0) if prediction else 0
+            if variety_mode == "Familiar":
+                return (not movie.get("shared_unseen"), bool(strong & used))
+            if variety_mode == "Adventurous":
+                return (not movie.get("shared_unseen"), bool(strong & used), len(shared), repeat, -floor, balance)
             return (movie.get("country_fallback", False), bool(movie.get("rare_genre")), not movie.get("shared_unseen"), -floor, bool(strong & used),
                     len(shared), any(previous[key] for key in strong), balance, repeat)
 

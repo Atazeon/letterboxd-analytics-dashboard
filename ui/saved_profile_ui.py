@@ -20,19 +20,24 @@ profile_memory = st.components.v2.component(
         try {
             if (data.action === "read") {
                 const name = localStorage.getItem(key);
-                if (name) setStateValue("username", name);
+                if (name) setStateValue("username", {name, page: localStorage.getItem(key + ":page")});
             } else if (data.action === "save") {
                 localStorage.setItem(key, data.username);
+                localStorage.setItem(key + ":page", data.page || "Dashboard");
             } else if (data.action === "delete") {
-                if (localStorage.getItem(key) === data.username) localStorage.removeItem(key);
-                for (const prefix of ["device:", "feedback:profile-", "feedback:series-profile-"]) {
+                if (localStorage.getItem(key) === data.username) {
+                    localStorage.removeItem(key);
+                    localStorage.removeItem(key + ":page");
+                }
+                for (const prefix of ["device:", "feedback:profile-", "feedback:series-profile-", "feedback:recent-"]) {
                     localStorage.removeItem("letterboxd-analytics:" + prefix + data.username);
                 }
             } else {
                 localStorage.removeItem(key);
+                localStorage.removeItem(key + ":page");
                 if (data.action === "forget") {
                     for (const item of Object.keys(localStorage)) {
-                        if (item.startsWith("letterboxd-analytics:device:")) localStorage.removeItem(item);
+                        if (item.startsWith("letterboxd-analytics:device:") || item.startsWith("letterboxd-analytics:feedback:recent-")) localStorage.removeItem(item);
                     }
                 }
             }
@@ -56,6 +61,9 @@ def sync_profile_memory():
             state["profile_error"] = "This profile link has an invalid username."
     elif "diary_source" not in state and "last_profile" not in state:
         name = profile_memory(data={"action": "read"}, key="profile_read", on_username_change=lambda: None).get("username")
+        if isinstance(name, dict):
+            state["resume_page"] = name.get("page")
+            name = name.get("name")
         if isinstance(name, str) and name:
             try:
                 state["last_profile"] = username_key(name)
@@ -73,6 +81,7 @@ def clear_last_profile():
 
 def forget_device():
     st.query_params.pop("profile", None)
+    st.query_params.pop("page", None)
     st.session_state.clear()
     st.session_state["last_profile"] = None
     st.session_state["profile_memory_action"] = "forget"
@@ -316,9 +325,11 @@ def saved_result(section, value=None):
         return profile_store().result(*current, section, stamp, value)
 
 
-def manage_profile(store, username, version, private=False):
+def manage_profile(store, username, version, private=False, coverage=None):
     username = username_key(username)
     with st.expander("Manage profile"):
+        if coverage is not None:
+            coverage.append(st.empty())
         recovery_help()
         try:
             challenge = st.session_state.get("challenge")

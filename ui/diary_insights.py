@@ -266,6 +266,49 @@ def streak_timelines(diary, ranges):
     return "".join(timelines)
 
 
+
+def record_history(diary):
+    days = diary.dropna(subset=["Watched Date"]).groupby("Watched Date", sort=True)
+    best = {}
+    events = []
+    last = None
+    streak = 0
+    for day, entries in days:
+        streak = streak + 1 if last is not None and (day - last).days == 1 else 1
+        last = day
+        for label, value, unit, title in [
+            ("Busiest day", len(entries), " viewings", ""),
+            ("Longest streak", streak, " days", ""),
+            ("Longest film", entries.Runtime.max(), " min", "Runtime"),
+            ("Oldest film", entries.Year.min(), "", "Year"),
+        ]:
+            if pd.isna(value):
+                continue
+            previous = best.get(label)
+            if previous is not None:
+                improved = value < previous if label == "Oldest film" else value > previous
+                if not improved:
+                    continue
+                film = entries.loc[entries[title].eq(value), "Name"].iloc[0] if title else ""
+                events.append((day, label, f"{previous:g} → {value:g}{unit}", film))
+            best[label] = value
+    return events[::-1]
+
+
+def render_record_history(diary):
+    events = record_history(diary)
+    if not events:
+        return
+    st.subheader("Record history", anchor=False, help="New personal bests from dated diary entries in this period.")
+    if len(events) > 5 and not st.toggle(f"Show all {len(events)} records"):
+        events = events[:5]
+    rows = []
+    for day, label, change, film in events:
+        title = f" · {escape(film)}" if film else ""
+        rows.append(f"<div><time>{day:%b %d, %Y}</time><span>{label}{title}</span><b>{change}</b></div>")
+    st.html('<section class="record-history">' + "".join(rows) + "</section>")
+
+
 def render_movie_records(films, diary):
     records = cached_movie_records(films, diary)
     cards = []

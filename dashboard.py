@@ -2,6 +2,7 @@ import hashlib
 from html import escape
 from pathlib import Path
 from time import perf_counter
+from urllib.parse import urlencode
 
 import pandas as pd
 import psycopg
@@ -60,7 +61,7 @@ PROFILE_WIDGETS = ("filter_", "pair_use_loaded_", "watchlist_filter_", "recommen
                    "result_", "search_title_", "overview_", "series_", "world_", "wrapped_period_",
                    "wrapped_dates_", "taste_", "pair_input_")
 VIEW_KEYS = ("search_kind",)
-PROFILE_RESULTS = ("blind_results", "shared_tastes", "people_suggestions", "world_cache", "recommendation_cache", "parsed_export", "favorite_details", "diary_metadata", "prediction_history", "watchlist_ranking",
+PROFILE_RESULTS = ("shortlists", "blind_results", "shared_tastes", "people_suggestions", "world_cache", "recommendation_cache", "parsed_export", "favorite_details", "diary_metadata", "prediction_history", "watchlist_ranking",
                    "movie_pair", "recommendations", "random_pick", "search_queries", "franchise_progress", "world_picks",
                    "list_source", "list_ranking", "compare_films", "similar_seed", "similar_results", "search_origin", "match_results")
 
@@ -137,6 +138,7 @@ if try_example or submitted:
         st.info("Upload a Letterboxd export ZIP or enter a saved Letterboxd username.")
         st.stop()
     st.query_params.pop("profile", None)
+    st.query_params.pop("page", None)
     if selection != st.session_state.get("diary_source"):
         reset_views()
         st.session_state.pop("private_access", None)
@@ -164,6 +166,7 @@ previous_version = st.session_state.pop("saved_version", None)
 lookup = (lambda path, **params: tmdb_get(path, api_key, **params)) if api_key else None
 
 df = None
+coverage = []
 store = None
 try:
     if source in ("upload", "saved"):
@@ -204,11 +207,8 @@ try:
             st.caption("Showing Atazeon’s example diary alongside the saved profile.")
         else:
             st.info("This older profile has recommendations. Upload a fresh ZIP and save it to add diary charts.")
-        if "profile" not in st.query_params and username.lower() != st.session_state.get("last_profile"):
-            st.session_state["last_profile"] = username.lower()
-            profile_memory(data={"action": "save", "username": username.lower()}, key="profile_load")
         with settings:
-            manage_profile(store, username, updated, profile.get("_private", False))
+            manage_profile(store, username, updated, profile.get("_private", False), coverage)
     else:
         content, filename = selection[1:]
         if not filename.lower().endswith(".zip"):
@@ -263,14 +263,28 @@ if source == "upload":
 if matches:
     context += hashlib.sha256(str(sorted(matches.items())).encode()).hexdigest()[:12]
 profile_ready = perf_counter()
-page = st.session_state.get("page")
-if not any(page in links for links in PAGES.values()):
-    page = st.session_state["page"] = "Dashboard"
+routes = {name.lower().replace(" ", "-"): name for group in PAGES.values() for name in group}
+resume = st.session_state.pop("resume_page", None)
+if source == "saved" and "profile" in st.query_params:
+    resume = routes.get(st.query_params.get("page"))
+page = st.session_state.get("page", resume)
+if page not in routes.values():
+    page = "Dashboard"
+st.session_state["page"] = page
+if source == "saved" and "profile" not in st.query_params:
+    st.session_state["last_profile"] = handle
+    profile_memory(data={"action": "save", "username": handle, "page": page}, key="profile_load")
+if source == "saved" and not profile.get("_private") and page != "Dashboard":
+    with settings.popover("Share page", icon=":material/link:"):
+        query = urlencode({"profile": handle, "page": page.lower().replace(" ", "-")})
+        st.code(f"https://letterboxdanalytics.streamlit.app/?{query}", language=None, wrap_lines=True)
+shortcuts = {"Film search": "Ctrl+K", "Dashboard": "Ctrl+Shift+1", "Recommendations": "Ctrl+Shift+2",
+             "Watchlist": "Ctrl+Shift+3"}
 with navigation:
     for group, links in PAGES.items():
         st.html(f'<div class="nav-group">{group}</div>')
         for label, icon in links.items():
-            st.button(label, icon=f":material/{icon}:", key=f"nav_{icon}", width="stretch",
+            st.button(label, icon=f":material/{icon}:", key=f"nav_{icon}", width="stretch", shortcut=shortcuts.get(label),
                       type="primary" if page == label else "tertiary", on_click=navigate, args=(label,))
 
 st.html("""
@@ -305,6 +319,17 @@ elif page in PAGES["Discover"] or page in PAGES["Your library"]:
     render_discover(page, df, profile, context, api_key, feedback_key)
 else:
     render_pairing(api_key, username if saved and not profile.get("_private") else None)
+
+if coverage:
+    state = st.session_state.get("diary_metadata", {})
+    if state.get("fingerprint") == context and state["ready"] and not state["films"].empty:
+        films = state["films"]
+        matched = films.TMDB_ID.notna()
+        missing = films[["Runtime", "Genres", "Poster_URL"]].isna().any(axis=1)
+        coverage[0].caption(f"{matched.sum():,} of {len(films):,} films matched · "
+                            f"{(matched & missing).sum():,} missing runtime, genre or poster. Review matches on Dashboard.")
+    else:
+        coverage[0].caption("Open Dashboard to check film matches.")
 
 flush_movies()
 st.divider()

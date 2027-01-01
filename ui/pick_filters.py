@@ -4,6 +4,7 @@ from core.recommendations import AGE_RATINGS, EXCLUSIONS, MOODS
 from ui.recommendation_feedback import browser_items, save_item
 
 WATCHLIST = ["Include watchlist films", "Watchlist only", "Exclude watchlist films"]
+VARIETY = ["Balanced", "Familiar", "Adventurous"]
 DISPLAY = ["Show ratings", "Hide ratings", "Hide ratings and synopsis"]
 
 
@@ -28,11 +29,16 @@ def pick_filters(context, group=False, similar=False, has_watchlist=False):
         "display": (f"{prefix}display_{context}", DISPLAY),
     }
     if not similar:
-        keys["rewatch"] = (f"{prefix}rewatch_{context}", [True, False])
+        keys["variety"] = (f"{prefix}variety_{context}", VARIETY)
+        keys["rewatch"] = (f"{prefix}rewatch_{context}", [False, True])
     if not group:
         keys["watchlist"] = (f"watchlist_filter_{context}", WATCHLIST)
     store = "presets-" + scope
     with st.popover("More filters", icon=":material/tune:", width="stretch"):
+        variety = VARIETY[0] if similar else st.selectbox(
+            "Variety", VARIETY, key=keys["variety"][0],
+            help="Familiar favors the strongest matches. Adventurous spreads picks across genres and filmmakers.",
+        )
         watchlist = WATCHLIST[0]
         if not group and has_watchlist:
             watchlist = st.selectbox("Watchlist", WATCHLIST, key=keys["watchlist"][0])
@@ -42,6 +48,9 @@ def pick_filters(context, group=False, similar=False, has_watchlist=False):
         excluded = st.multiselect("Exclude", EXCLUSIONS, key=keys["exclude"][0],
                                   help="Uses TMDB tags and genres. Shorts include films under 40 minutes.")
         display = st.selectbox("Blind recommendations", DISPLAY, key=keys["display"][0])
+        defaults = {field: options[0] for field, (_, options) in keys.items() if options}
+        st.button("Reset filters", on_click=apply_preset,
+                  args=({**defaults, "streaming": None}, keys), help="Keep your country and streaming services.")
         presets = browser_items(store)
         st.markdown("**Presets in this browser**")
         if presets:
@@ -62,4 +71,4 @@ def pick_filters(context, group=False, similar=False, has_watchlist=False):
             save_item(store, name, values)
 
         st.button("Update preset" if name in presets else "Save preset", disabled=not name, on_click=save)
-    return watchlist, rewatch, tuple(excluded), display
+    return watchlist, rewatch, tuple(excluded), display, variety

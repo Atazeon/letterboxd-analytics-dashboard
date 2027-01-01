@@ -24,12 +24,14 @@ from storage.saved_profiles import username_key
 from ui.compatibility_card import compatibility_card
 from ui.presentation import (
     film_url,
+    loading_films,
     poster_grid,
     poster_limit,
     poster_tile,
     selected_palette,
     share_highlights,
 )
+from ui.recommendation_feedback import browser_items, save_item
 from ui.recommendation_ui import (
     discovery_filters,
     lookup_button,
@@ -38,6 +40,7 @@ from ui.recommendation_ui import (
     progress_reporter,
     render_movie_batches,
     streaming_blocked,
+    shortlist_controls,
 )
 from ui.saved_profile_ui import profile_store, render_profile_summary
 
@@ -203,6 +206,24 @@ def render_pairing(api_key, loaded_username=None):
         key = f"pair_use_loaded_{loaded_username.lower()}"
         st.session_state.setdefault(key, True)
         use_loaded = st.checkbox("Use my loaded profile", key=key)
+    recent_key = "recent-" + (loaded_username or "guest")
+    recent = browser_items(recent_key).get("groups", [])
+    if not isinstance(recent, list):
+        recent = []
+    groups = [group for group in recent if isinstance(group, str) and (not comparing or group.count(",") == 1)
+              and (not use_loaded or group.split(",")[0] == loaded_username.lower())]
+    selected = None
+    if groups:
+        with st.popover("Recent groups", icon=":material/history:"):
+            for group in groups:
+                if st.button(group.replace(",", ", "), key=f"recent_{group}"):
+                    selected = group.split(",")
+            st.button("Clear recent groups", on_click=save_item, args=(recent_key, "groups", None))
+    if selected:
+        if not use_loaded:
+            st.session_state["pair_input_1"] = selected[0]
+        target = "pair_input_friend" if comparing else "pair_input_0" if use_loaded else "pair_input_2"
+        st.session_state[target] = ", ".join(selected[1:])
     with st.form("pair_profiles"):
         if use_loaded:
             first_name = loaded_username
@@ -217,7 +238,7 @@ def render_pairing(api_key, loaded_username=None):
             friends = others.text_input("Friends’ saved usernames", key="pair_input_0" if use_loaded else "pair_input_2",
                                         placeholder="sam, alex", help="Separate saved usernames with commas for a group.")
         loaded = st.form_submit_button("Load profiles", type="primary", width="stretch")
-    if loaded:
+    if loaded or selected:
         if comparing and ("," in friends or "," in first_name):
             st.error("Enter one username per person. For group picks, open Find a film.")
             return
@@ -238,10 +259,14 @@ def render_pairing(api_key, loaded_username=None):
             if missing:
                 st.info("No saved profile for " + ", ".join(missing) + ". Save a Letterboxd ZIP first.")
                 return
+            group = ",".join(names)
             if previous and previous["names"] == names and previous["records"] == records:
                 st.session_state["movie_pair"] = previous
             else:
                 st.session_state["movie_pair"] = {"names": names, "records": records}
+            if recent[:1] != [group]:
+                save_item(recent_key, "groups", [group, *[g for g in recent if g != group][:3]])
+                st.rerun()
 
         except ValueError as error:
             st.error(str(error))
@@ -283,7 +308,7 @@ def render_pairing(api_key, loaded_username=None):
         rating, mood, region, services, include_free = filters
         if streaming_blocked(services):
             return
-        _, rewatch, excluded, display = options
+        _, rewatch, excluded, display, variety = options
         settings = (excluded, rating, mood, rewatch, region, services, include_free)
         cache = pool_cache(pair, "cache")
         submitted = lookup_button("Find movie-night picks", cache, settings)
@@ -293,22 +318,25 @@ def render_pairing(api_key, loaded_username=None):
             return
         progress = st.progress(0, text="Preparing Movie Night…")
         try:
-            result = recommend_pair(
-                names, profiles,
-                lambda path, **params: tmdb_get(path, api_key, **params),
-                max_age_rating=None if rating == "Any rating" else rating,
-                allow_rewatch=rewatch, progress=progress_reporter(progress, group=True), cache=cache,
-                streaming_region=region if services or include_free else None, mood=mood, excluded=excluded,
-            )
+            with loading_films("Selecting films…", count=4):
+                result = recommend_pair(
+                    names, profiles,
+                    lambda path, **params: tmdb_get(path, api_key, **params),
+                    max_age_rating=None if rating == "Any rating" else rating,
+                    allow_rewatch=rewatch, progress=progress_reporter(progress, group=True), cache=cache,
+                    streaming_region=region if services or include_free else None, mood=mood, excluded=excluded,
+                )
         except MetadataError as error:
             lookup_failed(cache, settings, error)
         finally:
             progress.empty()
         cache.pop("failed", None)
         pair["picks"] = {"result": result, "settings": settings, "services": services, "include_free": include_free}
+    shortlist = pair.setdefault("shortlist", {})
+    shortlist_controls(shortlist, display)
     picks = pair.get("picks")
     if picks and picks.get("settings") == settings:
-        render_movie_batches(picks, None, api_key, f"pair-{context}", region=region, display=display)
+        render_movie_batches(picks, None, api_key, f"pair-{context}", region=region, display=display, variety=variety, shortlist=shortlist)
 
     shared_films = shared_unwatched(profiles)
     if st.button("Create Group Wrapped", icon=":material/share:"):

@@ -73,9 +73,9 @@ def selected_palette():
 
 
 @contextmanager
-def loading_films(message):
+def loading_films(message, count=5):
     slot = st.empty()
-    slot.html(f'<div class="film-loading" role="status">{escape(message)}<div aria-hidden="true">{"<i></i>" * 5}</div></div>')
+    slot.html(f'<div class="film-loading" role="status">{escape(message)}<div aria-hidden="true">{"<i></i>" * count}</div></div>')
     try:
         yield
     finally:

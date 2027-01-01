@@ -9,6 +9,12 @@
 
 ## Explore the dashboard
 
+Saved profiles reopen on the last page you visited in this browser. **Share page** links to a public profile and page without including your filters or Movie Night group. **Manage profile** shows film matches and missing details after the dashboard loads.
+
+Use Ctrl+K for Film search and Ctrl+Shift+1, 2 or 3 for Dashboard, Recommendations or Watchlist.
+
+**Achievements → Record history** shows when you beat a previous record in the selected diary period. **Evolution → Custom dates** compares two inclusive date ranges. Rating spread measures the standard deviation of ratings. Rating consistency shows how often you rate films within half a star of your median for a genre with at least five rated films.
+
 | Sidebar section | What you’ll find |
 | --- | --- |
 | **Overview** | **Dashboard** shows your watching habits, favorites, most-watched films and Film Wrapped. Open **Achievements** for milestones, records and challenges. |
@@ -55,9 +61,11 @@ Predictions use your ratings, the selected credit, genres and available TMDB ave
 
 ## Discover
 
-Open **Discover → Recommendations** to find films. About once every three batches, **Try something different** features one well-rated film from a genre that makes up less than 5% of your matched ratings. It respects your filters and skips the suggestion when there’s no suitable film. Movie Night, country discovery, similar films and watchlist-only searches keep their usual selection rules.
+Open **Discover → Recommendations** to find films. With Balanced variety, about once every three batches, **Try something different** features one well-rated film from a genre that makes up less than 5% of your matched ratings. It respects your filters and skips the suggestion when there’s no suitable film. Movie Night, country discovery, similar films and watchlist-only searches keep their usual selection rules.
 
-**More filters & presets** lets you exclude concerts, stand-up specials, documentaries and shorts independently. Shorts use the short film tag or a runtime below 40 minutes. Missing tags and runtimes can affect these filters. Blind recommendations keep scores and reasons hidden until you reveal them on a card. You can include the synopsis in that reveal. Save, apply or delete named presets in this browser, separately for Recommendations and Movie Night.
+Under **More filters**, choose **Familiar** to favor close matches or **Adventurous** for more variety. **Reset filters** keeps your streaming choices. **Shortlist** keeps picks together across batches in this session. Movie Night groups have separate shortlists. Open **Hidden films** in Recommendations to restore individual films or all of them.
+
+**More filters** lets you exclude concerts, stand-up specials, documentaries and shorts independently. Shorts use the short film tag or a runtime below 40 minutes. Missing tags and runtimes can affect these filters. Blind recommendations keep scores and reasons hidden until you reveal them on a card. You can include the synopsis in that reveal. Save, apply or delete named presets in this browser, separately for Recommendations and Movie Night.
 
 Recommendations exclude TV adaptations and spin-offs identified by TMDB keywords or known film and collection IDs. Incomplete metadata can let some through. Select **Not interested** or **Seen it** to hide a pick in this browser.
 
@@ -122,6 +130,8 @@ If you still have access to the linked inbox, use **Manage profile → Change em
 The operator will ask you to place a temporary public code in your Letterboxd bio and check the live profile. Remove it after review. A separate private reply confirms the replacement inbox. Never post an email verification code in your bio or share an app sign-in code. A disputed profile stays protected until the operator resolves who owns the saved data.
 
 ## Movie Night
+
+**Recent groups** remembers up to four groups in this browser and checks profile access again when you reopen one. **Closest agreement** highlights the smallest gap between group predictions, favoring the higher minimum rating in a tie. It requires a prediction for everyone and stays hidden in blind mode.
 
 After loading two or more profiles in **Find a film**, choose **Create Group Wrapped** for a downloadable graphic in your selected colors. It summarizes shared viewing and ratings without including usernames.
 

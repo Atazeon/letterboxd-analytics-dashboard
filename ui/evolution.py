@@ -1,4 +1,5 @@
 from collections import Counter
+from datetime import timedelta
 from functools import partial
 from html import escape
 
@@ -8,7 +9,7 @@ import streamlit as st
 from core.diary_data import diary_films
 from core.movie_metadata import title_key
 from ui.diary_insights import compare_ratings, film_themes
-from ui.presentation import draw_line, png_bytes, poster_grid, poster_tile, selected_palette, story_canvas
+from ui.presentation import draw_line, png_bytes, poster_grid, poster_tile, selected_palette, story_canvas, summary_cards
 from ui.saved_profile_ui import require_current_profile
 from ui.world_cinema import rated_tile
 from ui.wrapped_story import optional_handle, poster
@@ -28,6 +29,8 @@ def taste_periods(diary, frequency):
 
 def genre_ratings(entries):
     films = diary_films(entries.dropna(subset=["Rating", "Genres"]))
+    if films.empty:
+        return pd.Series(dtype=float)
     genres = films.assign(Genre=films.Genres.str.split(", ")).explode("Genre")
     stats = genres.groupby("Genre").Rating.agg(["size", "mean"])
     return stats[stats["size"] >= 3]["mean"].sort_values(ascending=False)
@@ -38,6 +41,7 @@ def comparison(entries):
     stats = {"Viewings": (len(entries), "")}
     genres = genre_ratings(entries)
     if len(ratings) >= 3:
+        stats["Rating spread"] = (ratings.std(ddof=0), " ★")
         stats["Average rating"] = (ratings.mean(), " ★")
         if not genres.empty:
             stats["Favorite genre"] = (genres.index[0], "")
@@ -46,7 +50,7 @@ def comparison(entries):
     runtimes = pd.to_numeric(entries.Runtime, errors="coerce").dropna()
     if len(runtimes) >= 3:
         stats["Average runtime"] = (runtimes.mean(), " min")
-    countries = set(entries.Countries.dropna().str.split(",").explode()) - {""}
+    countries = set(entries.Countries.dropna().astype(str).str.split(",").explode()) - {""}
     if countries:
         stats["Countries explored"] = (len(countries), "")
     gaps = compare_ratings(entries).Gap.dropna()
@@ -242,7 +246,7 @@ def evolution_png(rows, labels, shifts, frames, handle, palette):
     for x, label, color in zip((640, 900), labels, (palette.stars, palette.accent)):
         line(x, 505, label, 38, 235, color, "mm")
     for i, (metric, before, after, _) in enumerate(rows):
-        y = 590 + i * 74
+        y = 590 + i * 65
         line(80, y, metric, 34, 425, "#eef3f7")
         size = 28 if metric == "Favorite genre" else 34
         line(640, y, before.replace(" ★", ""), size, 240, palette.stars, "mm")
@@ -271,16 +275,67 @@ def share_evolution(rows, labels, shifts, frames, username):
     st.download_button("Download PNG", png, file_name="evolution.png", mime="image/png", on_click="ignore")
 
 
+def custom_periods(diary):
+    dates = diary["Watched Date"].dt.date
+    low, high = pd.Timestamp(dates.min()).date(), pd.Timestamp(dates.max()).date()
+    middle = low + (high - low) // 2
+    defaults = [(low, middle), (middle + timedelta(days=1), high)]
+    ranges = [column.date_input(label, default, min_value=low, max_value=high, format="YYYY-MM-DD")
+              for column, label, default in zip(st.columns(2), ("First period", "Second period"), defaults)]
+    if any(len(span) != 2 for span in ranges):
+        st.info("Select both dates for each period.")
+        return
+    if ranges[0] == ranges[1]:
+        st.info("Choose two different periods to compare them.")
+        return
+    frames = [diary[dates.between(a, b)] for a, b in ranges]
+    if any(frame.empty for frame in frames):
+        st.info("Choose dates with at least one viewing in each period.")
+        return
+    labels = [f"{a:%d %b %Y} – {b:%d %b %Y}" if a != b else f"{a:%d %b %Y}" for a, b in ranges]
+    return labels, frames
+
+
+def consistent_genres(diary):
+    films = diary_films(diary.dropna(subset=["Rating", "Genres"]))
+    if films.empty:
+        return pd.DataFrame()
+    ratings = films.assign(Genre=films.Genres.str.split(", ")).explode("Genre").groupby("Genre").Rating
+    stats = ratings.agg(["size", "median"])
+    stats["close"] = ratings.apply(lambda scores: (scores - scores.median()).abs().le(.5).mean())
+    return stats[stats["size"] >= 5].sort_values(["close", "size"], ascending=False)
+
+
+def rating_consistency(diary):
+    if diary.Rating.count() < 5:
+        return
+    stats = consistent_genres(diary)
+    if stats.empty:
+        return
+    st.subheader("Rating consistency", anchor=False,
+                 help="Share of films within half a star of your median for each genre. Requires five distinct rated films.")
+    rows = list(stats.head(1).iterrows())
+    if len(stats) > 1 and stats.iloc[0].close != stats.iloc[-1].close:
+        rows.extend(stats.tail(1).iterrows())
+    cards = []
+    for label, (genre, row) in zip(["Most consistent", "Most varied"], rows):
+        cards.append(f'<section><strong>{label} · {escape(genre)}</strong><b>{row.close:.0%}</b>'
+                     f'<div>Within ½ star of {row["median"]:g} ★ · {int(row["size"])} films</div></section>')
+    st.html(summary_cards(cards, "pref-highlights"))
+
+
 @st.fragment
 def render_evolution(entries, username):
     require_current_profile()
     diary = entries.dropna(subset=["Watched Date"])
     periods = {name: taste_periods(diary, freq) for name, freq in PERIODS.items()}
     options = [name for name, stats in periods.items() if len(stats) >= 2]
-    if not options:
-        st.info("Log films in two different months to compare your viewing history.")
+    if diary["Watched Date"].dt.date.nunique() < 2:
+        st.info("Log films on two different days to compare your viewing history.")
+        rating_consistency(diary)
         show_history(diary)
         return
+    options = options or ["Month"]
     default = next((name for name in reversed(options) if periods[name].Rated.ge(3).sum() >= 2), options[-1])
     if len(options) > 1:
         if st.session_state.get("taste_period") not in options:
@@ -291,25 +346,31 @@ def render_evolution(entries, username):
     groups = diary.groupby(diary["Watched Date"].dt.to_period(frequency))
     available = stats.index.map(period_label).tolist()
     eligible = stats.index[stats.Rated.ge(3)].map(period_label).tolist()
-    start, end = (eligible if len(eligible) >= 2 else available)[-2:]
-    st.subheader("Then vs. now", anchor=False)
-    if len(available) > 2:
-        start, end = st.select_slider("Compare the two endpoints", available, value=(start, end),
-                                      key=f"evolution_range_{frequency}")
-    labels = [start, end]
+    st.subheader("Then vs. now", anchor=False, help="A lower rating spread means your ratings were closer together.")
     palette = selected_palette()
-    if start == end:
-        st.info("Choose two different periods to compare them.")
+    selection = None
+    if len(available) < 2 or st.toggle("Custom dates"):
+        selection = custom_periods(diary)
     else:
-        frames = [groups.get_group(stats.index[available.index(label)]) for label in labels]
+        start, end = (eligible if len(eligible) >= 2 else available)[-2:]
+        if len(available) > 2:
+            start, end = st.select_slider("Compare the two endpoints", available, value=(start, end),
+                                          key=f"evolution_range_{frequency}")
+        if start == end:
+            st.info("Choose two different periods to compare them.")
+        else:
+            selection = [start, end], [groups.get_group(stats.index[available.index(label)]) for label in (start, end)]
+    if selection:
+        labels, frames = selection
         (before, old), (after, new) = map(comparison, frames)
         rows = comparison_rows(before, after)
-        table = pd.DataFrame(rows, columns=["", start, end, "Change"]).to_html(index=False, border=0, classes="film-table")
+        table = pd.DataFrame(rows, columns=["", *labels, "Change"]).to_html(index=False, border=0, classes="film-table")
         st.html(f'<div class="evolution-table">{table}</div>')
         shifts = (new - old).dropna().sort_values(ascending=False)
         shifts = shifts[shifts.abs() >= .25]
-    show_timeline(stats, groups, frequency, palette)
-    if start != end:
+    if len(available) >= 2:
+        show_timeline(stats, groups, frequency, palette)
+    if selection:
         if not shifts.empty:
             st.subheader("Changing genre preferences", anchor=False,
                          help="At least three rated films in each period and a change of at least a quarter star.")
@@ -319,6 +380,7 @@ def render_evolution(entries, username):
                     st.markdown(f"**{title}**")
                     st.html(shifts_html(changes, frames, labels))
         distribution(frames, labels, palette)
+    rating_consistency(diary)
     show_history(diary)
-    if start != end and len(rows) >= 3 and st.button("Share your evolution", width="stretch"):
+    if selection and len(rows) >= 3 and st.button("Share your evolution", width="stretch"):
         share_evolution(rows, labels, shifts, frames, username)

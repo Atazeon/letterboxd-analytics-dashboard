@@ -54,6 +54,7 @@ def browser_items(profile_key):
 
 def read_feedback(profile_key):
     choices = browser_items(profile_key)
+    st.session_state["hidden_choices"] = choices
     return {int(movie_id) for movie_id in choices if movie_id.isdecimal() and choices[movie_id] is not None}
 
 

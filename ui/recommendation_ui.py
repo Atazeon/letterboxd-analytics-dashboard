@@ -492,9 +492,9 @@ def discovery_filters(context, api_key, *, group=False, similar=False, has_watch
     with streaming.popover("Where to watch", icon=":material/live_tv:", width="stretch"):
         region, services, free = streaming_filters(api_key, key)
     with options:
-        watchlist, rewatch, excluded, display = pick_filters(context, group, similar, has_watchlist)
+        watchlist, rewatch, excluded, display, variety = pick_filters(context, group, similar, has_watchlist)
 
-    active = []
+    active = [] if variety == "Balanced" else [variety]
     if region:
         active.extend([region, *st.session_state[key + "_services"], *st.session_state[key + "_channels"]])
     if free:
@@ -509,7 +509,7 @@ def discovery_filters(context, api_key, *, group=False, similar=False, has_watch
         active.append(display)
     if active:
         st.caption(" · ".join(active))
-    return (age, mood, region, services, free), (watchlist, rewatch, excluded, display)
+    return (age, mood, region, services, free), (watchlist, rewatch, excluded, display, variety)
 
 
 def render_watchlist(profile, context, api_key, dismissed, diary=None, owner="example"):
@@ -597,15 +597,80 @@ def show_upcoming(profile, context, api_key, dismissed, age_rating, excluded, di
     st.html(poster_grid(cards, ranked=True))
 
 
+@st.dialog("Hidden films")
+def hidden_films(key, api_key):
+    require_current_profile()
+    choices = st.session_state.get("hidden_choices", {})
+    for mid, value in choices.items():
+        if not mid.isdecimal():
+            continue
+        if isinstance(value, dict):
+            title, reason = value.get("title", f"Film {mid}"), value.get("reason", "Hidden")
+        else:
+            reason = value
+            try:
+                title = tmdb_get(f"movie/{int(mid)}", api_key)["title"]
+            except (MetadataError, KeyError):
+                title = f"Film {mid}"
+        with st.container(horizontal=True, vertical_alignment="center"):
+            st.text(f"{title} · {reason}")
+            if st.button("Restore", key=f"restore_{mid}"):
+                record_feedback(key, mid, None)
+                st.rerun()
+    if st.button("Restore all films"):
+        clear_feedback(key)
+        st.rerun()
+
+
+def closest_agreement(movies, histories):
+    candidates = []
+    for movie in movies:
+        predictions = movie.get("predictions", {})
+        stars = [predictions[name].stars for name in histories if name in predictions]
+        if len(stars) == len(histories) and len(stars) >= 2 and None not in stars:
+            candidates.append((max(stars) - min(stars), -min(stars), movie["title"]))
+    return min(candidates) if candidates else None
+
+
+def toggle_pick(shortlist, movie):
+    mid = movie["id"]
+    if mid in shortlist:
+        del shortlist[mid]
+    else:
+        shortlist[mid] = movie
+
+
+def shortlist_controls(shortlist, display):
+    if not shortlist:
+        return
+    with st.container(border=True):
+        st.markdown("**Shortlist**")
+        tiles = []
+        for movie in shortlist.values():
+            details = []
+            if movie.get("runtime"):
+                details.append(f'{movie["runtime"]} min')
+            if display == DISPLAY[0]:
+                for name, prediction in movie.get("predictions", {}).items():
+                    if prediction.stars is not None:
+                        details.append(f"{escape(name)} · {prediction.stars:g} ★")
+            tiles.append(poster_tile(movie["title"], movie.get("poster_path"),
+                                     '<div class="poster-stats">' + "<br>".join(details) + "</div>", film_url(movie["id"])))
+        st.html(poster_grid(tiles))
+        with st.popover("Edit shortlist"):
+            for mid, movie in shortlist.items():
+                st.button(f"Remove {movie['title']}", key=f"remove_short_{mid}", on_click=shortlist.pop, args=(mid,))
+            st.button("Clear shortlist", on_click=shortlist.clear)
+
+
 def render_recommendations(profile, context, api_key, feedback_key, dismissed, similar=None):
     if similar:
         st.subheader(f"Films like {similar[1]}", anchor=False)
-    if dismissed:
-        st.button(
-            "Clear hidden picks", key=f"clear_feedback_{feedback_key}",
-            help="Remove Not interested and Seen it feedback saved for this diary in this browser.",
-            on_click=clear_feedback, args=(feedback_key,),
-        )
+    shortlist = st.session_state.setdefault("shortlists", {})
+    for mid in dismissed:
+        shortlist.pop(mid, None)
+    if dismissed and st.button(f"Hidden films ({len(dismissed)})", icon=":material/visibility_off:"):
+        hidden_films(feedback_key, api_key)
     with st.container(border=True, key=f"recommendation_options_{context}"):
         filters, options = discovery_filters(
             context, api_key, similar=bool(similar), has_watchlist=bool(profile["watchlist"]),
@@ -613,7 +678,7 @@ def render_recommendations(profile, context, api_key, feedback_key, dismissed, s
         age_rating, mood, region, services, include_free = filters
         if streaming_blocked(services):
             return
-        watchlist_filter, allow_rewatches, excluded, display = options
+        watchlist_filter, allow_rewatches, excluded, display, variety = options
         watchlist_only = watchlist_filter == "Watchlist only"
         exclude_watchlist = watchlist_filter == "Exclude watchlist films"
         settings = (context, excluded, age_rating, mood, watchlist_filter, allow_rewatches, region, services, include_free, similar)
@@ -621,6 +686,7 @@ def render_recommendations(profile, context, api_key, feedback_key, dismissed, s
         submitted = lookup_button("Show similar films" if similar else "Find recommendations", cache, settings)
     if not similar and api_key and st.button("Upcoming releases", icon=":material/calendar_month:"):
         show_upcoming(profile, context, api_key, dismissed, age_rating, excluded, display)
+    shortlist_controls(shortlist, display)
     result_key = "similar_results" if similar else "recommendations"
     if submitted:
         if not api_key:
@@ -628,14 +694,15 @@ def render_recommendations(profile, context, api_key, feedback_key, dismissed, s
             return
         progress = st.progress(0, text="Preparing recommendations…")
         try:
-            result = recommend(
-                profile,
-                lambda path, **params: tmdb_get(path, api_key, **params),
-                max_age_rating=None if age_rating == "Any rating" else age_rating, watchlist_only=watchlist_only, allow_rewatches=allow_rewatches,
-                cache=cache,
-                progress=progress_reporter(progress), exclude_watchlist=exclude_watchlist, candidate_pool=True, dismissed_ids=dismissed,
-                streaming_region=region if services or include_free else None, mood=mood, similar=similar, explore=True, excluded=excluded,
-            )
+            with loading_films("Selecting films…", count=4):
+                result = recommend(
+                    profile,
+                    lambda path, **params: tmdb_get(path, api_key, **params),
+                    max_age_rating=None if age_rating == "Any rating" else age_rating, watchlist_only=watchlist_only, allow_rewatches=allow_rewatches,
+                    cache=cache,
+                    progress=progress_reporter(progress), exclude_watchlist=exclude_watchlist, candidate_pool=True, dismissed_ids=dismissed,
+                    streaming_region=region if services or include_free else None, mood=mood, similar=similar, explore=True, excluded=excluded,
+                )
         except MetadataError as error:
             lookup_failed(cache, settings, error)
         finally:
@@ -650,10 +717,10 @@ def render_recommendations(profile, context, api_key, feedback_key, dismissed, s
     saved = st.session_state.get(result_key, {})
     if saved.get("settings") != settings:
         return
-    render_movie_batches(saved, profile["watched"], api_key, context, feedback_key, region, dismissed, display)
+    render_movie_batches(saved, profile["watched"], api_key, context, feedback_key, region, dismissed, display, variety, shortlist)
 
 
-def render_movie_batches(saved, watched_films, api_key, context, feedback_key=None, region=None, dismissed=(), display=DISPLAY[0]):
+def render_movie_batches(saved, watched_films, api_key, context, feedback_key=None, region=None, dismissed=(), display=DISPLAY[0], variety="Balanced", shortlist=None):
     result = saved["result"]
     if not result["movies"]:
         st.info(result["notes"][-1] if result["notes"] else "No matches. Try changing your filters.")
@@ -672,9 +739,11 @@ def render_movie_batches(saved, watched_films, api_key, context, feedback_key=No
     def next_picks(shown):
         return recommendation_batch(movies, shown, ranked=bool(saved.get("similar")),
                                     allow_partial=bool(saved.get("country")),
-                                    explore=len(shown) // 4 % 3 == saved.get("explore_slot"))
+                                    variety_mode=variety,
+                                    explore=variety == "Adventurous" or (
+                                        variety == "Balanced" and len(shown) // 4 % 3 == saved.get("explore_slot")))
 
-    filters = (frozenset(dismissed), rentals)
+    filters = (frozenset(dismissed), rentals, variety)
     if saved.get("batch_filters") != filters:
         shown = []
         batches = []
@@ -710,21 +779,29 @@ def render_movie_batches(saved, watched_films, api_key, context, feedback_key=No
     missing = [movie for movie in shown if movie["id"] not in cards]
     if missing:
         cards.update((movie["id"], html) for movie, html in zip(missing, parallel_lookup(card, missing)))
+    if watched is None and display == DISPLAY[0]:
+        agreement = closest_agreement(shown, histories)
+        if agreement:
+            gap, _, title = agreement
+            st.info(f"Closest agreement · {escape(title)} · {gap:g} ★ between the highest and lowest predictions")
     for batch in batches:
-        if feedback_key is None:
-            st.html('<div class="movie-card-grid">' + "".join(cards[m["id"]] for m in batch) + "</div>")
-        else:
-            for offset in range(0, len(batch), 2):
-                with st.container(key=f"feedback_row_{batch[offset]['id']}"):
-                    for column, movie in zip(st.columns(min(2, len(batch) - offset)), batch[offset:offset + 2]):
-                        with column:
-                            st.html(cards[movie["id"]])
-                            actions = st.columns(2)
-                            for action, label in zip(actions, ("Not interested", "Seen it")):
-                                action.button(
-                                    label, key=f"feedback_{context}_{movie['id']}_{label}", width="stretch",
-                                    on_click=record_feedback, args=(feedback_key, movie["id"], label),
-                                )
+        for offset in range(0, len(batch), 2):
+            with st.container(key=f"feedback_row_{batch[offset]['id']}"):
+                for column, movie in zip(st.columns(min(2, len(batch) - offset)), batch[offset:offset + 2]):
+                    with column:
+                        mid = movie["id"]
+                        st.html(cards[mid])
+                        if shortlist is not None:
+                            added = mid in shortlist
+                            st.button("Shortlisted" if added else "Shortlist", key=f"short_{context}_{mid}",
+                                      icon=":material/bookmark:" if added else ":material/bookmark_add:",
+                                      width="stretch", on_click=toggle_pick, args=(shortlist, movie))
+                        if feedback_key:
+                            for action, label in zip(st.columns(2), ("Not interested", "Seen it")):
+                                action.button(label, key=f"feedback_{context}_{mid}_{label}", width="stretch",
+                                              on_click=record_feedback, args=(feedback_key, mid, {
+                                                  "title": movie["title"], "reason": label,
+                                              }))
 
     if next_batch:
         if st.button("More recommendations", key=f"more_{context}", width="stretch"):
@@ -739,7 +816,7 @@ def movie_card(movie, watched, api_key, region=None, prediction=None, histories=
     title = escape(movie["title"]) + (f" ({escape(year)})" if year else "")
     if movie.get("country_fallback"):
         histories = None
-    predictions = movie.get("predictions", {}) if histories else {}
+    predictions = movie.setdefault("predictions", {}) if histories else {}
     for name, history in (histories or {}).items():
         if name not in predictions:
             predictions[name] = predict_rating(movie, history)
