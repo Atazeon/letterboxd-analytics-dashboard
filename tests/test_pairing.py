@@ -147,6 +147,8 @@ class PairingTests(unittest.TestCase):
             self.assertIn("two people", app.info[0].value)
 
     def test_group_input_rejects_duplicates_and_skips_pair_comparison(self):
+        self.enterContext(patch.dict("os.environ", {"TMDB_API_KEY": "test-key"}))
+        self.enterContext(patch("ui.pairing_ui.rated_movie", return_value={}))
         store = MagicMock()
         store.load.return_value = self.profiles[0], datetime.now(timezone.utc)
         with patch("ui.pairing_ui.profile_store", return_value=store), patch("ui.pairing_ui.compare_ratings") as compare:
@@ -165,9 +167,10 @@ class PairingTests(unittest.TestCase):
             result = self.results()
             result["histories"]["lee"] = result["histories"]["sam"]
             result["movies"] = [dict(result["movies"][0], id=i, title=f"Choice {i}") for i in range(10, 14)]
-            with patch("ui.pairing_ui.recommend_pair", return_value=result), patch.dict("os.environ", {"TMDB_API_KEY": "test-key"}):
+            with patch("ui.pairing_ui.recommend_pair", return_value=result) as engine:
                 next(b for b in app.button if b.label == "Find movie-night picks").click().run()
             self.assertFalse(app.exception)
+            engine.assert_called_once()
             for name in ("alex", "sam", "lee"):
                 self.assertEqual(sum(block.value.count(f"<strong>{name}</strong>") for block in app.get("html")), 4)
             compare.assert_not_called()
