@@ -63,3 +63,26 @@ class DiscoveryTools(TestCase):
         self.assertEqual(app.text_area[0].value, "From Alex")
         app.button[1].click().run()
         self.assertEqual(app.text_area[0].value, "")
+
+    def test_streaming_checks_are_on_demand(self):
+        from unittest.mock import patch
+
+        def ranking():
+            import streamlit as st
+            from ui.recommendation_ui import render_watchlist_ranking
+            profile = {"watchlist": [{"title": "A", "year": 2000}], "rated": [], "watched": []}
+            free = st.checkbox("Free")
+            render_watchlist_ranking(profile, "demo", "key", ("US", [], free))
+
+        row = {"Film": "A", "key": ("a", 2000), "id": 1, "Predicted rating": None, "Estimated range": ""}
+        with patch("ui.recommendation_ui.rank_watchlist", return_value=[row]), \
+                patch("ui.recommendation_ui.tmdb_get", return_value={"results": {"US": {"ads": [1]}}}) as get:
+            app = AppTest.from_function(ranking).run()
+            self.assertEqual(app.dataframe[0].value["Film"].tolist(), ["A"])
+            get.assert_not_called()
+            app.toggle[0].set_value(True).run()
+            get.assert_called_once()
+            app.toggle[0].set_value(False).run()
+            app.checkbox[0].check().run()
+            self.assertFalse(app.exception)
+            self.assertTrue(any("1 of 1 unwatched" in c.value for c in app.caption))

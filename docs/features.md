@@ -56,7 +56,7 @@ Recommendations exclude TV adaptations and spin-offs identified by TMDB keywords
 
 **Recommendations → Upcoming releases** ranks popular films from the next 180 days by predicted stars. Countdowns use worldwide release dates. The age limit applies, and films without enough matching history appear last.
 
-**Discover → Watchlist** ranks your watchlist by predicted stars. Pick a country to see streaming availability, then choose subscriptions or include free films to filter the list. **Compare subscriptions** ranks services by how many distinct unwatched films they include in that country, with add-ons listed separately. The comparison uses the entire watchlist. Listings can be incomplete, and large lists take longer to check.
+**Discover → Watchlist** ranks your watchlist by predicted stars. Pick a country, then select services, include free films or turn on **Compare subscriptions** to check availability. **Compare subscriptions** ranks services by how many distinct unwatched films they include in that country, with add-ons listed separately. The comparison uses the entire watchlist. Listings can be incomplete, and large lists take longer to check.
 
 In **Film search**, select **Add to comparison** for two or three films, then **Compare films** to compare predictions, runtimes and viewing options for your selected country. Switching profiles clears the comparison.
 
@@ -68,7 +68,7 @@ Watchlist hours sum known runtimes for unseen films before streaming filters. Th
 
 Watchlist dates come from the export. Update older profiles to populate missing dates. **Worth revisiting** highlights the highest predicted film waiting at least 180 days with a prediction of four stars or more. **Watchlist notes** are stored per profile in this browser and anyone using the same browser can read them.
 
-In **Watchlist**, **Random unwatched watchlist pick** uses the same mood, age and streaming filters as Recommendations. Mood and age affect only the random pick on this tab. Choose a country for availability. The picker skips hidden films, upcoming releases and sequels whose first film you haven't seen.
+In **Watchlist**, **Random pick** uses the same mood, age and streaming filters as Recommendations. Mood and age affect only the random pick on this tab. Choose a country for availability. The picker skips hidden films, upcoming releases and sequels whose first film you haven't seen.
 
 Personal recommendations and Movie Night use every rating that matches a TMDB film. The app checks every eligible watchlist entry before narrowing down the candidates. Diary details load automatically. The first lookup for a large profile can take a while. The app reuses TMDB responses in memory for up to 24 hours. With PostgreSQL configured, up to 2,048 public film and collection responses are also stored for up to seven days across restarts.
 
@@ -80,7 +80,7 @@ You can set a maximum age rating, include or exclude watchlist films, and allow 
 
 ### List progress
 
-Open **Discover → List progress** and choose a list from your uploaded Letterboxd export. You can also upload a single CSV from the ZIP’s `lists/` folder or a different export ZIP. Select more lists from the ZIP or add CSV files to compare up to ten lists totaling 20 MB and 25,000 entries. Films are matched by title and year, counted once per list and sorted by appearances. Filter for shared titles, differences, unique entries or unwatched films. Switching profiles clears the list. List uploads are never added to a saved profile.
+Open **Discover → List progress** and choose a list from your uploaded Letterboxd export. You can also upload a single CSV from the ZIP’s `lists/` folder or a different export ZIP. Open **Compare lists** and select more lists from the ZIP or add CSV files to compare up to ten lists totaling 20 MB and 25,000 entries. Films are matched by title and year, counted once per list and sorted by appearances. Filter for shared titles, differences, unique entries or unwatched films. Switching profiles clears the list. List uploads are never added to a saved profile.
 
 Progress counts each title and year once against your watched and rated films, including diary entries. **Up next** follows list order. Turn on **Rank unwatched films by predicted rating** to put the strongest matches first. The table lets you check which films you’ve watched and filter to those remaining.
 

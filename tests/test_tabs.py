@@ -39,7 +39,7 @@ class NavigationTests(TestCase):
         next(b for b in app.button if b.label == "Try Atazeon’s example").click().run()
         app.button(key="nav_auto_awesome").click().run()
         rank.assert_not_called()
-        self.assertFalse(any("Random unwatched" in b.label for b in app.button))
+        self.assertFalse(any("Random pick" in b.label for b in app.button))
         next(c for c in app.selectbox if c.label == "Mood").select("Comforting").run()
         for view in ("Watchlist", "Search", "Watchlist"):
             app.button(key="nav_bookmark" if view == "Watchlist" else "nav_search").click().run()
@@ -49,7 +49,7 @@ class NavigationTests(TestCase):
                 strip = next(h.value for h in app.get("html") if "poster-grid" in h.value)
                 self.assertEqual(strip.count("rewatch-title"), 5)
                 self.assertNotIn("Film 5", strip)
-                self.assertTrue(any("Random unwatched" in b.label for b in app.button))
+                self.assertTrue(any("Random pick" in b.label for b in app.button))
                 self.assertEqual(next(c for c in app.selectbox if c.label == "Mood").value, "Comforting")
         with patch("ui.recommendation_ui.poster_limit", return_value=2):
             app.run()

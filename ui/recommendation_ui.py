@@ -409,27 +409,32 @@ def render_watchlist_ranking(profile, context, api_key, streaming=(None, (), Fal
         if not any(row.get("retry") for row in rows):
             saved_result("watchlist", rows)
         st.rerun()
-    ages = watchlist_tools(rows, profile, diary, owner)
+    ages, unseen = watchlist_tools(rows, profile, diary, owner)
     region, services, free = streaming
-    if region:
-        if (services or free) and st.checkbox("Show full watchlist", help="Ignore streaming filters in the ranking only."):
-            services, free = [], False
+    compare = region and st.toggle("Compare subscriptions")
+    if region and (services or free) and st.checkbox("Show full watchlist", help="Ignore streaming filters in the ranking only."):
+        services, free = [], False
+    if region and (services or free or compare):
         with loading_films("Checking streaming availability…"):
             rows, counts, errors = watchlist_availability(rows, profile.get("watched", []), region, services, free, get)
-        if counts:
-            with st.popover("Compare subscriptions"):
-                st.caption("Unwatched films included with each subscription · JustWatch")
-                main, channels = service_menus(counts)
-                for label, names in (("Subscription", main), ("Add-on channel", channels)):
-                    if names:
-                        st.dataframe([{label: name, "Films": counts[name]}
-                                      for name in sorted(names, key=counts.get, reverse=True)],
-                                     hide_index=True, width="stretch")
+        if compare and counts:
+            st.caption("Unwatched films included with each subscription · JustWatch")
+            main, channels = service_menus(counts)
+            for label, names in (("Subscription", main), ("Add-on channel", channels)):
+                if names:
+                    st.dataframe([{label: name, "Films": counts[name]}
+                                  for name in sorted(names, key=counts.get, reverse=True)],
+                                 hide_index=True, width="stretch")
+        elif compare and not errors:
+            st.info("No subscriptions cover your unwatched films in this country.")
         if errors:
             st.warning(f"Streaming lookups failed for {errors} films.")
             st.button("Retry availability")
-        total = f"{len(rows)} of {len(watchlist)} films · " if len(rows) != len(watchlist) else ""
-        st.caption(f"{total}Streaming by [JustWatch](https://www.justwatch.com/)")
+        if services or free:
+            matched = sum(row["Film"] in unseen for row in rows)
+            st.caption(f"{matched:,} of {len(unseen):,} unwatched films match · [JustWatch](https://www.justwatch.com/)")
+        else:
+            st.caption("Streaming by [JustWatch](https://www.justwatch.com/)")
         if not rows:
             st.info("No matching films. Clear the streaming filters to see your full watchlist.")
             return
@@ -443,7 +448,7 @@ def render_watchlist_ranking(profile, context, api_key, streaming=(None, (), Fal
             table.append({"Film": row["Film"], "Predicted rating": prediction_label(row)})
             if ages:
                 table[-1]["Days on list"] = ages.get(row["Film"])
-            if region:
+            if "Streaming" in row:
                 table[-1]["Streaming"] = row["Streaming"]
     if cards:
         st.html(poster_grid(cards))
@@ -472,16 +477,19 @@ def discovery_filters(context, api_key, *, group=False):
 
 def render_watchlist(profile, context, api_key, dismissed, diary=None, owner="example"):
     streaming = streaming_filters(api_key, "recommendation_watch_region")
-    render_watchlist_ranking(profile, context, api_key, streaming, diary, owner)
     random_pick_controls(profile, context, api_key, dismissed, streaming)
+    render_watchlist_ranking(profile, context, api_key, streaming, diary, owner)
 
 
 @st.fragment
 def random_pick_controls(profile, context, api_key, dismissed, streaming):
     require_current_profile()
     region, services, free = streaming
-    st.subheader("Random watchlist pick", anchor=False)
-    with st.container(border=True):
+    with st.container(horizontal=True):
+        submitted = st.button("Random pick", type="primary",
+                              help="Choose an unseen film using your pick and streaming filters.")
+        options = st.popover("Pick filters")
+    with options:
         age, mood = age_and_mood(context)
         excluded = st.multiselect("Exclude", EXCLUSIONS, key=f"filter_exclude_{context}")
         display = st.selectbox("Blind recommendations", DISPLAY, key=f"filter_display_{context}")
@@ -498,8 +506,7 @@ def random_pick_controls(profile, context, api_key, dismissed, streaming):
     saved, pick = st.session_state.get("random_pick", (None, None))
     if saved != settings or (pick and pick["id"] in dismissed):
         pick = None
-    if st.button("Random unwatched watchlist pick", type="primary", width="stretch",
-                 help="Uses your age, mood and streaming filters. Always picks an unseen watchlist film."):
+    if submitted:
         try:
             with loading_films("Finding an unwatched film…"):
                 pick = random_watchlist_pick(profile, lambda path, **params: tmdb_get(path, api_key, **params),

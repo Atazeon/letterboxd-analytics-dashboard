@@ -142,9 +142,8 @@ class SavedProfileTests(unittest.TestCase):
             self.assertFalse(app.exception)
             metrics = {metric.label: metric.value for metric in app.metric}
             self.assertEqual(metrics["Total viewings"], "1")
-            self.assertEqual(metrics["Watched films"], "0")
-            self.assertEqual(metrics["Rated films"], "0")
-            self.assertEqual(metrics["Watchlist films"], "0")
+            self.assertNotIn("Watched films", metrics)
+            self.assertTrue(any(c.value == "0 rated · 0 on watchlist" for c in app.caption))
             self.assertTrue(any(caption.value.startswith("Last updated ") for caption in app.caption))
             store.load.assert_called_once_with("example", get=unittest.mock.ANY)
             store.owner.assert_not_called()

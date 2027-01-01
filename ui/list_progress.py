@@ -29,21 +29,23 @@ def select_list():
     if len(data) > MAX_BYTES:
         raise ValueError("Choose a file smaller than 20 MB.")
     extras = []
+    chooser = st.container()
+    compare = st.popover("Compare lists")
     if name.lower().endswith(".zip"):
         with ZipFile(BytesIO(data)) as archive:
             files = list_files(archive)
             if not files:
                 raise ValueError("No lists found in this ZIP. Upload an individual list CSV.")
-            name = st.selectbox("List", files, format_func=lambda f: PurePosixPath(f).stem)
-            more = st.multiselect("Compare with other lists in this ZIP", [f for f in files if f != name],
-                                  format_func=lambda f: PurePosixPath(f).stem, max_selections=9)
+            name = chooser.selectbox("List", files, format_func=lambda f: PurePosixPath(f).stem)
+            more = []
+            if len(files) > 1:
+                more = compare.multiselect("Lists in this ZIP", [f for f in files if f != name],
+                                           format_func=lambda f: PurePosixPath(f).stem, max_selections=9)
             if sum(archive.getinfo(f).file_size for f in [name, *more]) > MAX_BYTES:
                 raise ValueError("Choose lists totaling at most 20 MB.")
             extras = [(PurePosixPath(f).stem, archive.read(f)) for f in more]
-            with archive.open(name) as stream:
-                data = stream.read(MAX_BYTES + 1)
-    with st.popover("Compare with CSV files"):
-        uploads = st.file_uploader("Additional lists", type="csv", accept_multiple_files=True)
+            data = archive.read(name)
+    uploads = compare.file_uploader("Additional CSV files", type="csv", accept_multiple_files=True)
     if len(uploads) + len(extras) > 9 or len(data) + sum(len(d) for _, d in extras) + sum(u.size for u in uploads) > MAX_BYTES:
         raise ValueError("Compare up to 10 lists totaling at most 20 MB.")
     extras.extend((PurePosixPath(u.name).stem, u.getvalue()) for u in uploads)
@@ -58,6 +60,14 @@ def render_list_progress(profile, context, api_key):
             return
         filename, data, extras = selected
         name, url, films = read_list(data)
+        remaining, rows = list_progress(films, profile)
+        total = len(rows)
+        watched = total - len(remaining)
+        with st.container(horizontal=True, vertical_alignment="center"):
+            st.subheader(name or filename, anchor=False)
+            if url:
+                st.link_button("Open on Letterboxd", url)
+        st.progress(watched / total, text=f"{watched:,} of {total:,} watched · {watched / total:.1%} · {len(remaining):,} left")
         if extras:
             lists = [((name or filename)[:100], films)]
             for label, content in extras:
@@ -68,7 +78,7 @@ def render_list_progress(profile, context, api_key):
             comparison = compare_lists([(f"{i}. {label}", entries) for i, (label, entries) in enumerate(lists, 1)], profile)
             common = sum(r["Lists"] == len(lists) for r in comparison)
             st.subheader(f"{common:,} in common · {len(comparison) - common:,} differences")
-            view = st.selectbox("Compare lists", ["Most appearances", "On every list", "Missing from some", "Only on one list"])
+            view = st.selectbox("Show", ["Most appearances", "On every list", "Missing from some", "Only on one list"])
             if view != "Most appearances":
                 comparison = [r for r in comparison if {"On every list": r["Lists"] == len(lists),
                               "Missing from some": r["Lists"] < len(lists), "Only on one list": r["Lists"] == 1}[view]]
@@ -79,7 +89,6 @@ def render_list_progress(profile, context, api_key):
             else:
                 st.info("No films match this comparison.")
             return
-        remaining, rows = list_progress(films, profile)
     except ValueError as error:
         st.error(str(error))
         return
@@ -87,13 +96,6 @@ def render_list_progress(profile, context, api_key):
         st.error("Couldn’t read the ZIP. Try the list CSV instead.")
         return
 
-    total = len(rows)
-    watched = total - len(remaining)
-    with st.container(horizontal=True, vertical_alignment="center"):
-        st.subheader(name or filename, anchor=False)
-        if url:
-            st.link_button("Open on Letterboxd", url)
-    st.progress(watched / total, text=f"{watched:,} of {total:,} watched · {watched / total:.1%} · {len(remaining):,} left")
     if not remaining:
         st.success("You’ve watched every film on this list.")
     else:

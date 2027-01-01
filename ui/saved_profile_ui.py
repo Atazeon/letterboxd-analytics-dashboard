@@ -125,10 +125,7 @@ def render_profile_summary(username, profile, updated, *, share=True):
             st.write(f"{len(profile['watched']):,} watched · {len(profile['rated']):,} rated · "
                      f"{len(profile['watchlist']):,} on watchlist")
             return
-        watched, rated, watchlist = st.columns(3)
-        watched.metric("Watched films", len(profile["watched"]))
-        rated.metric("Rated films", len(profile["rated"]))
-        watchlist.metric("Watchlist films", len(profile["watchlist"]))
+        st.caption(f"{len(profile['rated']):,} rated · {len(profile['watchlist']):,} on watchlist")
 
 
 @st.dialog("Since last export")

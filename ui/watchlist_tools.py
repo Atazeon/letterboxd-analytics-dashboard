@@ -30,8 +30,9 @@ def watchlist_tools(rows, profile, diary, owner):
     runtimes = [r["runtime"] for r in unseen if r.get("runtime")]
     estimate = forecast(diary, len(unseen), today)
     if unseen:
+        st.subheader(f"Unwatched watchlist · {len(unseen):,}", anchor=False)
         hours, finish, capacity = st.columns(3)
-        hours.metric("Watchlist hours" if len(runtimes) == len(unseen) else "Known hours",
+        hours.metric("Hours left" if len(runtimes) == len(unseen) else "Known hours",
                      f"{sum(runtimes) / 60:,.1f}" if runtimes else "—")
         hint = "Assumes you spend your recent first-watch pace on this watchlist. Needs three dated films in the past year."
         finish.metric("Estimated finish", estimate[0].strftime("%b %Y") if estimate else "—", help=hint)
@@ -52,7 +53,7 @@ def watchlist_tools(rows, profile, diary, owner):
     elif unseen and not ages:
         st.caption("Upload a fresh export with watchlist dates to see how long films have been waiting.")
     if not rows:
-        return ages
+        return ages, {row["Film"] for row in unseen}
     scope = "notes-" + owner
     notes = browser_items(scope)
     with st.popover("Watchlist notes"):
@@ -65,4 +66,4 @@ def watchlist_tools(rows, profile, diary, owner):
         st.button("Save note", disabled=not value.strip(), on_click=save_item, args=(scope, film, value.strip()))
         if note:
             st.button("Delete note", on_click=save_item, args=(scope, film, None))
-    return ages
+    return ages, {row["Film"] for row in unseen}

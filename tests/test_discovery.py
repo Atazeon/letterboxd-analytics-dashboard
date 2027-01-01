@@ -130,6 +130,7 @@ class DiscoveryTests(TestCase):
             app = AppTest.from_function(render).run()
             self.assertFalse(app.exception)
             self.assertEqual(app.dataframe[-1].value["Streaming"].tolist(), ["Hulu"])
+            app.toggle[0].set_value(True).run()
             self.assertEqual(app.dataframe[1].value["Add-on channel"].tolist(), ["Max Amazon Channel"])
             app.checkbox[0].check().run()
             self.assertEqual(len(app.dataframe[-1].value), 2)
