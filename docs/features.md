@@ -11,8 +11,6 @@
 
 Saved profiles reopen on the last page you visited in this browser. **Share page** links to a public profile and page without including your filters or Movie Night group. **Manage profile** shows film matches and missing details after the dashboard loads.
 
-Use Ctrl+K for Film search and Ctrl+Shift+1, 2 or 3 for Dashboard, Recommendations or Watchlist.
-
 **Achievements → Record history** shows when you beat a previous record in the selected diary period. **Evolution → Custom dates** compares two inclusive date ranges. Rating spread measures the standard deviation of ratings. Rating consistency shows how often you rate films within half a star of your median for a genre with at least five rated films.
 
 | Sidebar section | What you’ll find |
@@ -89,13 +87,13 @@ Watchlist dates come from the export. Update older profiles to populate missing 
 
 In **Watchlist**, **Random pick** uses the same mood, age and streaming filters as Recommendations. Mood and age affect only the random pick on this tab. Choose a country for availability. The picker skips hidden films, upcoming releases and sequels whose first film you haven't seen.
 
-Personal recommendations and Movie Night use every rating that matches a TMDB film. The app checks every eligible watchlist entry before narrowing down the candidates. Diary details load automatically. The first lookup for a large profile can take a while. The app reuses TMDB responses in memory for up to 24 hours. With PostgreSQL configured, up to 2,048 public film and collection responses are also stored for up to seven days across restarts.
+Personal recommendations and Movie Night use every rating that matches a TMDB film. The app checks every eligible watchlist entry before narrowing down the candidates. Viewing counts and rating charts can appear while film details load. Saved profiles reuse unambiguous TMDB matches until the export, your corrections or the matching rules change. The app reuses film details in memory for up to 24 hours. Streaming lookups refresh separately each hour. With PostgreSQL configured, up to 2,048 public film and collection responses are also stored for up to seven days across restarts.
 
 Search for a film and select **Find similar films**. Adjust the filters and select **Show similar films** to see unseen picks ranked by predicted rating. Films without a prediction come last. Select **Back to regular picks** to return to your usual recommendations.
 
 Choose a **Mood** in personal recommendations or Movie Night to narrow the picks to comforting, feel-good, suspenseful, emotional, or mind-bending films. Mood is estimated from TMDB genres and keywords. Leave it on **Any mood** to see the full range.
 
-You can set a maximum age rating, include or exclude watchlist films, and allow rewatches. Recommendations come in groups of four. The app favors variety across batches, including themes, franchises, directors and lead actors. With fewer than five matched ratings, community scores carry more weight in ranking. **More recommendations** adds another group without repeating titles. If a lookup fails, select **Retry failed lookups** to reuse successful requests in the same session.
+You can set a maximum age rating, include or exclude watchlist films, and allow rewatches. Recommendations come in groups of four. The app favors variety across batches, including themes, franchises, directors and lead actors. With fewer than five matched ratings, community scores carry more weight in ranking. The app prepares the next four cards while you browse. **More recommendations** adds them without repeating titles. If a lookup fails, select **Retry failed lookups** to reuse successful requests in the same session.
 
 ### List progress
 

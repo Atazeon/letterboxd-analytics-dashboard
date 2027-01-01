@@ -14,6 +14,7 @@ from core.diary_data import (
     normalize_diary,
 )
 from core.export_profile import read_profile
+from ui.saved_profile_ui import saved_result
 from core.movie_metadata import MetadataError, film_key, parallel_lookup
 
 EXAMPLE_DIARY = DATA_DIR / "final_enriched_diary.csv"
@@ -60,16 +61,21 @@ def enrich_upload(frame, state, matches, api_key, required):
                if (name, int(year)) not in metadata]
     previous_count = len(metadata)
     if api_key and pending and not state["error"]:
+        ids = state.get("matched_ids", {})
         progress = st.progress(0, text=f"Loading film details · 0 of {len(pending):,}")
         def lookup(key):
-            movie_id = matches.get(film_key(*key))
+            name = film_key(*key)
+            movie_id = matches.get(name) or ids.get(name)
             try:
                 if movie_id:
-                    return movie_metadata.fetch_movie_metadata(*key, api_key, movie_id)
+                    details = movie_metadata.fetch_movie_metadata(*key, api_key, movie_id)
+                    if details or name in matches:
+                        return details
                 return movie_metadata.fetch_movie_metadata(*key, api_key)
             except MetadataError as error:
                 return error
 
+        learned = ids.copy()
         try:
             results = parallel_lookup(lookup, pending)
             for index, (key, details) in enumerate(zip(pending, results), 1):
@@ -77,10 +83,19 @@ def enrich_upload(frame, state, matches, api_key, required):
                     state["error"] = str(details)
                 else:
                     metadata[key] = details or {"Review": "No match"}
+                    name = film_key(*key)
+                    if name not in matches:
+                        if details and details.get("TMDB_ID") and not details.get("Review"):
+                            learned[name] = details["TMDB_ID"]
+                        else:
+                            learned.pop(name, None)
                 if index % 10 == 0 or index == len(pending):
                     progress.progress(index / len(pending), text=f"Loading film details · {index:,} of {len(pending):,}")
         finally:
             progress.empty()
+        if learned != ids:
+            state["matched_ids"] = learned
+            saved_result("matched_ids", learned)
     if state["error"]:
         st.warning(state["error"])
         st.button("Retry film details", on_click=state.update, kwargs={"error": ""})
@@ -119,6 +134,7 @@ def library_state(df, profile, matches, context):
     if not state or state["fingerprint"] != context or monotonic() >= state.get("expires", 0):
         films, entries = base_library(df, profile, matches)
         state = {"fingerprint": context, "movies": {}, "error": "", "ready": set(),
+                 "matched_ids": profile.get("_matched_ids", {}),
                  "films": films, "diary": entries, "expires": monotonic() + 3600}
         st.session_state["diary_metadata"] = state
     return state

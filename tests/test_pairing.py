@@ -173,6 +173,8 @@ class PairingTests(unittest.TestCase):
             compare.assert_not_called()
 
     def test_pair_ui_loads_profiles_before_generating(self):
+        self.enterContext(patch("ui.pairing_ui.rated_movie", return_value={}))
+        self.enterContext(patch("ui.recommendation_ui.tmdb_get", return_value={}))
         store = MagicMock()
         updated = datetime(2026, 12, 20, tzinfo=timezone.utc)
         store.load.side_effect = [(p, updated) for p in self.profiles]
@@ -192,14 +194,14 @@ class PairingTests(unittest.TestCase):
             next(b for b in app.button if b.label == "Find movie-night picks").click().run()
             self.assertFalse(app.exception)
             engine.assert_called_once()
-            self.assertTrue(any("Shared watchlist" in block.value for block in app.get("html")))
+            self.assertTrue(any("movie-card" in block.value and "Shared watchlist" in block.value for block in app.get("html")))
             for view in ("Compatibility", "Find a film"):
                 next(c for c in app.get("button_group") if c.key == "night_view").set_value(view).run()
             engine.assert_called_once()
-            self.assertTrue(any("Shared watchlist" in block.value for block in app.get("html")))
+            self.assertTrue(any("movie-card" in block.value and "Shared watchlist" in block.value for block in app.get("html")))
             next(box for box in app.checkbox if box.label == "Allow a rewatch for one person").check().run()
             self.assertFalse(app.exception)
-            self.assertFalse(any("Shared watchlist" in block.value for block in app.get("html")))
+            self.assertFalse(any("movie-card" in block.value and "Shared watchlist" in block.value for block in app.get("html")))
             next(b for b in app.button if b.label == "Try Atazeon’s example").click().run()
             self.assertFalse(app.exception)
             self.assertNotIn("movie_pair", app.session_state)
@@ -333,5 +335,7 @@ class PairingTests(unittest.TestCase):
             self.assertEqual(lookup.call_count, 3)
             self.assertEqual(app.dataframe[0].value["Film"].tolist(), ["Film 3", "Film 4", "Film 5", "Film 6"])
             strip = next(h.value for h in app.get("html") if "poster-grid" in h.value)
-            self.assertEqual(strip.count("w342/film.jpg"), 3)
+            self.assertEqual(strip.count('src="https://image.tmdb.org/t/p/w342/film.jpg"'), 3)
+            self.assertEqual(strip.count('loading="lazy"'), 3)
+            self.assertEqual(strip.count('w154/film.jpg 154w'), 3)
             self.assertNotIn("Film 5", strip)

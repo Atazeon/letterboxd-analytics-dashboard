@@ -326,7 +326,7 @@ def offer_save_profile(store, account, profile, diary, context, filename, get=No
 def saved_result(section, value=None):
     current = st.session_state.get("saved_version")
     if current:
-        stamp = f"2:{MODEL}:{MATCHER_VERSION}:{date.today()}"
+        stamp = str(MATCHER_VERSION) if section == "matched_ids" else f"2:{MODEL}:{MATCHER_VERSION}:{date.today()}"
         return profile_store().result(*current, section, stamp, value)
 
 

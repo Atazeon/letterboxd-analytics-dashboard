@@ -36,6 +36,35 @@ class ProfileUpdateTests(unittest.TestCase):
         self.store.result(self.name, version, "watchlist", "today", [{"id": 2}])
         self.assertIsNone(self.store.result(self.name, current, "watchlist", "today"))
 
+    def test_matched_ids_survive_sessions_and_manual_corrections_take_priority(self):
+        from unittest.mock import patch
+        from streamlit.testing.v1 import AppTest
+
+        def render():
+            import pandas as pd
+            import streamlit as st
+            from ui.library import enrich_upload
+            frame = pd.DataFrame({"Name": ["Example"], "Year": [2001], "Runtime": [None]})
+            state = {"movies": {}, "error": "", "matched_ids": st.session_state["ids"]}
+            enrich_upload(frame, state, st.session_state["matches"], "key", ["Runtime"])
+
+        profile = {"rated": [{"title": "Example", "year": 2001, "rating": 4}]}
+        version = self.store.save(self.name, profile, verified_email=self.email)
+        with patch("ui.saved_profile_ui.profile_store", return_value=self.store), patch(
+            "core.movie_metadata.fetch_movie_metadata", return_value={"TMDB_ID": 51, "Runtime": 90}
+        ) as fetch:
+            for matches in ({}, {}, {"example:2001": 62}):
+                app = AppTest.from_function(render)
+                app.session_state["saved_version"] = (self.name, version)
+                saved, _ = self.store.load(self.name)
+                app.session_state["ids"] = saved.get("_matched_ids", {})
+                if app.session_state["ids"]:
+                    self.assertEqual(saved["rated"][0]["tmdb_id"], 51)
+                app.session_state["matches"] = matches
+                app.run(timeout=15)
+                self.assertFalse(app.exception)
+            self.assertEqual([call.args[3:] for call in fetch.call_args_list], [(), (51,), (62,)])
+
     def test_rankings_survive_a_second_session(self):
         from unittest.mock import patch
         from streamlit.testing.v1 import AppTest

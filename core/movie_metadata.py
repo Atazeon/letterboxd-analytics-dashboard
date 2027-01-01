@@ -9,6 +9,7 @@ from threading import BoundedSemaphore, Condition, local
 
 import requests
 from cachetools import TTLCache, cached
+from cachetools.keys import hashkey
 
 
 MATCHER_VERSION = 6
@@ -63,13 +64,23 @@ def title_key(title):
 
 
 def tmdb_get(path, api_key, **params):
-    listings = path.startswith("watch/providers/") or path.endswith("/watch/providers") or "watch/providers" in params.get("append_to_response", "")
+    bundle = params.get("append_to_response") == CANDIDATE_FIELDS + ",watch/providers"
+    if bundle:
+        params["append_to_response"] = CANDIDATE_FIELDS
+    listings = path.startswith("watch/providers/") or path.endswith("/watch/providers")
     hour = int(time.time() // 3600) if listings else None
-    return json.loads(zlib.decompress(_cached_response(path, api_key, hour, **params)))
+    data = json.loads(zlib.decompress(_cached_response(path, api_key, hour, bundle=bundle, **params)))
+    if bundle:
+        data["watch/providers"] = tmdb_get(f"{path}/watch/providers", api_key)
+    return data
 
 
-@cached(TTLCache(maxsize=64 * 1024 * 1024, ttl=86400, getsizeof=len), condition=Condition())
-def _cached_response(path, api_key, hour, **params):
+_responses = TTLCache(maxsize=64 * 1024 * 1024, ttl=86400, getsizeof=len)
+_response_lock = Condition()
+
+
+@cached(_responses, key=lambda *args, bundle=False, **params: hashkey(*args, **params), condition=_response_lock)
+def _cached_response(path, api_key, hour, *, bundle=False, **params):
     global _retry_at
     kind, _, identifier = path.partition("/")
     cache_id = None
@@ -84,6 +95,8 @@ def _cached_response(path, api_key, hour, **params):
         payload = _persistent.take(cache_id)
         if payload and payload.startswith(b"cast2:"):
             return payload.removeprefix(b"cast2:")
+    if bundle:
+        params["append_to_response"] += ",watch/providers"
     if not hasattr(_worker, "session"):
         _worker.session = requests.Session()
     for attempt in range(3):
@@ -114,6 +127,10 @@ def _cached_response(path, api_key, hour, **params):
                 raise MovieNotFound("This title is no longer available on TMDB.")
             response.raise_for_status()
             data = response.json()
+            if bundle and "watch/providers" in data:
+                providers = zlib.compress(json.dumps(data.pop("watch/providers")).encode(), level=1)
+                with _response_lock:
+                    _responses[hashkey(f"{path}/watch/providers", api_key, int(time.time() // 3600))] = providers
             if "credits" in data:
                 credits = data["credits"]
                 data["credits"] = {

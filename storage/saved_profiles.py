@@ -14,7 +14,7 @@ import psycopg
 from psycopg_pool import ConnectionPool
 from psycopg.types.json import Jsonb
 
-from core.movie_metadata import apply_matches, flush_movies, MetadataError
+from core.movie_metadata import MATCHER_VERSION, apply_matches, film_key, flush_movies, MetadataError
 from core.prediction_tracking import MODEL, snapshot
 from core.diary_data import MAX_BYTES, export_files
 
@@ -224,6 +224,8 @@ class ProfileStore:
                         UPDATE letterboxd_profiles SET results = COALESCE(results, '{}'::jsonb) || %s
                         WHERE username = %s AND updated_at = %s
                     """, (Jsonb({section: {"stamp": stamp, "data": value}}), name, version))
+            if section == "matched_ids" and value is not None:
+                self.invalidate(name)
         except psycopg.Error:
             return None
 
@@ -256,7 +258,7 @@ class ProfileStore:
         with self.connect() as db:
             row = db.execute(
                 """SELECT CASE WHEN films @> '{"_private": true}' AND updated_at IS DISTINCT FROM %s
-                               THEN NULL ELSE films END, updated_at
+                               THEN NULL ELSE films || jsonb_build_object('_matched_ids', results->'matched_ids') END, updated_at
                    FROM letterboxd_profiles WHERE username = %s""",
                 (unlocked, name),
             ).fetchone()
@@ -270,6 +272,12 @@ class ProfileStore:
         processed = profile.pop("_model", None)
         if profile.get("matches"):
             apply_matches(profile, profile["matches"])
+        cached = profile.pop("_matched_ids", None)
+        if cached and cached["stamp"] == str(MATCHER_VERSION):
+            ids = profile["_matched_ids"] = cached["data"]
+            for film in profile.get("rated", []):
+                if mid := ids.get(film_key(film["title"], film["year"])):
+                    film.setdefault("tmdb_id", mid)
         if get and processed != MODEL:
             self.queue_predictions(name, version, profile, records, get)
         if profile.get("_private"):

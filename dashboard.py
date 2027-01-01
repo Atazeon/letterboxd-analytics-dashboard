@@ -105,8 +105,6 @@ if st.session_state.get("matcher_version") != MATCHER_VERSION:
     reset_views()
     st.session_state["matcher_version"] = MATCHER_VERSION
 
-sync_streaming_preferences()
-
 picker = settings.expander("Switch profile") if opened else st.container()
 with picker, st.form("diary_input", clear_on_submit=True, border=not opened):
     if not opened:
@@ -271,6 +269,8 @@ page = st.session_state.get("page", resume)
 if page not in routes.values():
     page = "Dashboard"
 st.session_state["page"] = page
+if page != "Recommendations" and page not in PAGES["Movie Night"]:
+    sync_streaming_preferences()
 if source == "saved" and "profile" not in st.query_params:
     st.session_state["last_profile"] = handle
     profile_memory(data={"action": "save", "username": handle, "page": page}, key="profile_load")
@@ -278,13 +278,11 @@ if source == "saved" and not profile.get("_private") and page != "Dashboard":
     with settings.popover("Share page", icon=":material/link:"):
         query = urlencode({"profile": handle, "page": page.lower().replace(" ", "-")})
         st.code(f"https://letterboxdanalytics.streamlit.app/?{query}", language=None, wrap_lines=True)
-shortcuts = {"Film search": "Ctrl+K", "Dashboard": "Ctrl+Shift+1", "Recommendations": "Ctrl+Shift+2",
-             "Watchlist": "Ctrl+Shift+3"}
 with navigation:
     for group, links in PAGES.items():
         st.html(f'<div class="nav-group">{group}</div>')
         for label, icon in links.items():
-            st.button(label, icon=f":material/{icon}:", key=f"nav_{icon}", width="stretch", shortcut=shortcuts.get(label),
+            st.button(label, icon=f":material/{icon}:", key=f"nav_{icon}", width="stretch",
                       type="primary" if page == label else "tertiary", on_click=navigate, args=(label,))
 
 st.html("""

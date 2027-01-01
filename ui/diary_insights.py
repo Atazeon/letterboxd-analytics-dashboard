@@ -295,7 +295,7 @@ def record_history(diary):
 
 
 def render_record_history(diary):
-    events = record_history(diary)
+    events = cached_record_history(diary[["Watched Date", "Name", "Year", "Runtime"]])
     if not events:
         return
     st.subheader("Record history", anchor=False, help="New personal bests from dated diary entries in this period.")
@@ -474,8 +474,14 @@ def preference_panel(films, kind, labels, counts, best):
 
 def render_taste(films, groups):
     require_current_profile()
+    columns = ["Name", "Rating", "Year", "Poster_URL", "Film_URL", "Genres", "Runtime", "Language"]
+    render_preferences(films.reindex(columns=columns), groups)
+
+
+@st.cache_data(scope="session", max_entries=2, show_spinner=False)
+def render_preferences(films, _groups):
     cards, panels = [], []
-    for kind, labels, counts in groups:
+    for kind, labels, counts in _groups:
         if counts.empty:
             continue
         ranked = preference_stats(counts, "Average")
@@ -977,4 +983,5 @@ cached_breakdown = cache_analysis(breakdown)
 cached_compare_ratings = cache_analysis(compare_ratings)
 cached_calendar_html = cache_analysis(calendar_html)
 cached_movie_records = cache_analysis(movie_records)
+cached_record_history = cache_analysis(record_history)
 cached_personality_profile = cache_analysis(personality_profile)

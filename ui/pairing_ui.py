@@ -42,7 +42,8 @@ from ui.recommendation_ui import (
     streaming_blocked,
     shortlist_controls,
 )
-from ui.saved_profile_ui import profile_store, render_profile_summary
+from ui.saved_profile_ui import profile_store, render_profile_summary, require_current_profile
+from ui.streaming_preferences import sync_streaming_preferences
 
 
 def render_compatibility(profiles, names):
@@ -196,7 +197,10 @@ def shared_posters(films, api_key):
     st.html(poster_grid(list(parallel_lookup(tile, films))))
 
 
+@st.fragment
 def render_pairing(api_key, loaded_username=None):
+    require_current_profile()
+    sync_streaming_preferences()
     view = st.session_state.get("page") if "diary_source" in st.session_state else None
     comparing = view == "Compatibility"
     if view is None:

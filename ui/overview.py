@@ -20,7 +20,7 @@ from ui.viewing_milestones import render_challenges, render_viewing_milestones
 
 
 @st.cache_data(scope="session", max_entries=3, show_spinner=False)
-def render_charts(dates, ratings, films, accent):
+def render_charts(dates, ratings, accent):
     charts = st.columns(1 if dates.empty else 2)
     if not dates.empty:
         with charts[0].container(border=True):
@@ -37,12 +37,21 @@ def render_charts(dates, ratings, films, accent):
             counts = ratings.value_counts().reindex([i / 2 for i in range(1, 11)], fill_value=0)
             counts.index = [f"{value:g}" for value in counts.index]
             viewing_chart(counts, "Rating", accent=accent)
+
+
+@st.cache_data(scope="session", max_entries=3, show_spinner=False)
+def render_genres(films, accent):
     if films["Genres"].notna().any():
         with st.container(border=True):
             st.markdown("**Most watched genres**")
             genres = films.assign(Genre=films["Genres"].str.split(", ")).explode("Genre")
             counts = genres.groupby("Genre")["Views"].sum().nlargest(10)
             viewing_chart(counts, "Genre", accent=accent, horizontal=True)
+
+
+@st.fragment(parallel=True)
+def early_charts(dates, ratings, accent):
+    render_charts(dates, ratings, accent)
 
 
 METRICS = ["Total viewings", "Average rating", "5-star films", "Hours watched", "Unique films"]
@@ -138,7 +147,12 @@ def render_overview(page, df, profile, matches, context, api_key, source, handle
                     else:
                         column.metric(label, values[label], border=True)
         required = []
-        if "Watching habits" in layout:
+        if "Watching habits" in layout and not visible.empty:
+            dates = selected_period(df)["Watched Date"].dropna()
+            charts = st.container(key="diary_charts")
+            with charts:
+                st.subheader("Watching habits", anchor=False)
+                early_charts(dates, ratings, accent)
             required.append("Genres")
         if "Hours watched" in layout:
             required.append("Runtime")
@@ -158,10 +172,8 @@ def render_overview(page, df, profile, matches, context, api_key, source, handle
             hours.metric("Hours watched", f"{minutes / 60:.1f}" if pd.notna(minutes) else "Unavailable", border=True)
 
         if "Watching habits" in layout and not films.empty:
-            with st.container(key="diary_charts"):
-                st.subheader("Watching habits", anchor=False)
-                dates = df["Watched Date"].dropna()
-                render_charts(dates, ratings, films[["Genres", "Views"]], accent)
+            with charts:
+                render_genres(films[["Genres", "Views"]], accent)
                 if not dates.empty:
                     render_top_weekday(df)
                     render_calendar(df)

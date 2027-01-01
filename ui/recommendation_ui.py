@@ -1,4 +1,5 @@
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from html import escape
 from random import randrange
@@ -718,6 +719,11 @@ def render_recommendations(profile, context, api_key, feedback_key, choices, sim
     render_movie_batches(saved, profile["watched"], api_key, context, feedback_key, region, dismissed, display, variety, shortlist)
 
 
+@st.cache_resource
+def card_workers():
+    return ThreadPoolExecutor(max_workers=4, thread_name_prefix="next-picks")
+
+
 def render_movie_batches(saved, watched_films, api_key, context, feedback_key=None, region=None, dismissed=(), display=DISPLAY[0], variety="Balanced", shortlist=None):
     result = saved["result"]
     if not result["movies"]:
@@ -751,7 +757,7 @@ def render_movie_batches(saved, watched_films, api_key, context, feedback_key=No
                 break
             batches.append(batch)
             shown.extend(batch)
-        saved.update(batches=batches, batch_filters=filters, cards={})
+        saved.update(batches=batches, batch_filters=filters, cards={}, pending_cards={})
 
     batches = saved["batches"]
     if not batches:
@@ -772,11 +778,20 @@ def render_movie_batches(saved, watched_films, api_key, context, feedback_key=No
         return movie_card(movie, watched, api_key, region, histories=histories, display=display)
 
     if saved.get("card_view") != (display, region):
-        saved.update(card_view=(display, region), cards={})
+        saved.update(card_view=(display, region), cards={}, pending_cards={})
     cards = saved["cards"]
-    missing = [movie for movie in shown if movie["id"] not in cards]
-    if missing:
-        cards.update((movie["id"], html) for movie, html in zip(missing, parallel_lookup(card, missing)))
+    pending = saved["pending_cards"]
+    uncached = []
+    for movie in shown:
+        mid = movie["id"]
+        if mid in pending:
+            prepared, task = pending.pop(mid)
+            cards[mid] = task.result()
+            movie["predictions"] = prepared["predictions"]
+        elif mid not in cards:
+            uncached.append(movie)
+    if uncached:
+        cards.update((movie["id"], html) for movie, html in zip(uncached, parallel_lookup(card, uncached)))
     if watched is None and display == DISPLAY[0]:
         agreement = closest_agreement(shown, histories)
         if agreement:
@@ -802,9 +817,13 @@ def render_movie_batches(saved, watched_films, api_key, context, feedback_key=No
                                               }))
 
     if next_batch:
-        if st.button("More recommendations", key=f"more_{context}", width="stretch"):
-            batches.append(next_batch)
-            st.rerun()
+        st.button("More recommendations", key=f"more_{context}", width="stretch",
+                  on_click=batches.append, args=(next_batch,))
+        if shortlist is not None and not pending:
+            workers = card_workers()
+            for movie in next_batch:
+                prepared = {**movie, "predictions": movie.get("predictions", {}).copy()}
+                pending[movie["id"]] = (prepared, workers.submit(card, prepared))
 
 
 

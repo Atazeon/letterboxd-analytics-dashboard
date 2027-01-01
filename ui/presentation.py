@@ -88,7 +88,12 @@ def film_url(movie_id):
 
 def poster_html(url, title, link, css_class=""):
     if url:
-        image = f'<img class="{css_class}" src="{escape(url)}" loading="lazy" alt="">'
+        responsive = ""
+        if re.fullmatch(r"https://image\.tmdb\.org/t/p/w[0-9]+/[a-zA-Z0-9_.-]+", url):
+            path = url.rsplit("/", 1)[1]
+            sources = ", ".join(f"https://image.tmdb.org/t/p/w{size}/{path} {size}w" for size in (92, 154, 185, 342, 500))
+            responsive = f' srcset="{sources}" sizes="auto, (max-width: 570px) 44vw, 210px"'
+        image = f'<img class="{css_class}" src="{escape(url)}"{responsive} loading="lazy" decoding="async" alt="">'
     else:
         placeholder = "movie-poster movie-poster-placeholder" if css_class else "rewatch-poster-placeholder"
         image = f'<div class="{placeholder}">No poster available</div>'

@@ -305,6 +305,7 @@ def consistent_genres(diary):
     return stats[stats["size"] >= 5].sort_values(["close", "size"], ascending=False)
 
 
+@st.cache_data(scope="session", max_entries=2, show_spinner=False)
 def rating_consistency(diary):
     if diary.Rating.count() < 5:
         return
@@ -323,15 +324,25 @@ def rating_consistency(diary):
     st.html(summary_cards(cards, "pref-highlights"))
 
 
+cached_comparison = st.cache_resource(scope="session", max_entries=4, show_spinner=False)(comparison)
+
+
+@st.cache_data(scope="session", max_entries=2, show_spinner=False)
+def period_stats(activity):
+    return {name: taste_periods(activity, freq) for name, freq in PERIODS.items()}
+
+
 @st.fragment
 def render_evolution(entries, username):
     require_current_profile()
     diary = entries.dropna(subset=["Watched Date"])
-    periods = {name: taste_periods(diary, freq) for name, freq in PERIODS.items()}
+    ratings = diary[["Name", "Year", "Rating", "Genres", "Watched Date"]]
+    activity = diary[["Watched Date", "Rating"]]
+    periods = period_stats(activity)
     options = [name for name, stats in periods.items() if len(stats) >= 2]
     if diary["Watched Date"].dt.date.nunique() < 2:
         st.info("Log films on two different days to compare your viewing history.")
-        rating_consistency(diary)
+        rating_consistency(ratings)
         show_history(diary)
         return
     options = options or ["Month"]
@@ -361,7 +372,7 @@ def render_evolution(entries, username):
             selection = [start, end], [groups.get_group(stats.index[available.index(label)]) for label in (start, end)]
     if selection:
         labels, frames = selection
-        (before, old, first), (after, new, second) = map(comparison, frames)
+        (before, old, first), (after, new, second) = map(cached_comparison, frames)
         rows = comparison_rows(before, after)
         table = pd.DataFrame(rows, columns=["", *labels, "Change"]).to_html(index=False, border=0, classes="film-table")
         st.html(f'<div class="evolution-table">{table}</div>')
@@ -379,7 +390,7 @@ def render_evolution(entries, username):
                     st.markdown(f"**{title}**")
                     st.html(shifts_html(changes, (first, second), labels))
         distribution(frames, labels, palette)
-    rating_consistency(diary)
+    rating_consistency(ratings)
     show_history(diary)
     if selection and len(rows) >= 3 and st.button("Share your evolution", width="stretch"):
         share_evolution(rows, labels, shifts, frames, username)

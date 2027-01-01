@@ -3,15 +3,16 @@ from collections import Counter, defaultdict
 from datetime import date, timedelta
 from math import log10
 from threading import Condition
-from time import monotonic
+from time import monotonic, time
 from typing import NamedTuple
 
-from cachetools import cached
+from cachetools import TTLCache, cached
 
 from core.movie_metadata import CANDIDATE_FIELDS, MetadataError, MovieNotFound, find_movie, movie_names, parallel_lookup, rated_movie, title_key
 
 
 MODEL = "keywords-genres-v1"
+_watchlist_lock = Condition()
 
 
 def traits(movie):
@@ -522,7 +523,17 @@ def prepare_pool(profile, get, taste, report, *, watchlist_only=False, allow_rew
     if exclude_watchlist:
         watchlist = []
     watchlist = sorted(watchlist, key=lambda film: ((title_key(film["title"]), film["year"]) in priority_watchlist, film["date"]), reverse=True)
-    matches = [] if country else parallel_lookup(lambda film: resolve_movie(film, get), watchlist)
+
+    if "watchlist" not in taste:
+        taste["watchlist"] = TTLCache(maxsize=2000, ttl=3600)
+
+    @cached(taste["watchlist"], key=lambda f: (f["title"], f["year"], f.get("tmdb_id")), condition=_watchlist_lock)
+    def resolve(film):
+        match = resolve_movie(film, get)
+        if match:
+            return {k: v for k, v in match.items() if k not in ("credits", "keywords", "recommendations", "similar")}
+
+    matches = [] if country else parallel_lookup(resolve, watchlist)
     for index, (film, match) in enumerate(zip(watchlist, matches), 1):
         if index == 1 or index % 10 == 0 or index == len(watchlist):
             report("Checking watchlist", index, len(watchlist))
@@ -565,11 +576,16 @@ def prepare_pool(profile, get, taste, report, *, watchlist_only=False, allow_rew
             counts = Counter(g["id"] for movie, _ in rated_movies for g in movie.get("genres", []))
             if counts:
                 queries.append({"without_genres": ",".join(str(g) for g, _ in counts.most_common(4))})
-        for query in queries:
+
+        def discover(query):
             try:
-                results = get("discover/movie", **query, sort_by="vote_average.desc",
-                              **{"vote_count.gte": 150}).get("results", [])
+                return get("discover/movie", **query, sort_by="vote_average.desc",
+                           **{"vote_count.gte": 150}).get("results", [])
             except MovieNotFound:
+                return None
+
+        for results in parallel_lookup(discover, queries):
+            if results is None:
                 continue
             discovery_groups.append({movie["id"] for movie in results})
             for movie in results:
@@ -670,7 +686,7 @@ def candidate_pools(profiles, get, report, cache, streaming_region, **filters):
         cache.update(identity=identity, expires=monotonic() + 3600, tastes=tastes)
         if shared is not None:
             cache["shared"] = shared
-    key = (filters, streaming_region)
+    key = (filters, streaming_region, int(time() // 3600) if streaming_region else None)
     if cache.get("key") == key:
         return cache["pools"]
 
