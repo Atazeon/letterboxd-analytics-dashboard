@@ -687,6 +687,8 @@
     border-radius: 1rem;
 }
 .preferences :is(.prefs-Genre,.prefs-Runtime) i { background: var(--accent); z-index: 1; }
+.preferences :is(.prefs-Decade, .prefs-Runtime) { display: grid; grid-template-rows: auto auto 1fr; }
+.prefs-Runtime .pref-chart { display: flex; flex-direction: column; justify-content: space-evenly; }
 .prefs-Decade { container-type: inline-size; }
 .prefs-Decade .pref-chart {
     --capacity: 8;
@@ -712,8 +714,8 @@
 .prefs-Decade details:not([open])::details-content { display: none; }
 .prefs-Decade summary {
     grid-template-columns: 100%;
-    height: 14rem;
-    align-content: end;
+    min-height: 14rem;
+    grid-template-rows: auto auto 1fr auto;
     justify-items: center;
     gap: .2rem;
     font-size: .82rem;
@@ -722,7 +724,8 @@
 .prefs-Decade i {
     width: 90%;
     max-width: 4rem;
-    height: calc(8.5rem * var(--share));
+    height: calc(100% * var(--share));
+    align-self: end;
     background: var(--line);
     border-radius: .25rem .25rem 0 0;
 }
