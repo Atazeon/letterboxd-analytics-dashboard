@@ -862,16 +862,4 @@
     .evolution-table .film-table :is(th,td):first-child { width: 30%; padding-left: .5rem; }
 }
 
-.record-history > div {
-    display: grid;
-    grid-template-columns: 7rem 1fr auto;
-    gap: .75rem;
-    padding: .7rem 0;
-    border-bottom: 1px solid var(--line);
-}
-.record-history time { color: var(--muted); }
-.record-history b { color: var(--accent); }
-@media (max-width: 600px) {
-    .record-history > div { grid-template-columns: 1fr auto; gap: .3rem; }
-    .record-history time { grid-column: 1 / -1; font-size: .85rem; }
-}
+.movie-records small { display: block; margin-top: .6rem; color: var(--muted); }

@@ -4,7 +4,7 @@ from types import SimpleNamespace
 import pandas as pd
 from streamlit.testing.v1 import AppTest
 
-from ui.diary_insights import record_history
+from ui.diary_insights import movie_records
 from ui.evolution import consistent_genres, films_by_genre, genre_ratings
 from ui.recommendation_ui import closest_agreement
 
@@ -15,9 +15,22 @@ class DashboardImprovements(unittest.TestCase):
             "Watched Date": pd.to_datetime(["2025-01-02", "2025-01-01", "2025-01-02", None]),
             "Year": [1999, 2000, 2000, 1880], "Runtime": [90, 90, 80, 150], "Name": list("ABCD"),
         })
-        events = record_history(diary)
-        self.assertCountEqual([row[1] for row in events], ["Oldest film", "Longest streak", "Busiest day"])
-        self.assertEqual(events[0][3], "A")
+        records = movie_records(diary.iloc[:3], diary)
+        self.assertEqual([row[3] for row in records], [
+            "First logged Jan 01, 2025", "First logged Jan 02, 2025 · 1 year older than the previous record (2000)",
+            "Previous best · 1 viewing", "",
+        ])
+        self.assertEqual(movie_records(diary, diary)[0][3], "")
+
+    def test_streak_compares_completed_runs(self):
+        diary = pd.DataFrame({
+            "Watched Date": pd.to_datetime(["2025-01-01", "2025-01-02", "2025-01-05", "2025-01-06",
+                                            "2025-01-07", "2025-01-08"]),
+            "Name": list("ABCDEF"), "Runtime": [90, 95, 110, 90, 95, 110], "Year": 2000,
+        })
+        records = movie_records(diary, diary)
+        self.assertIn("15 min longer", records[0][3])
+        self.assertEqual(records[-1][3], "2 days longer than your previous best of 2")
 
     def test_consistency_counts_distinct_films(self):
         diary = pd.DataFrame({

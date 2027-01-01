@@ -185,25 +185,50 @@ def render_most_watched(diary):
 
 def movie_records(films, diary):
     records = []
+    dated = diary.dropna(subset=["Watched Date"]).copy()
+    dated["Watched Date"] = dated["Watched Date"].dt.normalize()
     for column, label, suffix in (("Runtime", "Longest film", " min"), ("Year", "Oldest film", "")):
         values = films[column].dropna()
         if values.empty:
             continue
         best = values.max() if column == "Runtime" else values.min()
+        holders = films[films[column].eq(best)]
         titles = [f"{r.Name} ({r.Year})" if suffix and pd.notna(r.Year) else r.Name
-                  for r in films[films[column].eq(best)].itertuples()]
-        records.append((label, f"{best:g}{suffix}", titles))
-    days = diary["Watched Date"].dropna().dt.normalize().value_counts().sort_index()
+                  for r in holders.itertuples()]
+        note = ""
+        matches = dated[dated[column].eq(best)]
+        keys = ["Name", "Year"]
+        matches = matches[pd.MultiIndex.from_frame(matches[keys]).isin(pd.MultiIndex.from_frame(holders[keys]))]
+        if not matches.empty:
+            day = matches["Watched Date"].min()
+            note = f"First logged {day:%b %d, %Y}"
+            earlier = dated.loc[dated["Watched Date"] < day, column].dropna()
+            if not earlier.empty:
+                previous = earlier.max() if suffix else earlier.min()
+                if suffix and previous < best:
+                    note += f" · {best - previous:g} min longer than your previous best ({previous:g} min)"
+                elif not suffix and previous > best:
+                    years = previous - best
+                    note += f" · {years:g} year{'s' if years != 1 else ''} older than the previous record ({previous:g})"
+        records.append((label, f"{best:g}{suffix}", titles, note))
+    days = dated.groupby("Watched Date").size()
     if not days.empty:
         peak = days.max()
         dates = days[days == peak].index
-        records.append(("Busiest day", f"{peak} viewing{'s' if peak != 1 else ''}", dates.strftime("%b %d, %Y").tolist()))
+        prior = days.loc[days.index < dates[0]].max()
+        note = f"Previous best · {prior} viewing{'s' if prior != 1 else ''}" if pd.notna(prior) else ""
+        records.append(("Busiest day", f"{peak} viewing{'s' if peak != 1 else ''}", dates.strftime("%b %d, %Y").tolist(), note))
         dates = days.index.to_series()
         runs = dates.diff().dt.days.ne(1).cumsum()
         spans = dates.groupby(runs).agg(["first", "last", "size"])
         longest = spans["size"].max()
         ranges = [(r.first, r.last) for r in spans[spans["size"].eq(longest)].itertuples()]
-        records.append(("Longest streak", f"{longest} day{'s' if longest != 1 else ''}", ranges))
+        prior = spans.loc[spans["last"] < ranges[0][0], "size"].max()
+        note = ""
+        if pd.notna(prior):
+            gain = longest - prior
+            note = f"{gain} day{'s' if gain != 1 else ''} longer than your previous best of {prior}"
+        records.append(("Longest streak", f"{longest} day{'s' if longest != 1 else ''}", ranges, note))
     return records
 
 
@@ -266,52 +291,10 @@ def streak_timelines(diary, ranges):
     return "".join(timelines)
 
 
-
-def record_history(diary):
-    days = diary.groupby("Watched Date", sort=True)
-    counts = days.size()
-    if counts.empty:
-        return []
-    runs = counts.index.to_series().diff().dt.days.ne(1).cumsum()
-    streaks = counts.groupby(runs).cumcount() + 1
-    events = []
-    for label, values, unit, column in [
-        ("Busiest day", counts, " viewings", None),
-        ("Longest streak", streaks, " days", None),
-        ("Longest film", days.Runtime.max(), " min", "Runtime"),
-        ("Oldest film", days.Year.min(), "", "Year"),
-    ]:
-        values = values.dropna()
-        best = values.cummin() if column == "Year" else values.cummax()
-        records = best.drop_duplicates()
-        for day, previous, value in zip(records.index[1:], records, records.iloc[1:]):
-            film = ""
-            if column:
-                entries = days.get_group(day)
-                film = entries.loc[entries[column].eq(value), "Name"].iloc[0]
-            events.append((day, label, f"{previous:g} → {value:g}{unit}", film))
-    events.sort(key=lambda event: event[0])
-    return events[::-1]
-
-
-def render_record_history(diary):
-    events = cached_record_history(diary[["Watched Date", "Name", "Year", "Runtime"]])
-    if not events:
-        return
-    st.subheader("Record history", anchor=False, help="New personal bests from dated diary entries in this period.")
-    if len(events) > 5 and not st.toggle(f"Show all {len(events)} records"):
-        events = events[:5]
-    rows = []
-    for day, label, change, film in events:
-        title = f" · {escape(film)}" if film else ""
-        rows.append(f"<div><time>{day:%b %d, %Y}</time><span>{label}{title}</span><b>{change}</b></div>")
-    st.html('<section class="record-history">' + "".join(rows) + "</section>")
-
-
 def render_movie_records(films, diary):
     records = cached_movie_records(films, diary)
     cards = []
-    for label, value, ties in records:
+    for label, value, ties, note in records:
         image = ""
         if label in ("Longest film", "Oldest film"):
             index = films["Runtime"].idxmax() if label == "Longest film" else films["Year"].idxmin()
@@ -326,6 +309,8 @@ def render_movie_records(films, diary):
             if len(ties) > 1:
                 label = "Busiest days"
                 value += " each"
+        if note:
+            details += f"<small>{note}</small>"
         cards.append(f'<section>{image}<article><strong>{label}</strong><b>{value}</b>'
                      f'{details}</article></section>')
     if cards:
@@ -983,5 +968,4 @@ cached_breakdown = cache_analysis(breakdown)
 cached_compare_ratings = cache_analysis(compare_ratings)
 cached_calendar_html = cache_analysis(calendar_html)
 cached_movie_records = cache_analysis(movie_records)
-cached_record_history = cache_analysis(record_history)
 cached_personality_profile = cache_analysis(personality_profile)

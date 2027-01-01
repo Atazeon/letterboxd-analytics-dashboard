@@ -11,7 +11,7 @@
 
 Saved profiles reopen on the last page you visited in this browser. **Share page** links to a public profile and page without including your filters or Movie Night group. **Manage profile** shows film matches and missing details after the dashboard loads.
 
-**Achievements → Record history** shows when you beat a previous record in the selected diary period. **Evolution → Custom dates** compares two inclusive date ranges. Rating spread measures the standard deviation of ratings. Rating consistency shows how often you rate films within half a star of your median for a genre with at least five rated films.
+**Achievements → Personal records** shows earlier bests on each card when diary dates are available. **Evolution → Custom dates** compares two inclusive date ranges. Rating spread measures the standard deviation of ratings. Rating consistency shows how often you rate films within half a star of your median for a genre with at least five rated films.
 
 | Sidebar section | What you’ll find |
 | --- | --- |

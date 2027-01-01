@@ -52,9 +52,10 @@ class InsightTests(unittest.TestCase):
         films = pd.DataFrame({"Name": ["A", "B", "C"], "Year": [1960, 1960, 2024], "Runtime": [120, None, 120]})
         diary = pd.DataFrame({"Watched Date": pd.to_datetime([
             "2024-02-28", "2024-02-29", "2024-02-29", None, "2024-03-02", "2024-03-02", "2024-03-03"])})
+        diary = diary.assign(Name="A", Runtime=None, Year=None)
         records = movie_records(films, diary)
-        self.assertEqual([values for _, values, _ in records], ["120 min", "1960", "2 viewings", "2 days"])
-        self.assertTrue(all(len(ties) == 2 for _, _, ties in records))
+        self.assertEqual([values for _, values, _, _ in records], ["120 min", "1960", "2 viewings", "2 days"])
+        self.assertTrue(all(len(ties) == 2 for _, _, ties, _ in records))
         self.assertEqual(movie_records(films, diary.iloc[:0]), records[:2])
 
     def test_themes_ignore_incidental_keywords_and_count_each_film_once(self):

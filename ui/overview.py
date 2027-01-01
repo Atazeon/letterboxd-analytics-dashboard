@@ -7,7 +7,6 @@ from ui.diary_insights import (
     render_gems,
     render_calendar,
     render_movie_records,
-    render_record_history,
     render_posters,
     render_top_weekday,
     viewing_chart,
@@ -99,7 +98,6 @@ def render_achievements(df, films, minutes, year, full_diary, years):
         render_viewing_milestones(df, films, minutes, year)
         st.subheader(f"Personal records · {year}", anchor=False)
         render_movie_records(films, df)
-        render_record_history(df)
         if years:
             render_challenges(full_diary, year, years)
 
