@@ -7,7 +7,8 @@ from ui.diary_insights import (
     render_taste,
 )
 from ui.library import library_state, load_details
-from ui.world_cinema import render_people, render_world_cinema
+from ui.people import render_people
+from ui.world_cinema import render_world_cinema
 
 FIELDS = {
     "Preferences": ["Genres", "Runtime", "Language", "Poster_URL"],
@@ -21,7 +22,7 @@ def render_taste_page(page, df, profile, matches, context, api_key, feedback_key
     state = library_state(df, profile, matches, context)
     if page == "People":
         role = st.selectbox("Credits", ["Directors", "Actors"], key="taste_role", width=160)
-        required = [role]
+        required = ["Directors", "Actors", "Poster_URL"]
     else:
         required = FIELDS[page]
     films = load_details(state, matches, api_key, required)
@@ -34,6 +35,6 @@ def render_taste_page(page, df, profile, matches, context, api_key, feedback_key
     elif page == "World Cinema":
         render_world_cinema(films, profile, context, api_key, feedback_key, handle)
     elif page == "People":
-        render_people(films, profile, api_key, role)
+        render_people(films, profile, api_key, role, context, handle, feedback_key)
     elif page == "Evolution":
         render_evolution(diary=state["entries"], films=films, profile=profile, context=context, api_key=api_key)

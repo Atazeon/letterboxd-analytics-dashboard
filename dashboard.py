@@ -60,7 +60,7 @@ PROFILE_WIDGETS = ("filter_", "pair_use_loaded_", "watchlist_filter_", "recommen
                    "result_", "search_title_", "overview_", "series_", "world_", "wrapped_period_",
                    "wrapped_dates_", "taste_", "pair_input_")
 VIEW_KEYS = ("search_kind",)
-PROFILE_RESULTS = ("shared_tastes", "world_cache", "recommendation_cache", "parsed_export", "favorite_details", "diary_metadata", "prediction_history", "watchlist_ranking",
+PROFILE_RESULTS = ("shared_tastes", "people_suggestions", "world_cache", "recommendation_cache", "parsed_export", "favorite_details", "diary_metadata", "prediction_history", "watchlist_ranking",
                    "movie_pair", "recommendations", "random_pick", "search_queries", "franchise_progress", "world_picks",
                    "list_source", "list_ranking", "compare_films", "similar_seed", "similar_results", "search_origin", "match_results")
 

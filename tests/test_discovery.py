@@ -8,7 +8,8 @@ from core.movie_metadata import MetadataError
 from ui.recommendation_ui import watchlist_availability
 from test_recommendations import movie, film
 from ui.viewing_milestones import challenges
-from ui.world_cinema import blind_spots, credit_progress
+from ui.world_cinema import blind_spots
+from ui.people import credit_progress
 
 
 class DiscoveryTests(TestCase):
@@ -80,7 +81,8 @@ class DiscoveryTests(TestCase):
             import pandas as pd
             from ui.diary_insights import render_cinema_personality
             from ui.viewing_milestones import render_viewing_milestones
-            from ui.world_cinema import render_people, show_blind_spots
+            from ui.people import render_people
+            from ui.world_cinema import show_blind_spots
             films = pd.DataFrame([{"Name": f"Film {i}", "Year": 2000, "Views": 1, "Rating": 4, "Runtime": 120,
                                    "Directors": '{"2":"Sam"}', "Genres": "Drama", "Countries": "US",
                                    "Watched Date": pd.Timestamp("2025-05-01"), "Votes": 3000, "Collection": None,
@@ -98,14 +100,14 @@ class DiscoveryTests(TestCase):
                 return {"results": [movie(20, "Classic")]}
             return movie(20, "Classic")
 
-        with patch("ui.world_cinema.tmdb_get", side_effect=get):
+        with patch("ui.world_cinema.tmdb_get", side_effect=get), patch("ui.people.tmdb_get", side_effect=get):
             app = AppTest.from_function(render, default_timeout=10).run()
             self.assertFalse(app.exception)
             app.button(key="person_2").click().run()
             self.assertEqual(app.selectbox(key="taste_director").value, "2")
             self.assertFalse(app.exception)
             self.assertTrue(any("Film 2" in h.value for h in app.get("html")))
-            for label in ("Share milestones", "Share cinema personality", "Share director rankings"):
+            for label in ("Share milestones", "Share cinema personality", "Share People Story"):
                 next(b for b in app.button if b.label == label).click().run()
                 self.assertFalse(app.exception)
                 self.assertTrue(app.get("download_button"))

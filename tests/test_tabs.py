@@ -85,6 +85,7 @@ class NavigationTests(TestCase):
         self.assertEqual(sum(b.label == "Seen it" for b in app.button), 8)
         self.assertFalse(any(b.label == "More recommendations" for b in app.button))
         self.enterContext(patch("core.movie_metadata.fetch_movie_metadata", return_value={"Actors": '{"1":"Alex"}', "Keywords": "[]"}))
+        self.enterContext(patch("ui.people.tmdb_get", return_value={}))
         self.enterContext(patch("ui.world_cinema.tmdb_get", return_value={"results": []}))
         app.button(key="nav_fingerprint").click().run()
         def control(key):

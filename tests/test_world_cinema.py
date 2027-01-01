@@ -5,7 +5,8 @@ import pandas as pd
 
 from core.recommendations import recommend
 from test_recommendations import film, movie
-from ui.world_cinema import leaderboard, rankings
+from ui.world_cinema import rankings
+from ui.people import ranked_people
 
 
 class WorldTests(TestCase):
@@ -80,9 +81,7 @@ class WorldTests(TestCase):
         self.assertEqual(actors.loc["3", "Films"], 4)
         self.assertEqual(actors.loc["3", "Average"], 4)
         for stats, key in [(countries, "CA"), (directors, "1"), (actors, "3")]:
-            with patch("ui.world_cinema.st.dataframe") as table:
-                leaderboard(stats, "Name", True)
-                self.assertEqual(list(table.call_args.args[0].index), [key])
+            self.assertEqual(list(ranked_people(stats, "Average").index), [key])
 
     def test_country_picks_exclude_seen_and_unrelated_productions(self):
         rated = film("Favorite")

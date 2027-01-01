@@ -44,7 +44,13 @@ Country discovery prioritizes personal matches and fills gaps with popular and h
 
 Rankings show eight countries by default. Select **Show all** for the full list. Percentages use distinct films in the current ranking filter. Co-productions count for each country. Continental coverage counts countries and territories, including those that are too small to appear on the map. Director and actor rankings are under **People**. Each distinct film counts once per credit. Ranking by average requires three rated films. **Favorites only** limits rankings to films rated 4 stars or higher, leaving the map and discovery unchanged. The map uses [World Atlas](https://github.com/topojson/world-atlas) boundaries from Natural Earth. The rankings include smaller territories omitted from the map.
 
-Under **Your taste → People**, select a director or actor by portrait, table row or name to see their released credits, including shorts. Switch between watched and unwatched films.
+### People
+
+Choose **Directors** or **Actors**, then rank portraits by films watched, highest average (at least three ratings) or favorites (4 stars and up). Select a portrait or search your library by name. The spotlight shows top-rated films, progress through released credits including shorts, and what to watch next. **Full filmography** includes watched and unwatched films.
+
+Predictions use your ratings, the selected credit, genres and available TMDB averages. Watchlist films win ties. Without a prediction, titles follow ranked picks in watchlist and vote-count order. Dismissed films still appear in the full filmography.
+
+**Favorite collaborations** shows up to three frequent partners per role with at least three shared films. Select a pair to see their films. **Discover** looks for people behind personal recommendations, highly rated people with one or two films watched, and nearly completed filmographies among your six most watched directors. **Share People Story** exports the top five in your current ranking with your colors and optional username.
 
 ## Discover
 

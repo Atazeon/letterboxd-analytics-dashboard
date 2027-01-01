@@ -755,12 +755,15 @@
     font-size: 2rem;
 }
 .st-key-people_grid button { min-height: 3.2rem; }
+[class*="st-key-portrait_"]:has(.picked) :is(img,.person-initial) { outline: 2px solid var(--accent); }
+.person-score.picked { color: var(--accent); }
 .person-score { text-align: center; color: var(--muted); font-size: .9rem; }
 @media (max-width: 760px) {
     .st-key-people_grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 570px) {
-    .st-key-people_grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .st-key-people_grid { gap: .5rem; }
+    .st-key-people_grid button p, .person-score { font-size: .78rem; overflow-wrap: anywhere; }
 }
 
 .milestones section:first-child {
