@@ -6,10 +6,21 @@ from html import escape
 import streamlit as st
 
 from core.app_settings import DATA_DIR
-from core.movie_metadata import CANDIDATE_FIELDS, MetadataError, parallel_lookup, tmdb_get
+from core.movie_metadata import (
+    CANDIDATE_FIELDS,
+    MetadataError,
+    parallel_lookup,
+    tmdb_get,
+)
 from core.recommendations import based_on_tv, watched_index, watched_movie
 from ui.movie_search import movie_label
-from ui.presentation import film_url, loading_films, poster_grid, poster_tile, summary_cards
+from ui.presentation import (
+    film_url,
+    loading_films,
+    poster_grid,
+    poster_tile,
+    summary_cards,
+)
 from ui.recommendation_feedback import read_feedback
 
 GENRES = {
@@ -31,18 +42,24 @@ def searches(genres, decades, turn):
         least = sorted(options, key=lambda option: (counts[option], option))
         return least[turn % min(4, len(least))]
 
+    def history(count, period):
+        if not count:
+            return f"You haven’t watched any films {period} yet."
+        noun = "film" if count == 1 else "films"
+        return f"You’ve watched {count:,} {noun} {period}."
+
     genre = gap(GENRES, genres)
     decade = gap(range(1930, today.year - 9, 10), decades)
-    yield f"Genre spotlight · {genre}", f"{genres[genre]} watched", {
+    yield genre, history(genres[genre], "in this genre"), {
         **ranked, "with_genres": GENRES[genre],
     }
-    yield f"Visit the {decade}s", f"{decades[decade]} watched", {
+    yield f"The {decade}s", history(decades[decade], "from this decade"), {
         **ranked, "primary_release_date.gte": f"{decade}-01-01", "primary_release_date.lte": f"{decade+9}-12-31",
     }
-    yield "Classics you’ve missed", "Released at least 20 years ago", {
+    yield "Classics you’ve missed", "Highly rated films released at least 20 years ago.", {
         **ranked, "vote_count.gte": 3000, "primary_release_date.lte": f"{today.year-20}-12-31",
     }
-    yield "Big films you’ve missed", "Most voted on TMDB", {
+    yield "Popular films you’ve missed", "Among the most frequently rated films on TMDB.", {
         **available, "sort_by": "vote_count.desc", "vote_average.gte": 6,
     }
 
