@@ -516,12 +516,12 @@ def render_gems(favorites, api_key):
         st.info("No lesser-known films among your highly rated picks yet.")
         return
     cards = []
-    for film in gems[:6]:
+    for film in gems:
         votes = film["votes"]
         details = (f'<div class="poster-stats"><b>{film["rating"]:g} ★</b>'
                    f'<span>{votes:,} TMDB {"vote" if votes == 1 else "votes"}</span></div>')
         cards.append(poster_tile(f"{film['title']} ({film['year']})", film.get("poster"), details, film_url(film.get("id"))))
-    st.html(poster_grid(cards, ranked=True))
+    st.html(poster_grid(cards, adaptive=True, mobile_limit=True))
 
 
 def runtime_band(minutes):

@@ -250,6 +250,9 @@
     .poster-grid.ranked { grid-template-columns: repeat(5, minmax(0, 1fr)); }
     .poster-grid.ranked > :nth-child(n+6) { display: none; }
 }
+@media (max-width: 760px) {
+    .poster-grid.mobile-six > :nth-child(n+7) { display: none; }
+}
 .poster-grid.compact {
     grid-template-columns: repeat(7, minmax(0, 1fr));
     column-gap: .65rem;

@@ -130,7 +130,7 @@ def poster_limit(key):
     return _poster_columns(key=key, default={"columns": 5}, on_columns_change=lambda: None).get("columns") or 5
 
 
-def poster_grid(cards, *, ranked=False, compact=False, adaptive=False):
+def poster_grid(cards, *, ranked=False, compact=False, adaptive=False, mobile_limit=False):
     css = "poster-grid ranked" if ranked else "poster-grid"
     if adaptive:
         count = len(cards)
@@ -140,6 +140,8 @@ def poster_grid(cards, *, ranked=False, compact=False, adaptive=False):
         compact = count > 10
     if compact:
         css += " compact"
+    if mobile_limit:
+        css += " mobile-six"
     return f'<div class="{css}">{"".join(cards)}</div>'
 
 

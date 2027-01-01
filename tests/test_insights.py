@@ -40,12 +40,14 @@ class InsightTests(unittest.TestCase):
                      release_date="2000-01-01", votes=i) for i in range(8, 0, -1)]
         with patch("ui.diary_insights.tmdb_get", return_value={"results": []}):
             render_gems(gems, "test")
-        for call, sixth, seventh in zip(html.call_args_list, ("Gap 3", "Gem 6"), ("Gap 2", "Gem 7")):
-            grid = call.args[0]
-            self.assertIn('class="poster-grid ranked"', grid)
-            self.assertEqual(grid.count('class="rewatch-title"'), 6)
-            self.assertIn(sixth, grid)
-            self.assertNotIn(seventh, grid)
+        gaps, gems_grid = [call.args[0] for call in html.call_args_list]
+        self.assertIn('class="poster-grid ranked"', gaps)
+        self.assertEqual(gaps.count('class="rewatch-title"'), 6)
+        self.assertIn("Gap 3", gaps)
+        self.assertNotIn("Gap 2", gaps)
+        self.assertIn("columns-5 mobile-six", gems_grid)
+        self.assertEqual(gems_grid.count('class="rewatch-title"'), 8)
+        self.assertLess(gems_grid.index("Gem 6"), gems_grid.index("Gem 7"))
 
     @patch("ui.diary_insights.st.html")
     def test_weekday_card_highlights_top_days_and_ignores_missing_dates(self, html):
