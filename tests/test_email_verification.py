@@ -132,21 +132,36 @@ class ProfileFlowTests(unittest.TestCase):
     def test_private_first_save(self):
         self.first_save(True)
 
-    def first_save(self, private):
+    def test_unlinked_profile_without_email_column(self):
+        self.store.owner.return_value = None
+        self.first_save(False, legacy=True)
+        self.assertEqual(self.store.save.call_args.kwargs["expected_update"], self.version)
+
+    def first_save(self, private, legacy=False):
         from test_upload import Upload, HEADER, ZipFile
 
         upload = Upload(HEADER.encode())
         with ZipFile(upload, "a") as archive:
-            archive.writestr("profile.csv", "Username,Email Address\nExample,first@example.org\n")
-        self.store.load.return_value = None
+            address = "ignored@example.org" if private else ""
+            archive.writestr("profile.csv", "Username\nExample\n" if legacy else f"Username,Email Address\nExample,{address}\n")
+        if not legacy:
+            self.store.load.return_value = None
         self.store.save.return_value = self.version
         self.app.run()
         self.app.file_uploader[0].upload(upload.name, upload.getvalue(), "application/zip")
         self.click("Open diary")
-        visibility = next(c for c in self.app.checkbox if c.label == "Private profile")
-        self.assertFalse(visibility.value)
-        if private:
-            visibility.check().run()
+        if not legacy:
+            visibility = next(c for c in self.app.checkbox if c.label == "Private profile")
+            self.assertFalse(visibility.value)
+            if private:
+                visibility.check().run()
+        self.assertEqual(next(t for t in self.app.text_input if t.label == "Email address").value, "")
+        self.fill("Email address", "invalid")
+        self.click("Save profile")
+        self.auth.assert_not_called()
+        self.store.reserve_email.assert_not_called()
+        self.assertIn("Enter a valid email address.", [e.value for e in self.app.error])
+        self.fill("Email address", " First@Example.org ")
         self.click("Save profile")
         self.store.save.assert_not_called()
         self.assertEqual(self.auth.call_args.kwargs["email"], "first@example.org")

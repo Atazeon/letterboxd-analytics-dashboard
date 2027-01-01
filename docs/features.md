@@ -96,7 +96,7 @@ Choose a country in the recommendation or Movie Night filters, then open **Where
 
 ## Saved profiles
 
-Open your ZIP and select **Save this profile → Save profile**. Enter the six-digit code sent to the email address in the export. The app verifies access to that inbox. It cannot independently verify ownership of the Letterboxd username because ZIP contents are editable. Older profiles link to an inbox on their first verified update.
+Open your ZIP, expand **Save this profile**, enter your email address and select **Save profile**. Enter the six-digit code sent to that address. The app reads your username from the ZIP and ignores any email address in it. The app verifies access to that inbox. It cannot independently verify ownership of the Letterboxd username because ZIP contents are editable. Older profiles link to an inbox on their first verified update.
 
 New and existing profiles default to public. Anyone with the username or link can open the diary, dates, ratings, watched films and watchlist or use Movie Night. The linked email is never shown.
 

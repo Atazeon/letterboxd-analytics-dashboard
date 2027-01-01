@@ -39,7 +39,7 @@ class Challenge:
     @classmethod
     def send(cls, store, action, email):
         if not email or len(email) > 254 or not re.fullmatch(r"[^@\s,;<>]+@[^@\s,;<>]+\.[^@\s,;<>]+", email):
-            raise ValueError("A valid email address is required in profile.csv. Download a fresh export.")
+            raise ValueError("Enter a valid email address.")
         email = email.lower()
         store.reserve_email(email)
         result = request_auth("email-otp/send-verification-otp", email=email, type="sign-in")

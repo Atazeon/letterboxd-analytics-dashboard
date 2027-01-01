@@ -49,7 +49,6 @@ def profile_row(content):
 class ExportIdentity(NamedTuple):
     username: str = ""
     location: str = ""
-    email: str = ""
     error: str = ""
 
 
@@ -59,7 +58,6 @@ def export_identity(content):
         return ExportIdentity(
             username_key(row.get("Username") or ""),
             (row.get("Location") or "").strip(),
-            (row.get("Email Address") or row.get("Email") or "").strip().lower(),
         )
     except ValueError as error:
         return ExportIdentity(error=str(error))

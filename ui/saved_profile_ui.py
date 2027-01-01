@@ -261,6 +261,7 @@ def offer_save_profile(store, account, profile, diary, context, filename, get=No
                     return
                 email = challenge.email
             else:
+                entered_email = ""
                 with st.form(f"save_profile_{context}_{version}", clear_on_submit=True):
                     if warning:
                         st.warning(warning)
@@ -268,7 +269,9 @@ def offer_save_profile(store, account, profile, diary, context, filename, get=No
                     if previous and st.session_state["has_owner"]:
                         st.caption("Updates require a code sent to the verified address unless this browser is remembered.")
                     else:
-                        st.caption("Verify the email in your ZIP to link it to this profile. Future codes go to that address.")
+                        entered_email = st.text_input("Email address", max_chars=254, autocomplete="email",
+                                                      key=f"save_email_{context}").strip()
+                        st.caption("We’ll send a verification code here now and for future updates.")
                     submitted = st.form_submit_button("Save profile", type="primary", width="stretch")
                 if not submitted:
                     return
@@ -276,7 +279,7 @@ def offer_save_profile(store, account, profile, diary, context, filename, get=No
                     st.info("Confirm the replacement or upload a newer ZIP.")
                     return
                 owner = store.owner(username) if previous else None
-                email = owner or account.email
+                email = owner or entered_email
                 if not owner or not store.trusted(username, token):
                     return send_code(store, action, email)
             entries = diary[["Name", "Year", "Rating", "Watched Date"]].copy()

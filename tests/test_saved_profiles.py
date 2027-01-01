@@ -110,6 +110,7 @@ class SavedProfileTests(unittest.TestCase):
         next(b for b in app.button if b.label == "Open diary").click().run()
         self.assertFalse(app.exception)
         self.assertFalse(any(t.type == "password" or "key" in t.label.lower() for t in app.text_input))
+        self.assertNotIn("Email address", [t.label for t in app.text_input])
         next(b for b in app.button if b.label == "Save profile").click().run()
         self.assertFalse(app.exception)
         store.save.assert_not_called()
