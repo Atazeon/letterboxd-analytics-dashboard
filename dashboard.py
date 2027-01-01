@@ -50,7 +50,8 @@ PAGES = {
     "Your taste": {"Personality": "fingerprint", "Preferences": "tune", "World Cinema": "public",
                    "People": "groups", "Evolution": "timeline"},
     "Discover": {"Recommendations": "auto_awesome", "Film search": "search",
-                 "Watchlist": "bookmark", "List progress": "checklist", "Franchises": "collections"},
+                 "Watchlist": "bookmark", "List progress": "checklist", "Franchises": "collections",
+                 "Cinema blind spots": "explore"},
     "Movie Night": {"Find a film": "theaters", "Compatibility": "group"},
 }
 

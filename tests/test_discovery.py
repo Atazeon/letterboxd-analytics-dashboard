@@ -80,14 +80,15 @@ class DiscoveryTests(TestCase):
             import pandas as pd
             from ui.diary_insights import render_cinema_personality
             from ui.viewing_milestones import render_viewing_milestones
-            from ui.world_cinema import render_people
+            from ui.world_cinema import render_people, show_blind_spots
             films = pd.DataFrame([{"Name": f"Film {i}", "Year": 2000, "Views": 1, "Rating": 4, "Runtime": 120,
                                    "Directors": '{"2":"Sam"}', "Genres": "Drama", "Countries": "US",
                                    "Watched Date": pd.Timestamp("2025-05-01"), "Votes": 3000, "Collection": None,
                                    "Poster_URL": None, "Keywords": "[]", "TMDB_Rating": 8, "Language": "en"}
                                   for i in range(10)])
             render_viewing_milestones(films, films, 1200)
-            render_cinema_personality(films, {"watched": []}, "test", "demo", "sam")
+            render_cinema_personality(films, "sam")
+            show_blind_spots(films, {"watched": []}, "test", "demo")
             render_people(films, {"watched": [{"title": "Film 1", "year": 2000}]}, "test", "Directors")
 
         def get(path, key, **params):

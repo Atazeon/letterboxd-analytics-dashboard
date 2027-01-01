@@ -550,13 +550,16 @@
     padding: var(--inset);
     overflow-wrap: anywhere;
 }
-.taste-profile h3 { color: var(--accent); padding: 0 0 .25rem; }
+.taste-profile h3 { color: var(--accent); font-size: clamp(1.6rem, 4vw, 2.15rem); padding: 0 0 .35rem; }
+.taste-profile p { margin: 0; }
+.taste-profile strong { display: block; margin: 1rem 0 .25rem; padding-top: .85rem; border-top: 1px solid var(--line); }
+.taste-profile strong + p { color: var(--muted); }
 .taste-scales, .theme-cards {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
     gap: 1rem;
 }
-.taste-scales { margin-top: 1.25rem; }
+.taste-scales { gap: 1.25rem 2rem; }
 .taste-scales > div > div:first-child { display: flex; justify-content: space-between; font-size: .9rem; }
 .taste-scales span { color: var(--muted); font-size: .875rem; }
 .taste-scales .taste-track { position: relative; height: .35rem; background: var(--line); border-radius: 1rem; margin: .6rem .35rem; }

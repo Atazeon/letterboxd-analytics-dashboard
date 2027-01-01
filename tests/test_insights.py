@@ -168,10 +168,30 @@ class PersonalityTests(unittest.TestCase):
         rated = compare_ratings(self.films)
         preferences = favorites_by_category(rated)
         picks = signature_films(rated, preferences, themes)
-        self.assertEqual(len(picks), 6)
+        self.assertEqual(len(picks), 3)
+        self.assertEqual(picks[0][1], "Defining film")
         self.assertFalse(any(r.Collection == 100 or r.Name == "Film 5" for r, _ in picks))
         self.assertLessEqual(sum(r.Collection == 200 for r, _ in picks), 1)
         self.assertTrue(all(reason for _, reason in picks))
         rated.loc[19, "Poster_URL"] = "poster"
         self.assertEqual([r.Name for r, _ in picks],
                          [r.Name for r, _ in signature_films(rated, preferences, themes)])
+
+    def test_personality_matches_traits_and_signature_roles(self):
+        from ui.diary_insights import compare_ratings, personality_profile, signature_films, personal_insights
+        films = self.films.assign(Views=1, Votes=12000, Rating=4, Genres="Drama")
+        films.loc[0, "Rating"] = 5
+        films.loc[1, "Views"] = 12
+        films.loc[2, "Votes"] = 500
+        films.loc[3, "TMDB_Rating"] = 5
+        films.loc[4, "Genres"] = "Western"
+        rated = compare_ratings(films)
+        (identity, _, secondary), axes = personality_profile(films, rated)
+        self.assertNotEqual(identity, secondary[0])
+        self.assertEqual(len(axes), 6)
+        picks = signature_films(rated, {}, [])
+        self.assertEqual([label for _, label in picks], [
+            "Defining film", "Comfort film", "Personal discovery", "Against the crowd", "Unexpected favorite"])
+        self.assertEqual(len({row.Name for row, _ in picks}), 5)
+        films.loc[10:, ["Runtime", "Rating"]] = [80, 2]
+        self.assertTrue(any("30 minutes longer" in text for text in personal_insights(films, compare_ratings(films))))

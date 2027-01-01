@@ -353,8 +353,9 @@ def show_blind_spots(films, profile, api_key, feedback_key):
         st.caption("Cinema blind spots are temporarily unavailable.")
         return
     if picks:
-        st.subheader("Cinema blind spots", anchor=False,
-                     help="Classics with at least 3,000 TMDB votes by directors outside your matched library.")
+        st.caption("Unseen classics from directors you haven’t explored.")
         st.html(poster_grid([poster_tile(movie_label(m), m.get("poster_path"),
                                          f'<div class="poster-stats"><b>TMDB {m["vote_average"]:.1f}/10</b>{escape(reason)}</div>',
                                          film_url(m["id"])) for m, reason in picks]))
+    else:
+        st.info("No unseen classics matched this profile.")

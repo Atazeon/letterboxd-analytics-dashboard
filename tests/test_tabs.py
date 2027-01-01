@@ -16,7 +16,7 @@ class NavigationTests(TestCase):
         app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "dashboard.py"), default_timeout=15).run()
         next(b for b in app.button if b.label == "Try Atazeon’s example").click().run()
         routes = {b.key: b.label for b in app.sidebar.button if (b.key or "").startswith("nav_")}
-        self.assertEqual(len(routes), 14)
+        self.assertEqual(len(routes), 15)
         for key, page in routes.items():
             with self.subTest(page=page):
                 app.button(key=key).click().run()
@@ -91,7 +91,7 @@ class NavigationTests(TestCase):
             return app.selectbox(key=key)
 
         self.assertEqual(app.main.title[0].value, "Your cinema personality")
-        self.assertEqual([h.value for h in app.main.subheader][:2], ["What you love", "Your signature films"])
+        self.assertEqual([h.value for h in app.main.subheader][:2], ["Your viewing traits", "Your signature films"])
         self.assertFalse(app.exception)
         self.assertTrue(any('class="taste-scales"' in h.value for h in app.get("html")))
         self.assertFalse(app.main.expander)

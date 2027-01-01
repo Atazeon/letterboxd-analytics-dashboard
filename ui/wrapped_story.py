@@ -91,7 +91,7 @@ def story_preview(entries, summary, period, username):
     preview.image(png, width="stretch")
 
 
-def personality_png(identity, preferences, picks, patterns, handle, palette):
+def personality_png(identity, secondary, axes, picks, patterns, handle, palette):
     image = Image.new("RGB", (1080, 1080), palette.background)
     draw = ImageDraw.Draw(image)
     line = partial(draw_line, draw)
@@ -99,18 +99,22 @@ def personality_png(identity, preferences, picks, patterns, handle, palette):
     line(60, 73, "LETTERBOXD ANALYTICS", 29, 480, palette.accent)
     if handle:
         line(1020, 73, handle, 29, 470, white, "rm")
-    line(58, 178, identity, 76, 964, white)
-    for i, (kind, (name, average, _)) in enumerate(preferences.items()):
-        width = 980 // len(preferences)
-        x = 60 + i * width
-        draw.rounded_rectangle((x, 265, x + width - 20, 420), 20, fill=palette.panel)
-        line(x + 22, 302, kind.upper(), 22, width - 64, palette.accent)
-        line(x + 22, 351, name, 31, width - 64, white)
-        line(x + 22, 390, f"{average:.2f} / 5", 23, width - 64, white)
+    line(58, 157, identity, min(68, 1440 // len(identity)), 964, white)
+    if secondary:
+        line(60, 222, f"Also a match · {secondary[0]}", 32, 960, palette.accent)
+    traits = sorted(axes, key=lambda axis: abs(axis[2] - .5), reverse=True)[:3]
+    for i, (left, right, value, _) in enumerate(traits):
+        y = 294 + i * 54
+        line(60, y, left, 24, 265, white)
+        line(1020, y, right, 24, 265, white, "rm")
+        draw.rounded_rectangle((340, y-4, 740, y+4), 4, fill=palette.line)
+        x = 340 + round(value * 400)
+        draw.ellipse((x-10, y-10, x+10, y+10), fill=palette.accent)
     if picks:
         line(60, 475, "SIGNATURE FILMS", 24, 960, palette.accent)
-        for i, (row, _) in enumerate(picks[:5]):
+        for i, (row, role) in enumerate(picks[:5]):
             x = 60 + i * 196 + (5 - min(len(picks), 5)) * 98
+            line(x + 88, 803, role.split(" · ")[0], 16, 182, white, "mm")
             artwork = poster(row.Poster_URL) if pd.notna(row.Poster_URL) else None
             if artwork:
                 image.paste(artwork.resize((176, 264), Image.Resampling.LANCZOS), (x, 515))
@@ -127,9 +131,9 @@ def personality_png(identity, preferences, picks, patterns, handle, palette):
 
 
 @st.dialog("Share cinema personality")
-def personality_preview(identity, preferences, picks, patterns, username):
+def personality_preview(identity, secondary, axes, picks, patterns, username):
     require_current_profile()
     handle = optional_handle(username, f"personality_username_{username}")
-    png = personality_png(identity, preferences, picks, patterns, handle, selected_palette())
+    png = personality_png(identity, secondary, axes, picks, patterns, handle, selected_palette())
     st.image(png, width="stretch")
     st.download_button("Download PNG", png, file_name="personality.png", mime="image/png", on_click="ignore")

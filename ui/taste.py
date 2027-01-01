@@ -11,7 +11,7 @@ from ui.world_cinema import render_people, render_world_cinema
 
 FIELDS = {
     "Preferences": ["Genres", "Runtime", "Language", "Poster_URL"],
-    "Personality": ["Genres", "Runtime", "Poster_URL", "TMDB_Rating", "Countries", "Directors", "Keywords"],
+    "Personality": ["Genres", "Runtime", "Poster_URL", "TMDB_Rating", "Countries", "Directors", "Keywords", "Votes", "Collection", "Language"],
     "World Cinema": ["Countries", "Poster_URL"],
     "Evolution": ["Poster_URL", "TMDB_Rating", "Genres", "Directors"],
 }
@@ -28,7 +28,7 @@ def render_taste_page(page, df, profile, matches, context, api_key, feedback_key
     if page in ("Preferences", "Personality"):
         preferences = cached_breakdown(films[["Rating", "Genres", "Year", "Runtime", "Language"]])
     if page == "Personality":
-        render_cinema_personality(films, profile, api_key, feedback_key, handle, preferences)
+        render_cinema_personality(films, handle, preferences)
     elif page == "Preferences":
         render_taste(films, preferences)
     elif page == "World Cinema":

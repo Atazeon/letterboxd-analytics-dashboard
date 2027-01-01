@@ -40,7 +40,7 @@ class SocialTests(TestCase):
         palette = PALETTES["Lavender"]
         picks = [(SimpleNamespace(Poster_URL="example", Name="Example"), "Favorite genre")]
         def render(handle):
-            png = personality_png("The Explorer", {"Genre": ("Drama", 4, 10)}, picks,
+            png = personality_png("The Explorer", ("The Critic", ""), [("Classic", "Modern", .6, "")], picks,
                                   [("Friendship", 4, 10, [])], handle, palette)
             return Image.open(BytesIO(png))
         with patch("ui.wrapped_story.poster", return_value=Image.new("RGB", (262, 393), "red")):
