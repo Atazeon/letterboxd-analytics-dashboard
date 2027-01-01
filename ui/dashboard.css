@@ -901,8 +901,7 @@
 .annual-goals aside small { display: block; }
 .annual-goals aside img { width: 2.7rem; aspect-ratio: 2/3; object-fit: cover; border-radius: .35rem; }
 .page-links { display: flex; flex-wrap: wrap; gap: .2rem 1rem; }
-.page-links:empty { display: none; }
-.page-links button, .back-top {
+.back-top {
     color: var(--muted);
     background: none;
     border: none;
@@ -911,5 +910,5 @@
     padding: .4rem 0;
     cursor: pointer;
 }
-.page-links button:hover, .back-top:hover { color: var(--accent); text-decoration: underline; }
+.back-top:hover { color: var(--accent); text-decoration: underline; }
 [data-testid="stMain"] h3 { scroll-margin-top: 4rem; }

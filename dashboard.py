@@ -310,9 +310,6 @@ if page == "Watchlist":
              help="Ranked by predicted rating. Ranges indicate fewer than five related ratings. Unscored films appear last.")
 else:
     st.title("Your cinema personality" if page == "Personality" else page, anchor=False)
-long_page = page in {"Dashboard", "Evolution", "People", "Cinema blind spots"}
-if long_page:
-    st.html('<nav class="page-links" aria-label="Jump to section"></nav>')
 if page == "Dashboard" and source == "saved":
     render_profile_summary(username, profile, updated, dashboard=True)
 
@@ -336,25 +333,17 @@ if coverage:
         coverage[0].caption(f"{matched.sum():,} of {len(films):,} films matched · "
                             f"{(matched & missing).sum():,} missing runtime, genre or poster.")
 
-if long_page:
+if page in {"Dashboard", "Evolution", "People", "Cinema blind spots"}:
     st.html("""
     <button class="back-top" hidden>Back to top</button>
     <script>
     (() => {
         const main = document.querySelector('[data-testid="stMain"]');
-        const nav = main.querySelector('.page-links');
         const back = main.querySelector('.back-top');
-        if (nav && back) {
-            nav.replaceChildren();
+        if (back) {
             const headings = main.querySelectorAll('[data-testid="stHeadingWithActionElements"] h3:not(.st-key-person_detail h3)');
             back.hidden = headings.length < 3;
             back.onclick = () => main.scrollTo(0, 0);
-            if (!back.hidden) for (const heading of headings) {
-                const button = document.createElement('button');
-                button.textContent = heading.innerText.trim();
-                button.onclick = () => heading.scrollIntoView({block: 'start'});
-                nav.append(button);
-            }
         }
     })();
     </script>
