@@ -97,8 +97,9 @@ class DiaryTests(unittest.TestCase):
         next(button for button in app.button if button.label == "Try Atazeon’s example").click().run()
         self.assertFalse(app.exception)
         self.assertEqual(app.metric[1].value, '3.66 / 5')
-        app.button(key="nav_calendar_month").click().run()
-        self.assertIn("All diary entries (81)", [h.value for h in app.subheader])
+        self.assertFalse(any(b.label == "Diary" for b in app.button))
+        next(b for b in app.button if b.label == "View diary entries").click().run()
+        self.assertIn("All time · 81 viewings", [h.value for h in app.caption])
         other = AppTest.from_file(str(Path(__file__).resolve().parents[1] / 'dashboard.py')).run()
         self.assertEqual(len(other.metric), 0)
 

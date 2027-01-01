@@ -46,7 +46,7 @@ st.html(Path(__file__).parent / "ui" / "dashboard.css")
 
 
 PAGES = {
-    "Overview": {"Dashboard": "dashboard", "Achievements": "emoji_events", "Diary": "calendar_month"},
+    "Overview": {"Dashboard": "dashboard", "Achievements": "emoji_events"},
     "Your taste": {"Personality": "fingerprint", "Preferences": "tune", "World Cinema": "public",
                    "People": "groups", "Evolution": "timeline"},
     "Discover": {"Recommendations": "auto_awesome", "Film search": "search",
@@ -257,7 +257,9 @@ if source == "upload":
 if matches:
     context += hashlib.sha256(str(sorted(matches.items())).encode()).hexdigest()[:12]
 profile_ready = perf_counter()
-page = st.session_state.setdefault("page", "Dashboard")
+page = st.session_state.get("page")
+if not any(page in links for links in PAGES.values()):
+    page = st.session_state["page"] = "Dashboard"
 with navigation:
     for group, links in PAGES.items():
         st.html(f'<div class="nav-group">{group}</div>')

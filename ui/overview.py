@@ -63,9 +63,10 @@ def customize_dashboard():
     return layout
 
 
-def render_diary(df):
+@st.dialog("Diary entries", width="large")
+def render_diary(df, year):
     if not df.empty:
-        st.subheader(f"All diary entries ({len(df):,})", anchor=False)
+        st.caption(f"{year} · {len(df):,} {'viewing' if len(df) == 1 else 'viewings'}")
         display = df[["Name", "Year", "Rating", "Watched Date"]].copy()
         display["Year"] = display["Year"].astype("string")
         display["Rating"] = display["Rating"].map(lambda value: f"{value:g} ★", na_action="ignore")
@@ -92,6 +93,12 @@ def render_achievements(df, films, minutes, year, full_diary, years):
 
 def render_overview(page, df, profile, matches, context, api_key, source, handle, store, saved, accent):
     year = "All time"
+
+    def selected_period(entries):
+        if year == "All time":
+            return entries
+        return entries[entries["Watched Date"].dt.year.eq(int(year))]
+
     years = sorted(df["Watched Date"].dropna().dt.year.unique(), reverse=True)
     with st.container(horizontal=True, vertical_alignment="bottom"):
         if years:
@@ -99,18 +106,10 @@ def render_overview(page, df, profile, matches, context, api_key, source, handle
             year = st.selectbox(label, ["All time", *map(str, years)], key=f"overview_year_{context}", width=190)
         if page == "Dashboard":
             layout = customize_dashboard()
+            if not df.empty and st.button("View diary entries"):
+                render_diary(selected_period(df), year)
             if source == "saved" and st.button("Since last export"):
                 show_changes(store, *saved, profile)
-
-    def selected_period(entries):
-        if year == "All time":
-            return entries
-        return entries[entries["Watched Date"].dt.year.eq(int(year))]
-
-
-    if page == "Diary":
-        render_diary(selected_period(df))
-        return
 
     state = library_state(df, profile, matches, context)
     films = state["films"]

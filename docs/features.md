@@ -11,7 +11,7 @@
 
 | Sidebar section | What you’ll find |
 | --- | --- |
-| **Overview** | **Dashboard** shows your watching habits, favorites, most-watched films and Film Wrapped. Open **Achievements** for milestones, records and challenges or **Diary** for individual entries. |
+| **Overview** | **Dashboard** shows your watching habits, favorites, most-watched films and Film Wrapped. Open **Achievements** for milestones, records and challenges. |
 | **Your taste** | **Personality** shows your rating habits, signature films, favorite themes and cinema blind spots. **Preferences** covers genres, decades, runtime and original languages. Choose [World Cinema](#world-cinema) for countries or **People** for directors and actors. **Evolution** compares viewing periods, highlights individual rating differences and consistent genre, decade and director biases against TMDB averages and lists hidden gems. |
 | **Discover** | Get **Recommendations**, **Film search** for films and people, rank your **Watchlist**, track **List progress** or see what’s next in **Franchises**. |
 | **Movie Night** | Choose **Compatibility** for two profiles or **Find a film** for shared watchlists and picks for two or more people. |
@@ -22,7 +22,7 @@ Open the sidebar with the arrow in the upper left. Select **Film search** to loo
 
 **Customize dashboard** saves your choice of statistics and sections in this browser. **On this day** appears when you logged a film on today’s date in a previous year. On a saved profile, **Since last export** compares watched films, ratings and watchlist entries with the previous save.
 
-Choose **All time** for your full library or select a year for dated diary entries. Tap a rating under a most-watched film to see its viewing date. **All diary entries** shows each viewing in the selected period.
+Choose **All time** for your full library or select a year for dated diary entries. Tap a rating under a most-watched film to see its viewing date. On Dashboard, **View diary entries** shows each viewing in the selected period.
 
 Open **Achievements** for **Milestones**, **Records** and **Challenges**. The annual challenge tracker counts new production countries, release decades and films outside your most watched genre from earlier years. If there’s no earlier genre history, the goal is to explore ten genres. Progress uses distinct films logged in the selected year, or the latest diary year under **All time**.
 

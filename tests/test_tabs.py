@@ -16,7 +16,7 @@ class NavigationTests(TestCase):
         app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "dashboard.py"), default_timeout=15).run()
         next(b for b in app.button if b.label == "Try Atazeon’s example").click().run()
         routes = {b.key: b.label for b in app.sidebar.button if (b.key or "").startswith("nav_")}
-        self.assertEqual(len(routes), 15)
+        self.assertEqual(len(routes), 14)
         for key, page in routes.items():
             with self.subTest(page=page):
                 app.button(key=key).click().run()
