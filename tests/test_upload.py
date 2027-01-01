@@ -24,6 +24,19 @@ class Upload(io.BytesIO):
 
 
 class DiaryTests(unittest.TestCase):
+    def test_list_named_diary_does_not_conflict_with_export(self):
+        from core.export_profile import read_profile
+
+        upload = Upload((HEADER + "NULL,2020,4,2025-01-01\n").encode())
+        with ZipFile(upload, "a") as archive:
+            archive.writestr("lists/diary.csv", "Name,Year\nAnother film,2020\n")
+            archive.writestr("watchlist.csv", "Name,Year\n007,1995\n")
+        content = upload.getvalue()
+        diary = read_export(content, upload.name)
+        profile = read_profile(content, upload.name, diary)
+        self.assertEqual(profile["watched"][0]["title"], "NULL")
+        self.assertEqual(profile["watchlist"][0]["title"], "007")
+
     def test_export_limits(self):
         from core.export_profile import read_profile
 
@@ -34,7 +47,7 @@ class DiaryTests(unittest.TestCase):
             data = upload.getvalue()
             return read_profile(data, upload.name, read_export(data, upload.name))
 
-        with patch("core.diary_data.MAX_ROWS", 4), patch("core.export_profile.MAX_ROWS", 4), patch("core.export_profile.MAX_FILMS", 2):
+        with patch("core.diary_data.MAX_ROWS", 4), patch("core.export_profile.MAX_FILMS", 2):
             self.assertEqual(len(profile(2, "Film,2020\nFilm,2021\n")["watched"]), 1)
             with self.assertRaisesRegex(ValueError, "distinct films"):
                 profile(1, "Film,2021\nFilm,2022\n")

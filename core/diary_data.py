@@ -13,7 +13,7 @@ METADATA_COLUMNS = ["Runtime", "Genres", "Poster_URL", "Film_URL", "TMDB_Rating"
 
 
 def export_files(archive):
-    ignored = {"deleted", "orphaned", "__macosx"}
+    ignored = {"deleted", "orphaned", "__macosx", "lists"}
     files = {}
     for item in archive.infolist():
         path = PurePosixPath(item.filename.replace("\\", "/"))
@@ -30,6 +30,11 @@ def export_files(archive):
 def check_rows(count):
     if count > MAX_ROWS:
         raise ValueError(f"Your export exceeds {MAX_ROWS:,} rows across diary, ratings, watched and watchlist files.")
+
+
+def read_film_csv(content, rows_read=0):
+    return pd.read_csv(BytesIO(content), encoding="utf-8-sig", dtype={"Name": str},
+                       keep_default_na=False, na_values=[""], nrows=MAX_ROWS - rows_read + 1)
 
 
 def read_export(content, filename, allow_empty=False):
@@ -50,7 +55,7 @@ def read_export(content, filename, allow_empty=False):
     elif not filename.lower().endswith(".csv"):
         raise ValueError("Choose a Letterboxd ZIP export or diary.csv.")
     try:
-        frame = pd.read_csv(BytesIO(content), encoding="utf-8-sig", nrows=MAX_ROWS + 1)
+        frame = read_film_csv(content)
     except (pd.errors.ParserError, pd.errors.EmptyDataError, UnicodeError) as error:
         raise ValueError("This CSV could not be read. Try a fresh Letterboxd export.") from error
     check_rows(len(frame))

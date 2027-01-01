@@ -5,7 +5,6 @@ import pandas as pd
 import psycopg
 import streamlit as st
 
-from core.app_settings import DATA_DIR
 from core.movie_metadata import (
     RATED_FIELDS,
     MetadataError,
@@ -22,6 +21,7 @@ from core.pairing import (
 )
 from storage.saved_profiles import username_key
 from ui.compatibility_card import compatibility_card
+from ui.library import example_diary
 from ui.presentation import (
     film_url,
     loading_films,
@@ -133,7 +133,7 @@ def render_genres(profiles, names, api_key, known):
         return tmdb_get(path, api_key, **params)
 
     if not known:
-        example = pd.read_csv(DATA_DIR / DATA_DIR / "final_enriched_diary.csv", usecols=["Name", "Year", "Genres"])
+        example = example_diary()[["Name", "Year", "Genres"]]
         known.update({(row.Name, row.Year): row.Genres.split(", ") for row in example.dropna().itertuples()})
 
     films = {(f["title"], f["year"], f["tmdb_id"]) if f.get("tmdb_id") else (f["title"], f["year"])
@@ -206,7 +206,7 @@ def render_pairing(api_key, loaded_username=None):
         key = f"pair_use_loaded_{loaded_username.lower()}"
         st.session_state.setdefault(key, True)
         use_loaded = st.checkbox("Use my loaded profile", key=key)
-    recent_key = "recent-" + (loaded_username or "guest")
+    recent_key = "recent-" + (loaded_username.lower() if loaded_username else "guest")
     recent = browser_items(recent_key).get("groups", [])
     if not isinstance(recent, list):
         recent = []

@@ -3,7 +3,7 @@ from zipfile import BadZipFile, ZipFile
 
 import pandas as pd
 
-from core.diary_data import MAX_BYTES, MAX_ROWS, check_rows, export_files
+from core.diary_data import MAX_BYTES, check_rows, export_files, read_film_csv
 from core.movie_metadata import title_key
 
 
@@ -72,7 +72,7 @@ def read_profile(content, filename, diary):
                 if len(data) > MAX_BYTES:
                     raise ValueError("An export file is too large.")
                 try:
-                    frame = pd.read_csv(BytesIO(data), encoding="utf-8-sig", nrows=MAX_ROWS - rows + 1)
+                    frame = read_film_csv(data, rows)
                 except pd.errors.EmptyDataError:
                     continue
                 if not {"Name", "Year"}.issubset(frame.columns):

@@ -58,6 +58,7 @@ def sync_profile_memory():
             state["diary_source"] = ("saved", username_key(st.query_params["profile"]))
         except ValueError:
             del st.query_params["profile"]
+            st.query_params.pop("page", None)
             state["profile_error"] = "This profile link has an invalid username."
     elif "diary_source" not in state and "last_profile" not in state:
         name = profile_memory(data={"action": "read"}, key="profile_read", on_username_change=lambda: None).get("username")
@@ -74,6 +75,7 @@ def sync_profile_memory():
 
 def clear_last_profile():
     st.session_state["last_profile"] = None
+    st.session_state.pop("resume_page", None)
     st.session_state["profile_memory_action"] = "clear"
     st.session_state.pop("diary_source", None)
     st.rerun()
@@ -386,6 +388,7 @@ def manage_profile(store, username, version, private=False, coverage=None):
             st.session_state.pop("undo_profile_save", None)
             if not new:
                 st.query_params.pop("profile", None)
+                st.query_params.pop("page", None)
                 st.session_state.clear()
                 st.session_state["last_profile"] = None
                 st.session_state["deleted_profile"] = username

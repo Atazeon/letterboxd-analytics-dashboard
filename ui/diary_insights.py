@@ -268,30 +268,29 @@ def streak_timelines(diary, ranges):
 
 
 def record_history(diary):
-    days = diary.dropna(subset=["Watched Date"]).groupby("Watched Date", sort=True)
-    best = {}
+    days = diary.groupby("Watched Date", sort=True)
+    counts = days.size()
+    if counts.empty:
+        return []
+    runs = counts.index.to_series().diff().dt.days.ne(1).cumsum()
+    streaks = counts.groupby(runs).cumcount() + 1
     events = []
-    last = None
-    streak = 0
-    for day, entries in days:
-        streak = streak + 1 if last is not None and (day - last).days == 1 else 1
-        last = day
-        for label, value, unit, title in [
-            ("Busiest day", len(entries), " viewings", ""),
-            ("Longest streak", streak, " days", ""),
-            ("Longest film", entries.Runtime.max(), " min", "Runtime"),
-            ("Oldest film", entries.Year.min(), "", "Year"),
-        ]:
-            if pd.isna(value):
-                continue
-            previous = best.get(label)
-            if previous is not None:
-                improved = value < previous if label == "Oldest film" else value > previous
-                if not improved:
-                    continue
-                film = entries.loc[entries[title].eq(value), "Name"].iloc[0] if title else ""
-                events.append((day, label, f"{previous:g} → {value:g}{unit}", film))
-            best[label] = value
+    for label, values, unit, column in [
+        ("Busiest day", counts, " viewings", None),
+        ("Longest streak", streaks, " days", None),
+        ("Longest film", days.Runtime.max(), " min", "Runtime"),
+        ("Oldest film", days.Year.min(), "", "Year"),
+    ]:
+        values = values.dropna()
+        best = values.cummin() if column == "Year" else values.cummax()
+        records = best.drop_duplicates()
+        for day, previous, value in zip(records.index[1:], records, records.iloc[1:]):
+            film = ""
+            if column:
+                entries = days.get_group(day)
+                film = entries.loc[entries[column].eq(value), "Name"].iloc[0]
+            events.append((day, label, f"{previous:g} → {value:g}{unit}", film))
+    events.sort(key=lambda event: event[0])
     return events[::-1]
 
 

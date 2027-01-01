@@ -228,6 +228,7 @@ except (ValueError, psycopg.Error) as error:
     message = str(error) if isinstance(error, ValueError) else "Could not load the saved profile. Try again shortly."
     if source == "saved":
         st.query_params.pop("profile", None)
+        st.query_params.pop("page", None)
         st.session_state["profile_error"] = message
         if selection[1].lower() == st.session_state.get("last_profile"):
             clear_last_profile()

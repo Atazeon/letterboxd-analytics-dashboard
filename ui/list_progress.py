@@ -56,7 +56,7 @@ def render_list_progress(profile, context, api_key):
     try:
         selected = select_list()
         if not selected:
-            st.caption("[Export your Letterboxd data](https://letterboxd.com/user/exportdata/) and upload the ZIP or a CSV from its lists folder.")
+            st.caption("[Export your Letterboxd data](https://letterboxd.com/settings/data/) and upload the ZIP or a CSV from its lists folder.")
             return
         filename, data, extras = selected
         name, url, films = read_list(data)
