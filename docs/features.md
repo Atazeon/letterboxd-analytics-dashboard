@@ -151,7 +151,11 @@ Film matching checks the title, original title and alternate names within one ye
 
 **Your signature films** shows up to five films on desktop and six on mobile. Picks combine high ratings with recurring preferences, directors and differences from TMDB. Missing artwork never lowers a score. **Your favorite themes** groups related keywords and requires at least three films rated 4 stars or higher, two distinct examples and a theme average at least as high as your overall average. Film counts include unrated watches. The two sections avoid repeating collections and title prefixes.
 
-**Discover → Cinema blind spots** highlights up to five standalone classics from directors outside your matched library, prioritizing genres you haven’t explored. It checks up to three pages of films released at least 20 years ago with 3,000 or more TMDB votes. **Share cinema personality** exports a square card with your theme colors, personality matches, three strongest traits, favorite themes, up to five signature posters and optional username.
+**Discover → Cinema blind spots** counts genres, release decades and production countries across your watched library. Refresh picks rotates through less-watched genres and decades, popular films and classics. When a matched favorite has related films, the page looks for shared genres in another language or at least ten years apart. Each film appears once per page.
+
+**Essential 100** tracks a fixed editorial list in `data/essentials.csv`. Only watched films count toward completion. Hidden picks and titles already featured on the page stay out of the remaining poster grid.
+
+**Share cinema personality** exports a square card with your theme colors, personality matches, three strongest traits, favorite themes, up to five signature posters and optional username.
 
 Select a highlighted date in **Viewing calendar** to see the films you logged. **Biggest rating differences with TMDB** shows your rating, the TMDB average on a five-star scale and the difference below each poster. A positive gap means you rated the film higher.
 

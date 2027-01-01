@@ -190,7 +190,10 @@ TV_COLLECTIONS = {
     275402: "SpongeBob", 925006: "Downton Abbey", 151: "Star Trek", 115575: "Star Trek",
     50457: "Sex and the City", 37139: "The Naked Gun", 747168: "Borat",
 }
-TV_SPINOFFS = {16320: "Serenity", 11299: "Cowboy Bebop", 1923: "Twin Peaks", 504827: "Bob’s Burgers"}
+TV_SPINOFFS = {
+    16320: "Serenity", 11299: "Cowboy Bebop", 1923: "Twin Peaks", 504827: "Bob’s Burgers",
+    413594: "Sword Art Online", 12903: "Scooby-Doo", 151535: "Scooby-Doo", 14787: "Tom and Jerry",
+}
 
 
 EXCLUSIONS = ("Concert films", "Stand-up specials", "Documentaries", "Short films")

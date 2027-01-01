@@ -1,5 +1,4 @@
 import json
-from datetime import date
 from functools import partial
 from html import escape
 from random import choice
@@ -13,19 +12,14 @@ from ui.wrapped_story import optional_handle, poster
 
 from core.app_settings import DATA_DIR
 from core.movie_metadata import (
-    CANDIDATE_FIELDS,
     MetadataError,
-    parallel_lookup,
     tmdb_get,
 )
-from core.recommendations import based_on_tv, recommend, watched_index, watched_movie
-from ui.movie_search import movie_label
+from core.recommendations import recommend
 from ui.presentation import (
     draw_line,
     png_bytes,
     story_canvas,
-    film_url,
-    loading_films,
     poster_grid,
     poster_tile,
     selected_palette,
@@ -354,63 +348,3 @@ def render_world_cinema(films, profile, context, api_key, feedback_key, handle=N
             for col, (code, reason) in zip(st.columns(len(options)), options.items()):
                 col.button(f"**{COUNTRIES[code]}**  \n{reason}", key=f"explore_{code}", width="stretch",
                            on_click=choose_country, args=(picker, code, True))
-
-
-def blind_spots(get, watched, directors, dismissed, genres=()):
-    seen = watched_index(watched) | dismissed
-    results = []
-    genres = set(genres)
-    for page in range(1, 4):
-        data = get("discover/movie", page=page, sort_by="vote_average.desc", **{
-            "vote_count.gte": 3000, "with_runtime.gte": 60,
-            "primary_release_date.lte": f"{date.today().year - 20}-12-31",
-        })
-        candidates = [m for m in data.get("results", []) if m.get("id") and not watched_movie(m, seen)]
-        for movie in parallel_lookup(lambda m: get(f"movie/{m['id']}", append_to_response=CANDIDATE_FIELDS), candidates):
-            if not movie or watched_movie(movie, seen) or based_on_tv(movie) or movie.get("belongs_to_collection"):
-                continue
-            crew = [p for p in movie.get("credits", {}).get("crew", []) if p.get("job") == "Director"]
-            ids = {str(p["id"]) for p in crew}
-            new = [g["name"] for g in movie.get("genres", []) if g["name"] not in genres]
-            if not ids or ids & directors:
-                continue
-            results.append((movie, ", ".join(p["name"] for p in crew), ids, new))
-        if len(results) >= 8 or page >= data.get("total_pages", 1):
-            break
-    picks = []
-    for movie, names, ids, new in sorted(results, key=lambda item: not item[3]):
-        if ids & directors:
-            continue
-        directors = directors | ids
-        genre = next((g for g in new if g not in genres), None)
-        if genre:
-            genres.add(genre)
-        reason = f"Explore {genre.lower()} with {names}" if genre else f"Discover director {names}"
-        picks.append((movie, reason))
-        if len(picks) == 5:
-            break
-    return picks
-
-
-@st.cache_data(scope="session", max_entries=2, ttl=3600, show_spinner=False)
-def classic_picks(watched, directors, dismissed, genres, _api_key):
-    return blind_spots(lambda path, **kw: tmdb_get(path, _api_key, **kw), watched, directors, dismissed, genres)
-
-
-def show_blind_spots(films, profile, api_key, feedback_key):
-    dismissed = read_feedback(feedback_key)
-    genres = films["Genres"].dropna().astype(str).str.split(", ").explode()
-    try:
-        with loading_films("Checking classic films…"):
-            picks = classic_picks(profile["watched"], set(cached_rankings(films, "Directors").index),
-                                  dismissed, set(genres), api_key)
-    except MetadataError:
-        st.caption("Cinema blind spots are temporarily unavailable.")
-        return
-    if picks:
-        st.caption("Unseen classics from directors you haven’t explored.")
-        st.html(poster_grid([poster_tile(movie_label(m), m.get("poster_path"),
-                                         f'<div class="poster-stats"><b>TMDB {m["vote_average"]:.1f}/10</b>{escape(reason)}</div>',
-                                         film_url(m["id"])) for m, reason in picks]))
-    else:
-        st.info("No unseen classics matched this profile.")

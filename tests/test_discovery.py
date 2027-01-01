@@ -1,3 +1,4 @@
+from collections import Counter
 from unittest import TestCase
 from unittest.mock import patch
 
@@ -8,7 +9,7 @@ from core.movie_metadata import MetadataError
 from ui.recommendation_ui import watchlist_availability
 from test_recommendations import movie, film
 from ui.viewing_milestones import challenges
-from ui.world_cinema import blind_spots
+from ui.blind_spots import ESSENTIALS, blind_spots
 from ui.people import credit_progress
 
 
@@ -43,14 +44,69 @@ class DiscoveryTests(TestCase):
         rows = credit_progress(credits, [film("1")], "2026-01-01", "Director")
         self.assertEqual([(m["id"], seen) for m, seen in rows], [(2, False), (1, True)])
 
-    def test_blind_spots_exclude_seen_hidden_and_known_directors(self):
-        films = {i: movie(i, str(i), director=min(i, 4)) for i in range(1, 6)}
+    def test_blind_spots_exclude_seen_hidden_and_repeated_films(self):
+        films = pd.DataFrame([dict(Rating=5, TMDB_ID=1, Name="Favorite", Year=2000,
+                                   Language="en", Genres="Drama")])
+        movies = {i: movie(i, str(i), year=1980, director=1) for i in range(1, 41)}
+        movies[3]["belongs_to_collection"] = {"id": 1}
+        movies[4]["keywords"] = {"keywords": [{"name": "based on tv series"}]}
+
+        def get(path, **kw):
+            if kw.get("with_genres") == "18":
+                return {"results": [movies[5], movie(6, "Recent", year=2001)]}
+            if path == "discover/movie":
+                return {"results": list(movies.values())}
+            return movies[int(path.split("/")[1])]
+
+        rows = blind_spots(get, films, {1, 2}, Counter(Drama=1), Counter(), 0)
+        self.assertEqual(len(rows), 5)
+        self.assertEqual([m["id"] for m in rows[0][2]], [5])
+        ids = [m["id"] for _, _, picks in rows for m in picks]
+        self.assertEqual(len(ids), len(set(ids)))
+        self.assertFalse(set(ids) & {1, 2, 3, 4})
+        refreshed = blind_spots(get, films, {1, 2}, Counter(Drama=1), Counter(), 1)
+        self.assertNotEqual(rows[1][0], refreshed[1][0])
+        self.assertNotEqual(rows[2][0], refreshed[2][0])
+
+    def test_refresh_advances_popular_films_even_with_many_watched(self):
+        films = pd.DataFrame(columns=["Rating", "TMDB_ID", "Year", "Genres"])
+
         def get(path, **kw):
             if path == "discover/movie":
-                return {"results": list(films.values())}
-            return films[int(path.split("/")[1])]
-        picks = blind_spots(get, [film("1")], {"2"}, {3})
-        self.assertEqual([m["id"] for m, _ in picks], [4])
+                if kw["sort_by"] != "vote_count.desc":
+                    return {}
+                mid = kw["page"] + 100
+                return {"results": [movie(mid, str(mid))], "total_pages": 20}
+            mid = int(path.split("/")[1])
+            return movie(mid, str(mid))
+
+        def popular(turn):
+            rows = blind_spots(get, films, {101, 102, 103}, Counter(), Counter(), turn)
+            return [m["id"] for m in rows[0][2]]
+
+        self.assertEqual(popular(0), [104, 105, 106, 107, 108])
+        self.assertEqual(popular(1), [109, 110, 111, 112, 113])
+
+    def test_essential_progress_survives_lookup_failure_and_refresh(self):
+        def render():
+            import pandas as pd
+            from ui.blind_spots import show_blind_spots, ESSENTIALS
+            films = pd.DataFrame([dict(TMDB_ID=ESSENTIALS[0]["id"], Year=1921, Rating=None,
+                                       Genres=None, Countries=None)])
+            show_blind_spots(films, {"watched": []}, "key", "test")
+
+        self.assertEqual(len({m["id"] for m in ESSENTIALS}), 100)
+        with patch("ui.blind_spots.tmdb_get", side_effect=MetadataError("offline")), patch(
+            "ui.blind_spots.read_feedback", return_value={ESSENTIALS[1]["id"]}
+        ):
+            app = AppTest.from_function(render).run(timeout=10)
+            self.assertFalse(app.exception)
+            app.button[0].click().run(timeout=10)
+            app.toggle[0].set_value(True).run(timeout=10)
+            self.assertFalse(app.exception)
+            html = "".join(h.value for h in app.get("html"))
+            self.assertIn("1 / 100", html)
+            self.assertEqual(html.count("letterboxd.com/tmdb/"), 98)
 
     def test_compare_remakes(self):
         def render():
@@ -82,9 +138,9 @@ class DiscoveryTests(TestCase):
             from ui.diary_insights import render_cinema_personality
             from ui.viewing_milestones import render_viewing_milestones
             from ui.people import render_people
-            from ui.world_cinema import show_blind_spots
+            from ui.blind_spots import show_blind_spots
             films = pd.DataFrame([{"Name": f"Film {i}", "Year": 2000, "Views": 1, "Rating": 4, "Runtime": 120,
-                                   "Directors": '{"2":"Sam"}', "Genres": "Drama", "Countries": "US",
+                                   "Directors": '{"2":"Sam"}', "Genres": "Drama", "Countries": "US", "TMDB_ID": i,
                                    "Watched Date": pd.Timestamp("2025-05-01"), "Votes": 3000, "Collection": None,
                                    "Poster_URL": None, "Keywords": "[]", "TMDB_Rating": 8, "Language": "en"}
                                   for i in range(10)])
@@ -100,7 +156,7 @@ class DiscoveryTests(TestCase):
                 return {"results": [movie(20, "Classic")]}
             return movie(20, "Classic")
 
-        with patch("ui.world_cinema.tmdb_get", side_effect=get), patch("ui.people.tmdb_get", side_effect=get):
+        with patch("ui.blind_spots.tmdb_get", side_effect=get), patch("ui.people.tmdb_get", side_effect=get):
             app = AppTest.from_function(render, default_timeout=10).run()
             self.assertFalse(app.exception)
             app.button(key="person_2").click().run()

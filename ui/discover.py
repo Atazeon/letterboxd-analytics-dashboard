@@ -2,7 +2,7 @@ import streamlit as st
 
 from ui.franchise_tracker import render_franchises
 from ui.library import library_state, load_details
-from ui.world_cinema import show_blind_spots
+from ui.blind_spots import show_blind_spots
 from ui.list_progress import render_list_progress
 from ui.movie_search import comparison_controls, render_movie_search
 from ui.recommendation_feedback import read_feedback
@@ -32,7 +32,7 @@ def render_discover(page, df, profile, context, api_key, feedback_key):
             return
         matches = profile.get("matches", {})
         state = library_state(df, profile, matches, context)
-        films = load_details(state, matches, api_key, ["Genres", "Directors"])
+        films = load_details(state, matches, api_key, ["Genres", "Countries", "TMDB_ID", "Language"])
         show_blind_spots(films, profile, api_key, feedback_key)
     elif page == "List progress":
         render_list_progress(profile, context, api_key)
