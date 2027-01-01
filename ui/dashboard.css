@@ -691,7 +691,7 @@
     .annual-goals li { grid-template-columns: 1fr auto; }
     .annual-goals li span { grid-column: 1 / -1; }
 }
-.movie-records article:has(> .record-days) { flex: 1; }
+.movie-records article:has(> aside) { flex: 1; }
 .record-days {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
@@ -701,3 +701,34 @@
 .record-days ul { margin: 0; padding: 0; }
 .record-days li { display: flex; gap: .65rem; align-items: center; padding: .2rem 0; overflow-wrap: anywhere; }
 .record-days img { width: 2.1rem; border-radius: .25rem; }
+.streak { container-type: inline-size; margin-top: .6rem; }
+.streak header, .streak time { color: var(--muted); }
+.streak ol {
+    display: flex;
+    gap: .45rem;
+    align-items: center;
+    margin: .85rem 0;
+    padding: 0;
+    list-style: none;
+}
+.streak li { position: relative; flex: 1; min-width: 0; max-width: 5rem; text-align: center; font-size: .8rem; }
+.streak img, .streak-title { display: block; width: 100%; border-radius: .35rem; }
+.streak-title { aspect-ratio: 2/3; background: var(--canvas); overflow-wrap: anywhere; overflow: hidden; }
+.streak sup {
+    position: absolute;
+    top: -.35rem;
+    right: -.2rem;
+    padding: .15rem .35rem;
+    background: var(--accent);
+    color: var(--canvas);
+    border-radius: 1rem;
+    font-weight: 700; font-size: .75rem; line-height: 1.2;
+    pointer-events: none;
+}
+.streak time { display: block; margin-top: .35rem; }
+.streak .streak-gap { flex: .65; color: var(--accent); font-weight: 700; }
+@container (max-width: 22rem) {
+    .streak ol { display: grid; grid-template-columns: repeat(3, 1fr); }
+    .streak .streak-gap { grid-column: 1 / -1; max-width: none; }
+    .streak-gap br { display: none; }
+}

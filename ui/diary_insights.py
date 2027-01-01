@@ -202,8 +202,7 @@ def movie_records(films, diary):
         runs = dates.diff().dt.days.ne(1).cumsum()
         spans = dates.groupby(runs).agg(["first", "last", "size"])
         longest = spans["size"].max()
-        ranges = [f"{r.first:%b %d, %Y} – {r.last:%b %d, %Y}" if longest > 1 else f"{r.first:%b %d, %Y}"
-                  for r in spans[spans["size"].eq(longest)].itertuples()]
+        ranges = [(r.first, r.last) for r in spans[spans["size"].eq(longest)].itertuples()]
         records.append(("Longest streak", f"{longest} day{'s' if longest != 1 else ''}", ranges))
     return records
 
@@ -231,15 +230,55 @@ def busiest_days(diary, dates):
     return '<aside class="record-days">' + "".join(sections) + "</aside>"
 
 
+def streak_timelines(diary, ranges):
+    dated = diary.set_index(diary["Watched Date"].dt.normalize()).sort_index()
+    timelines = []
+    for start, end in ranges:
+        entries = dated.loc[start:end]
+        days = pd.date_range(start, end)
+        dates = f"{start:%b %d, %Y}"
+        if start != end:
+            dates += f" – {end:%b %d, %Y}"
+        if len(days) > 6:
+            days = [*days[:3], None, *days[-3:]]
+        tiles = []
+        for day in days:
+            if day is None:
+                skipped = (end - start).days - 5
+                tiles.append(f'<li class="streak-gap">+{skipped} <br>{"day" if skipped == 1 else "days"}</li>')
+                continue
+            films = entries.loc[[day]]
+            posters = films.dropna(subset=["Poster_URL"])
+            row = posters.iloc[0] if not posters.empty else films.iloc[0]
+            poster = record_poster(row) or f'<span class="streak-title">{escape(row["Name"])}</span>'
+            badge = f'<sup>+{len(films) - 1}</sup>' if len(films) > 1 else ""
+            titles = escape(" · ".join(films["Name"]))
+            tiles.append(f'<li title="{titles}">{poster}{badge}<time>{day:%b} {day.day}</time></li>')
+        total = f"{len(entries)} film" + ("s" if len(entries) != 1 else "")
+        minutes = entries["Runtime"].dropna()
+        if not minutes.empty:
+            hours, rest = divmod(int(minutes.sum()), 60)
+            total += f" · {hours}h {rest:02d}m" if hours else f" · {rest} min"
+            if len(minutes) < len(entries):
+                total += " (known runtimes)"
+        timelines.append(f'<aside class="streak"><header>{dates}</header>'
+                         f'<ol>{"".join(tiles)}</ol><span>{total}</span></aside>')
+    return "".join(timelines)
+
+
 def render_movie_records(films, diary):
     records = cached_movie_records(films, diary)
     cards = []
     for label, value, ties in records:
         image = ""
-        details = "<div>" + "<br>".join(map(escape, ties)) + "</div>"
         if label in ("Longest film", "Oldest film"):
             index = films["Runtime"].idxmax() if label == "Longest film" else films["Year"].idxmin()
             image = record_poster(films.loc[index])
+            details = "<div>" + "<br>".join(map(escape, ties)) + "</div>"
+        elif label == "Longest streak":
+            details = streak_timelines(diary, ties)
+            if value != "1 day":
+                value = value.replace(" days", " consecutive days")
         elif label == "Busiest day":
             details = busiest_days(diary, ties)
             if len(ties) > 1:
