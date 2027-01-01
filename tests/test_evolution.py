@@ -5,7 +5,7 @@ from unittest.mock import patch
 import pandas as pd
 from PIL import Image
 
-from ui.evolution import comparison, comparison_rows, evolution_png, rewatch_changes, shifts_html, viewing_eras
+from ui.evolution import comparison, comparison_rows, rewatch_changes, shifts_html, viewing_eras
 from ui.presentation import DEFAULT_PALETTE
 
 
@@ -32,11 +32,13 @@ class EvolutionTests(TestCase):
         html = shifts_html(shifts, (first, second), ["2025", "2026"])
         self.assertIn("Film 0 (2020)", html)
         self.assertIn("Film 10 (2020)", html)
-        with patch("ui.evolution.poster", return_value=Image.new("RGB", (262, 393), "red")):
-            png = evolution_png(rows, ["2025", "2026"], shifts, frames, "@test", DEFAULT_PALETTE)
+        from ui.wrapped_story import Tile, post_png
+        with patch("ui.wrapped_story.poster", return_value=Image.new("RGB", (262, 393), "red")):
+            png = post_png("Then vs. Now", "", [Tile("Film", "mock")] * 6, "@test", DEFAULT_PALETTE,
+                           1920, periods=["2025", "2026"])
         image = Image.open(BytesIO(png))
         self.assertEqual(image.size, (1080, 1920))
-        for x in (100, 600):
+        for x in (250, 550):
             self.assertEqual(image.getpixel((x, 1400)), (255, 0, 0))
 
     def test_eras_merge_consecutive_quarters_and_skip_weak_patterns(self):

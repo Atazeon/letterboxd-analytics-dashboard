@@ -1,6 +1,5 @@
 from collections import Counter
 from datetime import timedelta
-from functools import partial
 from html import escape
 from math import ceil, floor
 
@@ -10,10 +9,10 @@ import streamlit as st
 from core.diary_data import diary_films
 from core.movie_metadata import title_key
 from ui.diary_insights import compare_ratings, film_themes, preference_stats
-from ui.presentation import draw_line, png_bytes, poster_grid, poster_tile, selected_palette, story_canvas
+from ui.presentation import poster_grid, poster_tile, selected_palette
 from ui.saved_profile_ui import require_current_profile
 from ui.world_cinema import rated_tile
-from ui.wrapped_story import optional_handle, poster
+from ui.wrapped_story import editor, share_button
 
 
 PERIODS = {"Month": "M", "Quarter": "Q", "Year": "Y"}
@@ -263,44 +262,6 @@ def show_history(diary):
                 st.html(poster_grid(tiles))
 
 
-def evolution_png(rows, labels, shifts, frames, handle, palette):
-    image, draw = story_canvas(palette)
-    line = partial(draw_line, draw)
-    line(75, 315, "My film evolution", 88, 940, "#eef3f7")
-    if handle:
-        line(80, 410, handle, 38, 920, palette.accent)
-    for x, label, color in zip((640, 900), labels, (palette.stars, palette.accent)):
-        line(x, 505, label, 38, 235, color, "mm")
-    for i, (metric, before, after, _) in enumerate(rows):
-        y = 590 + i * 65
-        line(80, y, metric, 34, 425, "#eef3f7")
-        size = 28 if metric == "Favorite genre" else 34
-        line(640, y, before.replace(" ★", ""), size, 240, palette.stars, "mm")
-        line(900, y, after.replace(" ★", ""), size, 240, palette.accent, "mm")
-    if not shifts.empty:
-        change = max(shifts.items(), key=lambda item: abs(item[1]))
-        line(80, 1190, f"{change[0]}   {change[1]:+.2f} stars", 44, 910, palette.accent)
-    for i, (frame, label) in enumerate(zip(frames, labels)):
-        x = 80 + 480 * i
-        line(x, 1300, label, 35, 430, "#eef3f7")
-        for j, film in enumerate(top_films(frame).head(2).itertuples()):
-            left = x + 220 * j
-            art = poster(film.Poster_URL) if pd.notna(film.Poster_URL) else None
-            if art:
-                image.paste(art.resize((202, 303)), (left, 1345))
-            line(left + 101, 1690 if art else 1490, film.Name, 26, 204, "#eef3f7", "mm")
-    return png_bytes(image)
-
-
-@st.dialog("Share your evolution")
-def share_evolution(rows, labels, shifts, frames, username):
-    require_current_profile()
-    handle = optional_handle(username, f"evolution_username_{username}")
-    png = evolution_png(rows, labels, shifts, frames, handle, selected_palette())
-    st.image(png, width=340)
-    st.download_button("Download PNG", png, file_name="evolution.png", mime="image/png", on_click="ignore")
-
-
 def custom_periods(diary):
     dates = diary["Watched Date"].dt.date
     low, high = pd.Timestamp(dates.min()).date(), pd.Timestamp(dates.max()).date()
@@ -387,5 +348,5 @@ def render_evolution(entries, username):
                     st.html(shifts_html(changes, (first, second), labels))
         distribution(frames, labels, palette)
     show_history(diary)
-    if selection and len(rows) >= 3 and st.button("Share your evolution", width="stretch"):
-        share_evolution(rows, labels, shifts, frames, username)
+    if selection and len(rows) >= 3 and share_button("Share your evolution"):
+        editor("Then vs. Now", diary, username, comparison=(labels, frames))

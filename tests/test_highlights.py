@@ -6,7 +6,6 @@ import pandas as pd
 from streamlit.testing.v1 import AppTest
 
 from ui.diary_insights import anniversaries, rating_bias
-from core.pairing import group_highlights
 from core.recommendations import Prediction, upcoming_releases
 from test_recommendations import film, movie
 
@@ -22,14 +21,6 @@ class HighlightTests(TestCase):
         self.assertEqual(rating_bias(rated), [("Genre", "Drama", 1, 5)])
         rated["Gap"] = 1
         self.assertFalse(rating_bias(rated))
-
-    def test_group_card(self):
-        profiles = [{"watched": [film("A")], "rated": [film("A"), film("B", rating=i)]} for i in (1, 2, 3)]
-        rows = dict(group_highlights(profiles, 2))
-        self.assertEqual(rows["Watched by everyone"], "1")
-        self.assertEqual(rows["Biggest disagreement"], "B · 2 stars apart")
-        profiles[0]["rated"] = []
-        self.assertIn("Average across all ratings", dict(group_highlights(profiles, 0)))
 
     def test_upcoming(self):
         movies = {i: movie(i, str(i), 2030, collection=10 if i == 3 else None) for i in range(1, 7)}

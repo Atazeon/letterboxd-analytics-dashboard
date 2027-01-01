@@ -31,37 +31,6 @@ def compare_ratings(profiles):
     return (score, len(rows)), favorites, disagreements[:5]
 
 
-def group_highlights(profiles, shared_count):
-    watched = []
-    ratings = {}
-    for profile in profiles:
-        watched.append({(title_key(f["title"]), f["year"]) for f in profile["watched"]})
-        for film in profile["rated"]:
-            key = title_key(film["title"]), film["year"]
-            ratings.setdefault(key, []).append(film)
-    rows = [("Different films watched", f"{len(set.union(*watched)):,}"),
-            ("Watched by everyone", f"{len(set.intersection(*watched)):,}"),
-            ("On everyone's watchlist and unseen", f"{shared_count:,}")]
-    common = []
-    for films in ratings.values():
-        if len(films) != len(profiles) or len({f.get("tmdb_id") for f in films if f.get("tmdb_id")}) > 1:
-            continue
-        stars = [f["rating"] for f in films]
-        common.append((sum(stars) / len(stars), max(stars) - min(stars), films[0]["title"]))
-    if common:
-        best = max(common, key=lambda item: (item[0], -item[1]))
-        rows.append(("Highest group average", f"{best[2]} · {best[0]:.2f} stars"))
-        split = max((item for item in common if item != best), key=lambda item: item[1], default=None)
-        if split and split[1]:
-            rows.append(("Biggest disagreement", f"{split[2]} · {split[1]:g} stars apart"))
-    else:
-        stars = [f["rating"] for films in ratings.values() for f in films]
-        if stars:
-            rows.append(("Average across all ratings", f"{sum(stars) / len(stars):.2f} stars"))
-            rows.append(("Five-star ratings", f"{stars.count(5):,}"))
-    return rows
-
-
 def shared_unwatched(profiles):
     watchlists = [
         {(title_key(film["title"]), film["year"]): film for film in profile["watchlist"]}

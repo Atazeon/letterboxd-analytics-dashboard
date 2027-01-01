@@ -8,7 +8,7 @@ from streamlit.testing.v1 import AppTest
 
 from core.recommendations import rating_history
 from test_recommendations import film, movie
-from ui.people import collaborations, next_films, people_png, ranked_people
+from ui.people import collaborations, next_films, ranked_people
 from ui.presentation import DEFAULT_PALETTE
 from ui.world_cinema import rankings
 
@@ -35,13 +35,14 @@ class PeopleTests(TestCase):
         self.assertEqual(ranked_people(stats, "Favorites").Favorites.tolist(), [2, 2, 2])
         found = collaborations(films.iloc[:3], "2", "Actors")
         self.assertEqual([(role, row.Index) for role, row in found], [("Directors", "1"), ("Actors", "3")])
-        favorite = pd.Series({"Name": "Film", "Poster_URL": "poster"})
-        with patch("ui.people.poster", return_value=Image.new("RGB", (262, 393), "orange")):
-            png = people_png("Actors", "Most watched", [(found[1][1], "photo", favorite)], "@test", DEFAULT_PALETTE)
+        from ui.wrapped_story import Tile, post_png
+        with patch("ui.wrapped_story.poster", return_value=Image.new("RGB", (262, 393), "orange")):
+            png = post_png("Actors", "Most watched", [Tile("Film", "poster", note="A", photo="photo")],
+                           "@test", DEFAULT_PALETTE, 1920, numbered=True)
         image = Image.open(BytesIO(png))
         self.assertEqual(image.size, (1080, 1920))
-        for x in (100, 900):
-            self.assertEqual(image.getpixel((x, 550)), (255, 165, 0))
+        for x in (200, 800):
+            self.assertEqual(image.getpixel((x, 1450)), (255, 165, 0))
 
     def test_predictions_use_genres_and_watchlist_breaks_ties(self):
         history = rating_history([(movie(1, "Loved", genre=1, director=8), 5),
@@ -78,6 +79,6 @@ class PeopleTests(TestCase):
             self.assertEqual(app.selectbox(key="taste_actor").value, "4")
             self.assertEqual(len(app.expander), 2)
             next(b for b in app.button if b.label == "Share People Story").click().run()
-            app.checkbox(key="people_username_test").check().run()
+            app.checkbox(key="People_username_test").check().run()
             self.assertFalse(app.exception)
             self.assertTrue(app.get("download_button"))

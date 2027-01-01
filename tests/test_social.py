@@ -8,23 +8,43 @@ from streamlit.testing.v1 import AppTest
 from ui.franchise_tracker import build_series, franchise_progress, series_card, sort_series
 from ui.compatibility_card import compatibility_card
 from ui.presentation import PALETTES
-from ui.wrapped_story import personality_png, story_png
+from ui.wrapped_story import Tile, post_png, FORMATS
 
 
 class SocialTests(TestCase):
+    def test_post_gallery(self):
+        self.enterContext(patch("ui.wrapped_story.poster", return_value=None))
+        self.enterContext(patch("ui.people.portrait", return_value=None))
+        self.enterContext(patch.dict("os.environ", {"TMDB_API_KEY": "", "PROFILE_DATABASE_URL": ""}))
+        app = AppTest.from_file("../dashboard.py", default_timeout=15).run()
+        next(b for b in app.button if b.label.startswith("Try Atazeon")).click().run()
+        app.button(key="nav_add_photo_alternate").click().run()
+        templates = [b.key for b in app.button if (b.key or "").startswith("template_")]
+        self.assertEqual(len(templates), 13)
+        for key in templates:
+            with self.subTest(template=app.button(key=key).label):
+                app.button(key=key).click().run()
+                self.assertFalse(app.exception)
+                if app.session_state["page"] == "Compatibility":
+                    self.assertFalse(app.get("download_button"))
+                else:
+                    self.assertTrue(app.get("download_button"))
+
     def test_story_dimensions_and_fallback(self):
-        for titles in [[], [("Long title " * 100, "")], [("Film", "")] * 3]:
-            result = story_png("2026", "@viewer", {"Unique films": "1"}, titles)
-            with Image.open(BytesIO(result)) as image:
-                self.assertEqual(image.size, (1080, 1920))
-                self.assertEqual(image.format, "PNG")
-                image.verify()
+        for height in FORMATS.values():
+            for count in (1, 3, 6, 10, 20):
+                result = post_png("Top films", "2026", [Tile("Long title " * 100)] * count, "@viewer",
+                                  next(iter(PALETTES.values())), height, numbered=True)
+                with Image.open(BytesIO(result)) as image:
+                    self.assertEqual(image.size, (1080, height))
+                    self.assertEqual(image.format, "PNG")
+                    image.verify()
 
     def test_share_images_use_selected_colors(self):
         for name, palette in PALETTES.items():
             with self.subTest(theme=name):
                 images = [
-                    story_png("2026", "", {"Viewings": "12"}, [("Film", "")], palette),
+                    post_png("2026", "12 viewings", [Tile("Film")], "", palette, 1920),
                     compatibility_card((), 75, 10, [], story=True, palette=palette),
                     compatibility_card((), 75, 10, [], palette=palette),
                 ]
@@ -36,12 +56,9 @@ class SocialTests(TestCase):
                             self.assertIn(ImageColor.getrgb(color), colors)
 
     def test_personality_card_preserves_branding_and_posters(self):
-        from types import SimpleNamespace
         palette = PALETTES["Lavender"]
-        picks = [(SimpleNamespace(Poster_URL="example", Name="Example"), "Favorite genre")]
         def render(handle):
-            png = personality_png("The Explorer", ("The Critic", ""), [("Classic", "Modern", .6, "")], picks,
-                                  [("Friendship", 4, 10, [])], handle, palette)
+            png = post_png("The Explorer", "Modern", [Tile("Example", "example")], handle, palette, 1080)
             return Image.open(BytesIO(png))
         with patch("ui.wrapped_story.poster", return_value=Image.new("RGB", (262, 393), "red")):
             anonymous, named = render(""), render("@viewer")
@@ -53,10 +70,10 @@ class SocialTests(TestCase):
 
     def test_username_keeps_story_branding(self):
         def render(handle):
-            return Image.open(BytesIO(story_png("2026", handle, {"Viewings": "12"}, [])))
+            return Image.open(BytesIO(post_png("2026", "12 viewings", [], handle, next(iter(PALETTES.values())), 1920)))
 
         anonymous, named = render(""), render("@viewer")
-        header = (0, 0, 1080, 500)
+        header = (0, 0, 540, 500)
         self.assertEqual(named.crop(header).tobytes(), anonymous.crop(header).tobytes())
         self.assertNotEqual(named.tobytes(), anonymous.tobytes())
 
@@ -139,9 +156,9 @@ class SocialTests(TestCase):
         posters = "".join(h.value for h in app.get("html") if "poster-grid" in h.value)
         self.assertGreater(posters.count("<img "), 0)
         self.assertEqual(posters.count("<img "), posters.count('href="https://boxd.it/'))
-        click("Create a Story")
+        click("Share Film Wrapped")
         self.assertTrue(app.get("download_button"))
-        self.assertFalse(app.checkbox(key="story_username_Atazeon").value)
+        self.assertFalse(app.checkbox(key="Film Wrapped_username_Atazeon").value)
         self.enterContext(patch("ui.recommendation_ui.tmdb_get", return_value={}))
         app.button(key="nav_auto_awesome").click().run()
         track.assert_not_called()

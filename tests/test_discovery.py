@@ -215,7 +215,7 @@ class DiscoveryTests(TestCase):
             films = pd.DataFrame([{"Name": f"Film {i}", "Year": 2000, "Views": 1, "Rating": 4, "Runtime": 120,
                                    "Directors": '{"2":"Sam"}', "Genres": "Drama", "Countries": "US", "TMDB_ID": i,
                                    "Watched Date": pd.Timestamp("2025-05-01"), "Votes": 3000, "Collection": None,
-                                   "Poster_URL": None, "Keywords": "[]", "TMDB_Rating": 8, "Language": "en"}
+                                   "Poster_URL": None, "Keywords": "[]", "TMDB_Rating": 8, "Language": ["en", "es", "tr"][i % 3]}
                                   for i in range(10)])
             render_achievements(films, films, 1200, "All time", films, [2025])
             render_cinema_personality(films, "sam")
@@ -236,7 +236,7 @@ class DiscoveryTests(TestCase):
             self.assertEqual(app.selectbox(key="taste_director").value, "2")
             self.assertFalse(app.exception)
             self.assertTrue(any("Film 2" in h.value for h in app.get("html")))
-            for label in ("Milestones", "Annual challenges", "Share cinema personality", "Share People Story"):
+            for label in ("Share achievements", "Share cinema personality", "Share People Story"):
                 next(b for b in app.button if b.label == label).click().run()
                 self.assertFalse(app.exception)
                 self.assertTrue(app.get("download_button"))

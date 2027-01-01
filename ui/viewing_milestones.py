@@ -47,8 +47,7 @@ def viewing_milestones(diary, films, total_minutes, checkpoints=CHECKPOINTS):
     return results
 
 
-def render_viewing_milestones(diary, films, total_minutes, period="All time"):
-    highlights = []
+def render_viewing_milestones(diary, films, total_minutes):
     cards = []
     results = viewing_milestones(diary, films, total_minutes)
     results.sort(key=lambda item: item[1] / item[2] if item[1] is not None and item[2] else -1, reverse=True)
@@ -60,7 +59,6 @@ def render_viewing_milestones(diary, films, total_minutes, period="All time"):
         current = f"{amount:,.1f}" if hours else f"{amount:,}"
         percent = min(99.9, int(amount * 1000 / goal + 0.5) / 10) if target else 100
         status = f"{current} of {goal:,}" if target else f"{current} · All milestones reached"
-        highlights.append((label, f"{percent:g}% · {status}"))
         detail = ""
         if previous:
             detail = f"{previous:,} reached"
@@ -82,7 +80,6 @@ def render_viewing_milestones(diary, films, total_minutes, period="All time"):
                      f'<progress aria-label="{label}" value="{min(amount, goal)}" max="{goal}"></progress>'
                      f'<small>{detail}</small></section>')
     st.html(summary_cards(cards, "milestones"))
-    return f"Milestones · {period}", highlights, "milestones.png"
 
 
 ICONS = {
@@ -149,7 +146,7 @@ def render_challenges(diary, period, years):
     goals = challenges(diary, year)
     earned = sum(goal[4] for goal in goals)
     latest = max((row["Watched Date"] for *_, row in goals if row is not None), default=None)
-    cards, highlights, upcoming = [], [], []
+    cards, upcoming = [], []
     for title, label, count, targets, level, row in goals:
         medal = MEDALS[level - 1] if level else "Unranked"
         target = targets[min(level, len(targets) - 1)]
@@ -171,7 +168,6 @@ def render_challenges(diary, period, years):
                      f'<div>{escape(label)}<b>{progress}</b></div>'
                      f'<progress aria-label="{title}" value="{min(count, target)}" max="{target}"></progress>'
                      f'<small>{status}</small>{detail}</section>')
-        highlights.append((f"{title} · {medal}", f"{label} · {progress}"))
     summary = f"{earned} of {len(goals) * len(MEDALS)} medals"
     st.markdown(f"**{summary} earned**")
     st.progress(earned / (len(goals) * len(MEDALS)))
@@ -179,4 +175,4 @@ def render_challenges(diary, period, years):
         _, title, status = max(upcoming, key=lambda item: item[0])
         st.markdown(f"**Up next** · {title} · {status}")
     st.html(summary_cards(cards, "annual-goals"))
-    return f"{year} · {summary}", highlights, f"challenges-{year}.png"
+    return year

@@ -15,11 +15,11 @@ from core.movie_metadata import (
 )
 from core.pairing import (
     compare_ratings,
-    group_highlights,
     recommend_pair,
     shared_unwatched,
 )
 from storage.saved_profiles import username_key
+from ui.wrapped_story import FORMATS, share_button
 from ui.compatibility_card import compatibility_card, sample_label
 from ui.library import example_diary
 from ui.presentation import (
@@ -29,7 +29,6 @@ from ui.presentation import (
     poster_limit,
     poster_tile,
     selected_palette,
-    share_highlights,
 )
 from ui.recommendation_feedback import browser_items, save_item
 from ui.recommendation_ui import (
@@ -79,8 +78,8 @@ def render_compatibility(profiles, names):
             </div>
         </section>
     """)
-    if st.button("Create compatibility card", width="stretch"):
-        preview_compatibility(names, score, count, favorites)
+    if share_button("Create compatibility card"):
+        preview_compatibility(names, score, count, favorites, differences)
 
 
 def pair_current(pair):
@@ -101,15 +100,24 @@ def pair_current(pair):
 
 
 @st.dialog("Movie Night card", width="large")
-def preview_compatibility(names, score, count, favorites):
+def preview_compatibility(names, score, count, favorites, differences=()):
     pair = st.session_state.get("movie_pair")
     if not pair or pair["names"] != names or not pair_current(pair):
         return
     controls, preview = st.columns([3, 2])
     with controls:
-        shape = st.segmented_control("Format", ["Story", "Square"], default="Story", required=True)
+        shape = st.segmented_control("Format", list(FORMATS), default="Story", required=True)
         handles = names if st.checkbox("Show usernames", key="card_names_" + "-".join(names)) else ()
-        png = compatibility_card(handles, score, count, favorites, story=shape == "Story", palette=selected_palette())
+        titles = st.checkbox("Show film titles", True)
+        ratings = st.checkbox("Show ratings", True)
+        split = max([*differences, *favorites], key=lambda r: abs(r[1]-r[2]), default=None)
+        if split and split[1] == split[2]:
+            split = None
+        options = [row for row in favorites if row != split]
+        selected = st.multiselect("Shared favorites", options, default=options[:3], max_selections=3,
+                                  format_func=lambda row: row[0]) if options else []
+        png = compatibility_card(handles, score, count, selected, story=shape == "Story", palette=selected_palette(),
+                                 portrait=shape == "Portrait", split=split, titles=titles, ratings=ratings)
         st.download_button("Download PNG", png, file_name="movie-night.png", mime="image/png", on_click="ignore")
     preview.image(png, width="stretch")
 
@@ -345,9 +353,6 @@ def render_pairing(api_key, loaded_username=None):
         render_movie_batches(picks, None, api_key, f"pair-{context}", region=region, display=display, variety=variety, shortlist=shortlist)
 
     shared_films = shared_unwatched(profiles)
-    if st.button("Create Group Wrapped", icon=":material/share:"):
-        share_highlights(f"Group Wrapped · {len(names)} viewers", group_highlights(profiles, len(shared_films)),
-                         "group-wrapped.png", check_access=lambda: pair_current(pair))
     if shared_films:
         st.subheader(f"Shared watchlist · {len(shared_films)} unwatched", anchor=False)
         if api_key:

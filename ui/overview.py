@@ -15,7 +15,7 @@ from ui.film_wrapped import render_film_wrapped
 from ui.library import library_state, load_details
 from ui.match_review import review_matches
 from ui.saved_profile_ui import require_current_profile, show_changes
-from ui.presentation import share_highlights
+from ui.wrapped_story import editor, share_button
 from ui.viewing_milestones import render_challenges, render_viewing_milestones
 
 
@@ -92,25 +92,21 @@ def render_diary(df, year):
         st.info("Log a viewing with a date on Letterboxd and upload a new export to see it here.")
 
 
-def render_achievements(df, films, minutes, year, full_diary, years):
+def render_achievements(df, films, minutes, year, full_diary, years, handle=None):
     if films.empty:
         st.info("Watch a film to start tracking achievements.")
     else:
         with st.container(horizontal=True, vertical_alignment="center"):
             st.subheader("Milestones", anchor=False, width="stretch")
             share = st.container(width="content")
-        milestones = render_viewing_milestones(df, films, minutes, year)
+        render_viewing_milestones(df, films, minutes)
         st.subheader(f"Personal records · {year}", anchor=False)
         render_movie_records(films, df)
-        if years:
-            challenges = render_challenges(full_diary, year, years)
-            with share.popover("Share achievements"):
-                if st.button("Milestones"):
-                    share_highlights(*milestones)
-                if st.button("Annual challenges"):
-                    share_highlights(*challenges)
-        elif share.button("Share achievements"):
-            share_highlights(*milestones)
+        selected = render_challenges(full_diary, year, years) if years else None
+        with share:
+            if share_button("Share achievements"):
+                editor("Achievements", st.session_state.get("diary_metadata", {}).get("films", films), handle,
+                       diary=full_diary, period=year, year=selected)
 
 
 def render_overview(page, df, profile, matches, context, api_key, source, handle, store, saved, accent):
@@ -199,7 +195,7 @@ def render_overview(page, df, profile, matches, context, api_key, source, handle
             dashboard_gems(films, context, year, api_key)
 
     else:
-        render_achievements(df, films, minutes, year, full_diary, years)
+        render_achievements(df, films, minutes, year, full_diary, years, handle)
 
 
 _gem_marker = st.components.v2.component(

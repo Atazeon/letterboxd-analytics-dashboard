@@ -1,6 +1,5 @@
 import json
 from datetime import date
-from functools import partial
 from html import escape
 
 import pandas as pd
@@ -10,13 +9,13 @@ from core.movie_metadata import CANDIDATE_FIELDS, MetadataError, parallel_lookup
 from core.diary_data import rating_minimum
 from core.recommendations import discovery_eligible, predict_rating, recommend, watched_index, watched_movie
 from ui.movie_search import filmography, movie_label
-from ui.presentation import (draw_line, film_url, loading_films, png_bytes, poster_grid, poster_limit,
-                             poster_tile, selected_palette, story_canvas, summary_cards)
+from ui.presentation import (film_url, loading_films, poster_grid, poster_limit,
+                             poster_tile, summary_cards)
 from ui.recommendation_feedback import read_feedback
 from ui.recommendation_ui import pool_cache, prediction_history
 from ui.saved_profile_ui import require_current_profile
 from ui.world_cinema import cached_rankings, rankings, rated_tile
-from ui.wrapped_story import optional_handle, poster
+from ui.wrapped_story import editor, share_button
 
 
 SORTS = {"Most watched": "Films", "Highest rated": "Average", "Most favorites": "Favorites"}
@@ -236,48 +235,6 @@ def discoveries(stats, role, profile, api_key, dismissed):
     return picks
 
 
-def people_png(role, order, rows, handle, palette):
-    image, draw = story_canvas(palette)
-    line = partial(draw_line, draw)
-    line(75, 330, f"My top {role.lower()}", 88, 930, "#eef3f7")
-    line(80, 425, order, 40, 520, palette.accent)
-    if handle:
-        line(1000, 425, handle, 33, 390, "#eef3f7", "rm")
-    for i, (row, photo, favorite) in enumerate(rows):
-        y = 495 + i * 240
-        draw.rounded_rectangle((75, y, 1005, y + 222), 22, fill=palette.panel)
-        art = poster(photo) if photo else None
-        if art:
-            image.paste(art.resize((128, 192)), (92, y + 15))
-        else:
-            line(156, y + 111, row.Name[:1], 82, 120, palette.accent, "mm")
-        line(250, y + 54, f"{i + 1}. {row.Name}", 45, 580, "#eef3f7")
-        score = f"   {row.Average:.2f} / 5" if row.Rated else ""
-        volume = f"{row.Films} {'film' if row.Films == 1 else 'films'}"
-        liked = f"{row.Favorites} {'favorite' if row.Favorites == 1 else 'favorites'}"
-        line(250, y + 114, f"{volume}   {liked}{score}", 32, 575, palette.accent)
-        if favorite is not None:
-            line(250, y + 170, favorite.Name, 32, 570, "#b8c6d4")
-            art = poster(favorite.Poster_URL) if pd.notna(favorite.Poster_URL) else None
-            if art:
-                image.paste(art.resize((128, 192)), (860, y + 15))
-    return png_bytes(image)
-
-
-@st.dialog("Share People Story")
-def share_people(role, order, ranked, photos, films, username):
-    require_current_profile()
-    handle = optional_handle(username, f"people_username_{username}")
-    rows = []
-    for row in ranked.head(5).itertuples():
-        subset = person_films(films, role, row.Index)
-        favorites = subset[subset.Rating >= 4].sort_values("Rating", ascending=False)
-        rows.append((row, photos.get(row.Index), None if favorites.empty else favorites.iloc[0]))
-    png = people_png(role, order, rows, handle, selected_palette())
-    st.image(png, width=340)
-    st.download_button("Download PNG", png, file_name=f"{role.lower()}.png", mime="image/png", on_click="ignore")
-
-
 @st.fragment
 def render_people(films, profile, api_key, role, context="", handle=None, feedback_key=None):
     require_current_profile()
@@ -329,5 +286,5 @@ def render_people(films, profile, api_key, role, context="", handle=None, feedba
         for col, (identifier, (name, reason)) in zip(st.columns(len(picks)), picks.items()):
             col.button(f"**{name}**  \n{reason}", key=f"suggest_{identifier}", width="stretch",
                        on_click=st.session_state.update, args=({picker: identifier},))
-    if not ranked.empty and st.button("Share People Story", width="stretch"):
-        share_people(role, order + (" · Favorites only" if favorites else ""), ranked, photos, films, handle)
+    if not ranked.empty and share_button("Share People Story"):
+        editor("People", films, handle, role=role, order=order, favorites=favorites, api_key=api_key)

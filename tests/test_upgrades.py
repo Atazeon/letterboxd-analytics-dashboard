@@ -56,6 +56,12 @@ class UpgradeTests(TestCase):
         self.assertEqual(anonymous.crop((0, 0, 1080, 410)).tobytes(), named.crop((0, 0, 1080, 410)).tobytes())
         self.assertNotEqual(anonymous.tobytes(), named.tobytes())
 
+    def test_portrait_compatibility_with_split(self):
+        png = compatibility_card(("sam", "alex"), 70, 12, [("Film", 5, 4)], portrait=True, split=("Other", 2, 5))
+        with Image.open(BytesIO(png)) as image:
+            self.assertEqual(image.size, (1080, 1350))
+            image.verify()
+
     def test_unwatched_picker(self):
         films = [movie(i, title) for i, title in enumerate(["Watched", "Hidden", "Sequel", "Previous", "New", "Filtered"])]
         films[2]["belongs_to_collection"] = {"id": 1}

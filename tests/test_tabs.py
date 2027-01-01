@@ -15,8 +15,9 @@ class NavigationTests(TestCase):
         self.enterContext(patch.dict("os.environ", {"TMDB_API_KEY": "", "PROFILE_DATABASE_URL": ""}))
         app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "dashboard.py"), default_timeout=15).run()
         next(b for b in app.button if b.label == "Try Atazeon’s example").click().run()
+        self.enterContext(patch("ui.wrapped_story.poster", return_value=None))
         routes = {b.key: b.label for b in app.sidebar.button if (b.key or "").startswith("nav_")}
-        self.assertEqual(len(routes), 15)
+        self.assertEqual(len(routes), 16)
         for key, page in routes.items():
             with self.subTest(page=page):
                 app.button(key=key).click().run()
@@ -138,7 +139,7 @@ class NavigationTests(TestCase):
             self.assertTrue(app.get("vega_lite_chart"))
             if expected > 2:
                 self.assertEqual(len(app.select_slider[0].options), expected)
-        with patch("ui.evolution.poster", return_value=None):
+        with patch("ui.wrapped_story.poster", return_value=None):
             next(b for b in app.button if b.label == "Share your evolution").click().run()
             self.assertFalse(app.exception)
             self.assertTrue(app.get("download_button"))

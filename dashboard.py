@@ -50,7 +50,7 @@ st.html(Path(__file__).parent / "ui" / "dashboard.css")
 
 
 PAGES = {
-    "Overview": {"Dashboard": "dashboard", "Achievements": "emoji_events"},
+    "Overview": {"Dashboard": "dashboard", "Achievements": "emoji_events", "Create a post": "add_photo_alternate"},
     "Your taste": {"Personality": "fingerprint", "Preferences": "tune", "Evolution": "timeline",
                    "World Cinema": "public", "People": "groups"},
     "Discover": {"Recommendations": "auto_awesome", "Film search": "search", "Cinema blind spots": "explore"},
@@ -315,7 +315,10 @@ if page == "Dashboard" and source == "saved":
 
 saved = (username, updated) if source == "saved" else None
 
-if page in PAGES["Overview"]:
+if page == "Create a post":
+    from ui.wrapped_story import gallery
+    gallery(df, profile, matches, context, api_key, handle, source == "example")
+elif page in PAGES["Overview"]:
     render_overview(page, df, profile, matches, context, api_key, source, handle, store, saved, accent)
 elif page in PAGES["Your taste"]:
     render_taste_page(page, df, profile, matches, context, api_key, feedback_key, handle)

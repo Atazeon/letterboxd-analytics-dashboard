@@ -10,7 +10,7 @@ import streamlit as st
 
 from ui.saved_profile_ui import require_current_profile
 
-from ui.wrapped_story import personality_preview
+from ui.wrapped_story import editor, share_button
 from ui.world_cinema import rated_tile
 from ui.presentation import loading_films, film_url, poster_grid, poster_html, poster_tile, summary_cards
 from core.diary_data import rating_minimum
@@ -852,8 +852,8 @@ def render_cinema_personality(films, username, groups=None):
             cards.append(f'<section>{record_poster(row._asdict())}<article><small>{label}</small><strong>{title}</strong>'
                          f'<b>{row.Rating:g} ★</b><p>{escape(reason)}</p></article></section>')
         st.html(f'<div class="taste-exceptions">{"".join(cards)}</div>')
-    if st.button("Share cinema personality", width="stretch"):
-        personality_preview(identity, secondary, axes, picks, patterns[:3], username)
+    if share_button("Share cinema personality"):
+        editor("Cinema Personality", films, username)
 
 
 def load_favorites(rated, context, api_key, films):

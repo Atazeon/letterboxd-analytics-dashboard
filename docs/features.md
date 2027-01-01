@@ -11,13 +11,13 @@
 
 Saved profiles reopen on the last page you visited in this browser. **Share page** links to a public profile and page without including your filters or Movie Night group. **Manage profile** shows film matches and missing details after the dashboard loads.
 
-**Achievements → Personal records** shows earlier bests on each card when diary dates are available. Annual challenges award up to 24 medals each year. Each card shows the film that earned your highest tier and the next target. Countries and directors count as new if they haven’t appeared in earlier diary years. The genre challenge counts films outside your most watched genre from earlier years, or distinct genres in your first year. Decades, original languages and unique films round out the six challenges. Rewatches within a year count once. Select **Share achievements → Annual challenges** to download a PNG in your chosen colors.
+**Achievements → Personal records** shows earlier bests on each card when diary dates are available. Annual challenges award up to 24 medals each year. Each card shows the film that earned your highest tier and the next target. Countries and directors count as new if they haven’t appeared in earlier diary years. The genre challenge counts films outside your most watched genre from earlier years, or distinct genres in your first year. Decades, original languages and unique films round out the six challenges. Rewatches within a year count once. Select **Share achievements** to download a PNG in your chosen colors.
 
 **Evolution → Custom dates** compares two inclusive date ranges. Rating spread measures the standard deviation of ratings.
 
 | Sidebar section | What you’ll find |
 | --- | --- |
-| **Overview** | **Dashboard** shows your watching habits, favorites, most-watched films and Film Wrapped. Open **Achievements** for milestones, records and challenges. |
+| **Overview** | **Dashboard** shows your watching habits, favorites, most-watched films and Film Wrapped. Open **Achievements** for milestones, records and challenges. **Create a post** opens the template gallery. |
 | **Your taste** | **Personality** shows your strongest personality matches, viewing traits, signature films, interactive themes and films that break your usual patterns. **Preferences** covers genres, decades, runtime and original languages. Choose [World Cinema](#world-cinema) for countries or **People** for directors and actors. **Evolution** compares dated viewing periods, highlights changes in genre ratings and shows viewing eras and rewatch history. |
 | **Discover** | Get **Recommendations**, look up films and people in **Film search**, or explore **Cinema blind spots**. |
 | **Your library** | Rank your **Watchlist**, track **List progress** or see what’s next in **Franchises**. |
@@ -33,9 +33,17 @@ Choose **All time** for your full library or select a year for dated diary entri
 
 Open **Achievements** for **Milestones**, **Records** and **Challenges**. The annual challenge tracker counts new production countries, release decades and films outside your most watched genre from earlier years. If there’s no earlier genre history, the goal is to explore ten genres. Progress uses distinct films logged in the selected year, or the latest diary year under **All time**.
 
-Download square PNGs from **Share achievements**, **Share cinema personality** and **Share People Story**. These use the dashboard colors and reflect the selected period or ranking filters.
+### Create a post
 
-For a shareable recap, choose a period under **Film Wrapped** and select **Create a Story**. Its dates are independent of the Overview filter. Choose **Colors** in the sidebar to change the dashboard, Film Wrapped and Movie Night cards. This browser remembers your choice across visits and profiles.
+Open **Overview → Create a post** to browse layouts. Pick a template to see your own films and adjust the selection. The preview and downloaded PNG use the same colors and layout. Usernames are off by default. You can hide titles or ratings independently. Text printed on the poster artwork stays visible.
+
+Choose **Story** (1080 × 1920), **Portrait** (1080 × 1350) or **Square** (1080 × 1080). For collections over 20 films, select the image number and download each page separately.
+
+- **Film Wrapped** covers a year. For custom dates, use **Dashboard → Film Wrapped → Share Film Wrapped**. **My Month in Film** groups the films you logged in a month.
+- **My Top 10** numbers films in selection order. **Five-star Collection** and **Rewatch Collection** use your ratings and repeat viewings. **My Hot Takes** compares your scores with TMDB on a five-star scale.
+- **Film Starter Pack** features up to six films. **Cinema Personality** uses your signature films and strongest traits. **World Cinema** highlights production countries on a map. **People** pairs directors or actors with films you choose.
+- **Then vs. Now** compares two months. Use **Share your evolution** to compare other periods. **Achievements** lets you pick an earned milestone or annual challenge medal.
+- **Compatibility** uses the pair loaded in Movie Night. If you haven't selected two profiles, open Compatibility and load them first.
 
 ### World cinema
 
@@ -43,7 +51,7 @@ For a shareable recap, choose a period under **Film Wrapped** and select **Creat
 
 Open **Your taste → World Cinema** and select a production country on the map, in search or in the rankings. The spotlight shows distinct films, average rating, favorites (4 stars or higher), directors and top-rated films. Switch map shading between films watched, highest ratings (five ratings, or three if no country qualifies) and unexplored countries. Missing credits can make a country appear unexplored.
 
-**Share World Cinema** creates a 1080 × 1920 PNG with your colors, explored countries, highest-rated countries (most watched if none qualify), up to three posters and an optional username.
+**Share World Cinema** shows your map and up to four films.
 
 **Where to explore next** suggests places tied to your favorite genres, countries with five or fewer films and a high average, and new countries from a curated shortlist. Select a suggestion or **Surprise me with a new country** to search for films.
 
@@ -139,11 +147,9 @@ The operator will ask you to place a temporary public code in your Letterboxd bi
 
 **Recent groups** remembers up to four groups in this browser and checks profile access again when you reopen one. **Closest agreement** highlights the smallest gap between group predictions, favoring the higher minimum rating in a tie. It requires a prediction for everyone and stays hidden in blind mode.
 
-After loading two or more profiles in **Find a film**, choose **Create Group Wrapped** for a downloadable graphic in your selected colors. It summarizes shared viewing and ratings without including usernames.
-
 1. Each person needs a public saved profile.
 2. Enter your username or select **Use my loaded profile**. In **Compatibility**, enter one friend’s username. In **Find a film**, enter one or more friends’ usernames separated by commas. Select **Load profiles**.
-3. Choose **Compatibility** for shared favorites, rating differences and genre comparisons. Select **Create compatibility card** to preview a Story (1080 × 1920) or square PNG. Usernames are hidden unless you select **Show usernames**. The download matches the preview.
+3. Choose **Compatibility** for shared favorites, rating differences and genre comparisons. Select **Create compatibility card** to preview a Story, portrait or square PNG. Usernames are hidden unless you select **Show usernames**. The download matches the preview.
 4. Open **Find a film** to review the shared watchlist, adjust filters and select **Find movie-night picks**. The shared watchlist shows up to five posters, followed by a table of the remaining titles. Groups go straight to this view. Scores and compatibility cards are for pairs only.
 
 Compatibility labels reflect shared sample size. Fewer than 10 shared ratings give an early estimate, 10–24 a limited sample, 25–49 moderate confidence and 50 or more stronger confidence. These are descriptive labels. Select **Show all** to expand the five featured genres.
@@ -158,7 +164,7 @@ ZIP uploads stay in the current session unless you choose to save a profile. Sav
 
 In **Evolution**, choose month, quarter or year and move the slider handles to compare two periods. Only dated viewings count. Select a rating point to see that period’s top films. The timeline uses periods with three or more ratings. When fewer than two periods qualify, it shows an early trend with all rated periods and skips the high and low labels. Genre changes require three distinct rated films in each period and a difference of at least 0.25 stars. The rating distribution uses each period’s share of rated viewings. The TMDB gap is the average absolute difference on a five-star scale.
 
-Viewing eras use quarters with at least five films with genre data. A genre or theme must appear in at least four films and 40% of the quarter, at least 20 percentage points above the rest of your history. Consecutive quarters with the same pattern merge. The latest three qualifying eras appear alongside the largest changes between first and last dated ratings. **Share your evolution** creates a Story for the selected comparison with optional username and the current theme.
+Viewing eras use quarters with at least five films with genre data. A genre or theme must appear in at least four films and 40% of the quarter, at least 20 percentage points above the rest of your history. Consecutive quarters with the same pattern merge. The latest three qualifying eras appear alongside the largest changes between first and last dated ratings. **Share your evolution** opens Then vs. Now for the selected comparison with optional username and the current theme.
 
 **Personality** shows your biggest rating differences from TMDB and recurring differences by genre, release decade and director. **Hidden gems** follows the year filter on Dashboard and can be hidden under **Customize dashboard**. Hidden gems uses balanced desktop rows of five to seven posters. Rating differences shows up to five films on desktop. Both show up to six films on screens up to 760 pixels wide. **Hidden gems** includes favorites released at least six months ago with 25–999 TMDB votes and a TMDB popularity score below 10. Films on either of TMDB’s daily and weekly top 20 trending lists are excluded.
 
@@ -174,7 +180,7 @@ Film matching checks the title, original title and alternate names within one ye
 
 **Essential 100** tracks a fixed editorial list in `data/essentials.csv`. Only watched films count toward completion. Hidden picks and titles already featured on the page stay out of the remaining poster grid.
 
-**Share cinema personality** exports a square card with your theme colors, personality matches, three strongest traits, favorite themes, up to five signature posters and optional username.
+**Share cinema personality** opens your personality post with up to six films.
 
 Select a colored day in the **Viewing calendar** heatmap to see your films and ratings. More intense colors mean more viewings. **Biggest rating differences with TMDB** shows your rating, the TMDB average on a five-star scale and the difference below each poster. A positive gap means you rated the film higher.
 

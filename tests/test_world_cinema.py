@@ -30,7 +30,7 @@ class WorldTests(TestCase):
         from PIL import Image
         from streamlit.testing.v1 import AppTest
         from ui.presentation import DEFAULT_PALETTE
-        from ui.world_cinema import world_png
+        from ui.wrapped_story import Tile, post_png
 
         def render():
             import pandas as pd
@@ -53,12 +53,13 @@ class WorldTests(TestCase):
             self.assertFalse(app.exception)
             self.assertEqual(search.call_args.kwargs["country"], "KR")
         next(b for b in app.button if b.label == "Share World Cinema").click().run()
-        app.checkbox(key="world_username_tester").check().run()
+        app.checkbox(key="World Cinema_username_tester").check().run()
         self.assertFalse(app.exception)
         self.assertTrue(app.get("download_button"))
         films = pd.DataFrame({"Name": ["One"], "Poster_URL": ["mock"], "Countries": ["JP"], "Rating": [5]})
-        with patch("ui.world_cinema.poster", return_value=Image.new("RGB", (262, 393), "red")):
-            png = world_png(rankings(films, "Countries"), films, "@test", DEFAULT_PALETTE)
+        with patch("ui.wrapped_story.poster", return_value=Image.new("RGB", (262, 393), "red")):
+            png = post_png("World Cinema", "", [Tile("One", "mock")], "@test", DEFAULT_PALETTE, 1920,
+                           countries=rankings(films, "Countries"))
         image = Image.open(BytesIO(png))
         self.assertEqual(image.size, (1080, 1920))
         self.assertEqual(image.getpixel((540, 1450)), (255, 0, 0))

@@ -1,5 +1,4 @@
 import json
-from functools import partial
 from html import escape
 from random import choice
 
@@ -7,8 +6,8 @@ import pandas as pd
 import pycountry
 import streamlit as st
 
-from ui.saved_profile_ui import require_current_profile
-from ui.wrapped_story import optional_handle, poster
+from ui.wrapped_story import editor, share_button
+from PIL import Image, ImageDraw
 
 from core.app_settings import DATA_DIR
 from core.movie_metadata import (
@@ -18,9 +17,6 @@ from core.movie_metadata import (
 from core.diary_data import rating_minimum
 from core.recommendations import recommend
 from ui.presentation import (
-    draw_line,
-    png_bytes,
-    story_canvas,
     poster_grid,
     poster_limit,
     poster_tile,
@@ -141,13 +137,9 @@ def country_map(stats, palette, picker):
     }, width="stretch", key=key, on_select=map_click, selection_mode="place")
 
 
-def world_png(countries, films, handle, palette):
-    image, draw = story_canvas(palette)
-    line = partial(draw_line, draw)
-    line(75, 330, "World Cinema", 104, 930, "#eef3f7")
-    line(80, 435, f"{len(countries)} countries explored", 46, 650, palette.accent)
-    if handle:
-        line(1000, 435, handle, 34, 285, "#eef3f7", "rm")
+def draw_map(countries, palette):
+    image = Image.new("RGB", (1080, 540), palette.background)
+    draw = ImageDraw.Draw(image)
     atlas = boundaries()
     arcs = []
     for arc in atlas["arcs"]:
@@ -158,7 +150,7 @@ def world_png(countries, films, handle, palette):
             y += dy
             lon, lat = (v * scale + offset for v, scale, offset in
                         zip((x, y), atlas["transform"]["scale"], atlas["transform"]["translate"]))
-            points.append((540 + lon * 2.8, 780 - lat * 2.8))
+            points.append((540 + lon * 2.8, 270 - lat * 2.8))
         arcs.append(points)
     for shape in atlas["objects"]["countries"]["geometries"]:
         code = MAP_COUNTRIES.get(shape["id"])
@@ -171,32 +163,7 @@ def world_png(countries, films, handle, palette):
                 points = [(x + 1008 if east and x < 100 else x - 1008 if not east and x > 980 else x, y)
                           for x, y in points]
             draw.polygon(points, fill=color, outline=palette.background)
-    ranked = countries[countries.Rated >= rating_minimum(countries)].sort_values(["Average", "Rated"], ascending=False)
-    by_rating = not ranked.empty
-    line(80, 1090, "HIGHEST RATED" if by_rating else "MOST WATCHED", 32, 910, palette.accent)
-    if not by_rating:
-        ranked = countries.sort_values("Films", ascending=False)
-    for i, row in enumerate(ranked.head(3).itertuples()):
-        line(80, 1160 + i * 60, row.Name, 40, 690, "#eef3f7")
-        value = f"{row.Average:.2f} / 5" if by_rating else f"{row.Films} films"
-        line(1000, 1160 + i * 60, value, 38, 200, palette.accent, "rm")
-    for i, row in enumerate(films.itertuples()):
-        x = 540 + (2 * i - len(films) + 1) * 155
-        art = poster(row.Poster_URL)
-        if art:
-            image.paste(art.resize((216, 324)), (x - 108, 1340))
-        line(x, 1700 if art else 1510, row.Name, 27, 290, "#eef3f7", "mm")
-    return png_bytes(image)
-
-
-@st.dialog("Share World Cinema")
-def share_world(countries, films, username):
-    require_current_profile()
-    handle = optional_handle(username, f"world_username_{username}")
-    picks = films.dropna(subset=["Countries", "Poster_URL"]).sort_values("Rating", ascending=False).head(3)
-    png = world_png(countries, picks, handle, selected_palette())
-    st.image(png, width=340)
-    st.download_button("Download PNG", png, file_name="world-cinema.png", mime="image/png", on_click="ignore")
+    return image
 
 
 def world_rankings(films, countries, picker):
@@ -345,8 +312,8 @@ def render_world_cinema(films, profile, context, api_key, feedback_key, handle=N
             best = eligible.sort_values(["Average", "Rated"], ascending=False).iloc[0]
             highlights.append(f"<section>Highest rated<strong>{escape(best.Name)}</strong>{best.Average:.2f} ★ · {int(best.Rated)} rated</section>")
         st.html(summary_cards(highlights, "world-highlights"))
-        if st.button("Share World Cinema"):
-            share_world(countries, films, handle)
+        if share_button("Share World Cinema"):
+            editor("World Cinema", films, handle)
         country_map(countries, selected_palette(), picker)
     country_picker(countries, profile, context, api_key, feedback_key, films)
     if not countries.empty:
