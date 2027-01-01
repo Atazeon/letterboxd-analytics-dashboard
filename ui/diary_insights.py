@@ -695,6 +695,16 @@ def signature_films(rated, preferences, patterns):
     return picks
 
 
+def insight_card(title, headline, first, second, *, minutes=False):
+    scale = max(first[1], second[1]) if minutes else 5
+    rows = []
+    for label, value in (first, second):
+        score = f"{value:.0f} min" if minutes else f"{value:.2f} ★"
+        rows.append(f'<div><span>{escape(label)}</span><b>{score}</b></div>'
+                    f'<aside class="taste-track"><i style="width:{value / scale:.1%}"></i></aside>')
+    return f'<section><small>{escape(title)}</small><strong>{escape(headline)}</strong>{"".join(rows)}</section>'
+
+
 def personal_insights(films, rated):
     insights = []
     genres = films.assign(genre=films.Genres.astype("string").str.split(", ")).explode("genre")
@@ -704,24 +714,30 @@ def personal_insights(films, rated):
         common = stats["size"].idxmax()
         best = reliable["mean"].idxmax()
         if best != common and common in reliable.index and reliable.loc[best, "mean"] > reliable.loc[common, "mean"]:
-            insights.append(f"You watch {common} most often, but rate {best} highest at {reliable.loc[best, 'mean']:.2f} stars.")
+            insights.append(insight_card("Highest rated vs. most watched", f"{best} takes the lead",
+                                         (best, reliable.loc[best, "mean"]), (common, reliable.loc[common, "mean"])))
         rare = reliable[(reliable["size"] <= len(films) * .1) & (reliable["mean"] >= rated.Rating.mean() + .25)].drop(index=best, errors="ignore")
         if not rare.empty:
             name = rare["mean"].idxmax()
-            insights.append(f"Only {rare.loc[name, 'size']} films in your library are {name}, yet you rate them {rare.loc[name, 'mean']:.2f} stars on average.")
+            insights.append(insight_card("A less frequent favorite", f"{name} · {rare.loc[name, 'size']} films",
+                                         (name, rare.loc[name, "mean"]), ("All ratings", rated.Rating.mean())))
     lengths = rated.dropna(subset=["Runtime"])
     top = lengths[lengths.Rating >= 4]
     other = lengths[lengths.Rating < 4]
     if min(len(top), len(other)) >= 5:
-        diff = top.Runtime.mean() - other.Runtime.mean()
+        diff = round(top.Runtime.mean()) - round(other.Runtime.mean())
         if abs(diff) >= 5:
-            insights.append(f"Films you rate at least 4 stars average {abs(diff):.0f} minutes {'longer' if diff > 0 else 'shorter'} than your lower-rated films.")
+            difference = f"{abs(diff):.0f} minutes {'longer' if diff > 0 else 'shorter'}"
+            insights.append(insight_card("Average runtime", f"Favorites run {difference}",
+                                         ("4 stars and up", top.Runtime.mean()), ("Below 4 stars", other.Runtime.mean()),
+                                         minutes=True))
     periods = genres.groupby(["genre", genres.Year // 10]).Rating.agg(["count", "mean"])
     strong = periods[(periods["count"] >= 5) & (periods["mean"] >= rated.Rating.mean() + .25)]
     if not strong.empty:
         name, decade = strong["mean"].idxmax()
         row = strong.loc[(name, decade)]
-        insights.append(f"You gave {int(row['count'])} {name} films from the {int(decade)}0s an average of {row['mean']:.2f} stars.")
+        insights.append(insight_card("Standout decade", f"{name} in the {int(decade)}0s",
+                                     (f"{int(row['count'])} rated films", row["mean"]), ("All ratings", rated.Rating.mean())))
     return insights[:3]
 
 
@@ -753,14 +769,16 @@ def render_cinema_personality(films, username, groups=None):
         st.html(poster_grid([rated_tile(row, reason) for row, reason in picks], ranked=True))
     if insights:
         st.subheader("What makes your taste unique", anchor=False)
-        st.html(summary_cards([f"<section>{escape(text)}</section>" for text in insights]))
+        st.html(summary_cards(insights, "taste-insights"))
     if patterns:
         st.subheader("Your favorite themes", anchor=False)
         cards = []
         for theme, average, count, examples in patterns:
-            tiles = poster_grid([rated_tile(row) for row in examples])
-            cards.append(f'<section><strong>{escape(theme)}</strong>'
-                         f'<b>{average:.2f} ★</b> · {average - rated.Rating.mean():+.2f} vs your average · {count} watched{tiles}</section>')
+            gap = round(average, 2) - round(rated.Rating.mean(), 2)
+            comparison = f"{gap:.2f} above your average" if gap >= .005 else "At your average"
+            tiles = "".join(rated_tile(row) for row in examples)
+            cards.append(f'<section><header><strong>{escape(theme)}</strong><b>{average:.2f} ★</b></header>'
+                         f'<small>{count} watched · {comparison}</small>{tiles}</section>')
         st.html(f'<div class="theme-cards">{"".join(cards)}</div>')
     if st.button("Share cinema personality", width="stretch"):
         personality_preview(identity, secondary, axes, picks, patterns, username)

@@ -572,8 +572,37 @@
     border-radius: 50%;
     background: var(--accent);
 }
-.theme-cards strong { display: block; color: var(--accent); }
-.theme-cards .poster-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); margin: .75rem auto 0; max-width: 20rem; }
+.taste-insights small, .theme-cards small { color: var(--muted); font-size: .88rem; }
+.taste-insights section { display: flex; flex-direction: column; }
+.taste-summary.taste-insights strong { margin: .25rem 0 auto; padding-bottom: .65rem; }
+.taste-insights section div { align-items: baseline; font-size: .92rem; }
+.taste-insights b, .theme-cards b { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.taste-insights .taste-track { background: var(--line); border-radius: 1rem; overflow: hidden; height: .32rem; margin: .2rem 0 .55rem; }
+.taste-insights .taste-track i { display: block; height: 100%; background: var(--accent); }
+.taste-insights .taste-track:last-child { margin-bottom: 0; }
+.taste-insights .taste-track:last-child i { background: var(--muted); }
+.taste-insights div:last-of-type b { color: var(--muted); }
+.theme-cards section { display: grid; grid-row: span 4; grid-template-rows: subgrid; row-gap: .6rem; }
+.theme-cards header { display: flex; align-items: baseline; justify-content: space-between; gap: .6rem; }
+.theme-cards strong { color: var(--accent); }
+.theme-cards b { color: var(--stars); }
+.theme-cards .rewatch-details {
+    display: grid;
+    grid-template-columns: 3.25rem minmax(0, 1fr) auto;
+    gap: .75rem;
+    align-items: center;
+    text-align: left;
+    padding-top: .6rem;
+    border-top: 1px solid var(--line);
+}
+.theme-cards img, .theme-cards .rewatch-poster-placeholder {
+    display: block;
+    width: 100%;
+    aspect-ratio: 2/3;
+    object-fit: cover;
+    border-radius: .35rem;
+}
+.theme-cards .rewatch-poster-placeholder { font-size: .68rem; }
 
 .world-highlights section { color: var(--muted); font-size: .9rem; }
 .world-highlights strong {
@@ -602,10 +631,7 @@
 .poster-link img { display: block; }
 .poster-link:is(:hover, :focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-.taste-favorites section { color: var(--muted); }
-.taste-favorites section > strong { margin: .25rem 0; color: #eef3f7; }
-.taste-summary.taste-favorites b, .theme-cards b { color: var(--stars); }
-.theme-cards .poster-grid { width: 100%; }
+
 
 .preference-bars {
     max-height: 20rem;
