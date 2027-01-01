@@ -165,7 +165,7 @@ def render_favorites(films):
         st.info("Films you rate five stars will appear here.")
     else:
         cards = [poster_card(row.Name, row.Year, row.Poster_URL, link=row.Film_URL) for row in favorites.itertuples()]
-        st.html(poster_grid(cards))
+        st.html(poster_grid(cards, compact=len(cards) > 10))
 
 
 def render_most_watched(diary):
@@ -180,7 +180,7 @@ def render_most_watched(diary):
         if len(entries) == most:
             poster = next(iter(entries["Poster_URL"].dropna()), None)
             cards.append(poster_card(entries["Name"].iloc[0], year, poster, entries, entries["Film_URL"].iloc[0]))
-    st.html(poster_grid(cards))
+    st.html(poster_grid(cards, compact=len(cards) > 10))
 
 
 def movie_records(films, diary):
