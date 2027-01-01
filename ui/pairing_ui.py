@@ -37,6 +37,7 @@ from ui.recommendation_ui import (
     pool_cache,
     progress_reporter,
     render_movie_batches,
+    streaming_blocked,
 )
 from ui.saved_profile_ui import profile_store, render_profile_summary
 
@@ -271,6 +272,7 @@ def render_pairing(api_key, loaded_username=None):
             render_genres(profiles, names, api_key, pair.setdefault("genres", {}))
             return
     elif comparing:
+        st.info("Compatibility compares two people. Load two usernames above or return to Find a film for group picks.")
         return
     else:
         st.caption(f"{len(names)} viewers · " + " · ".join(names))
@@ -279,6 +281,8 @@ def render_pairing(api_key, loaded_username=None):
     with st.container(border=True, key=f"pair_options_{context}"):
         filters, options = discovery_filters(context, api_key, group=True)
         rating, mood, region, services, include_free = filters
+        if streaming_blocked(services):
+            return
         _, rewatch, excluded, display = options
         settings = (excluded, rating, mood, rewatch, region, services, include_free)
         cache = pool_cache(pair, "cache")

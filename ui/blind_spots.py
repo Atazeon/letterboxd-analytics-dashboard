@@ -2,6 +2,7 @@ import csv
 from collections import Counter
 from datetime import date
 from html import escape
+from time import monotonic
 
 import streamlit as st
 
@@ -63,19 +64,13 @@ def searches(genres, decades, turn):
 def blind_spots(get, seen, genres, decades, turn):
     rows = list(searches(genres, decades, turn))
 
-    def lookup(path, **params):
-        try:
-            return get(path, **params)
-        except MetadataError:
-            return {}
-
     def candidates(params):
-        first = lookup("discover/movie", page=1, **params)
+        first = get("discover/movie", page=1, **params)
         pages = min(500, first.get("total_pages", 1))
         stride = 8 if params.get("sort_by") == "vote_count.desc" else 2
         for step in range(min(8, pages)):
             page = (turn * stride + step) % pages + 1
-            data = first if page == 1 else lookup("discover/movie", page=page, **params)
+            data = first if page == 1 else get("discover/movie", page=page, **params)
             results = data.get("results", [])
             offset = turn * 5 % max(1, len(results))
             for m in results[offset:] + results[:offset]:
@@ -85,7 +80,7 @@ def blind_spots(get, seen, genres, decades, turn):
                 yield m["id"]
 
     def details(mid):
-        return lookup(f"movie/{mid}", append_to_response=CANDIDATE_FIELDS)
+        return get(f"movie/{mid}", append_to_response=CANDIDATE_FIELDS)
 
     pools = [candidates(params) for _, _, params in rows]
     picks = [[] for row in rows]
@@ -106,8 +101,17 @@ def blind_spots(get, seen, genres, decades, turn):
                 continue
             if movie.get("belongs_to_collection") or (movie.get("runtime") or 0) < 60:
                 continue
-            batch[movie["id"]].append(movie)
+            selected = batch[movie["id"]]
+            directors = director_names(movie)
+            if any(directors.keys() & director_names(previous).keys() for previous in selected):
+                continue
+            selected.append(movie)
     return [(title, subtitle, movies) for (title, subtitle, _), movies in zip(rows, picks) if movies]
+
+
+def director_names(movie):
+    return {p.get("id") or p["name"]: p["name"] for p in movie.get("credits", {}).get("crew", [])
+            if p.get("job") == "Director" and p.get("name")}
 
 
 def show_blind_spots(films, profile, api_key, feedback_key):
@@ -125,11 +129,29 @@ def show_blind_spots(films, profile, api_key, feedback_key):
     key = f"blind_turn_{feedback_key}"
     if st.button("Refresh picks", icon=":material/refresh:"):
         st.session_state[key] = st.session_state.get(key, 0) + 1
-    with loading_films("Finding films outside your usual picks…"):
-        rows = blind_spots(lambda path, **kw: tmdb_get(path, api_key, **kw), seen | dismissed,
-                           genres, decades, st.session_state.get(key, 0))
-    if not rows:
-        st.info("No new picks available right now. Try refreshing.")
+    turn = st.session_state.get(key, 0)
+    blocked = seen | dismissed
+    signature = (feedback_key, turn, blocked, genres, decades, date.today())
+    previous, expires, rows = st.session_state.get("blind_results", (None, 0, []))
+    failed = False
+    if signature != previous or monotonic() >= expires:
+        def lookup(path, **params):
+            nonlocal failed
+            try:
+                return tmdb_get(path, api_key, **params)
+            except MetadataError:
+                failed = True
+                return {}
+
+        with loading_films("Finding films outside your usual picks…"):
+            rows = blind_spots(lookup, blocked, genres, decades, turn)
+        if failed:
+            st.warning("Some film details couldn’t load. Try refreshing." if rows else
+                       "Film suggestions are temporarily unavailable. Try refreshing.")
+        else:
+            st.session_state["blind_results"] = signature, monotonic() + 3600, rows
+    if not rows and not failed:
+        st.info("No unseen films matched this selection. Refresh for other picks.")
     shown = set()
     for title, subtitle, movies in rows:
         st.subheader(title, anchor=False)
@@ -137,7 +159,7 @@ def show_blind_spots(films, profile, api_key, feedback_key):
         tiles = []
         for m in movies:
             shown.add(m["id"])
-            directors = ", ".join(p["name"] for p in m["credits"]["crew"] if p["job"] == "Director")
+            directors = ", ".join(director_names(m).values())
             details = f'<div class="poster-stats"><b>TMDB {m["vote_average"]:.1f}/10</b>{escape(directors)}</div>'
             tiles.append(poster_tile(movie_label(m), m.get("poster_path"), details, film_url(m["id"])))
         st.html(poster_grid(tiles))

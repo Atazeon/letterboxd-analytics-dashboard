@@ -56,6 +56,7 @@ class DiscoveryTests(TestCase):
 
         rows = blind_spots(get, {1, 2}, Counter(Drama=1), Counter(), 0)
         self.assertEqual(len(rows), 4)
+        self.assertTrue(all(len(picks) == 1 for _, _, picks in rows))
         ids = [m["id"] for _, _, picks in rows for m in picks]
         self.assertEqual(len(ids), len(set(ids)))
         self.assertFalse(set(ids) & {1, 2, 3, 4})
@@ -71,7 +72,7 @@ class DiscoveryTests(TestCase):
                 mid = kw["page"] + 100
                 return {"results": [movie(mid, str(mid))], "total_pages": 20}
             mid = int(path.split("/")[1])
-            return movie(mid, str(mid))
+            return movie(mid, str(mid), director=mid)
 
         def popular(turn):
             rows = blind_spots(get, {101, 102, 103}, Counter(), Counter(), turn)
@@ -94,12 +95,74 @@ class DiscoveryTests(TestCase):
         ):
             app = AppTest.from_function(render).run(timeout=10)
             self.assertFalse(app.exception)
+            self.assertTrue(app.warning)
+            self.assertFalse(app.info)
             app.button[0].click().run(timeout=10)
             app.toggle[0].set_value(True).run(timeout=10)
             self.assertFalse(app.exception)
             html = "".join(h.value for h in app.get("html"))
             self.assertIn("1 / 100", html)
             self.assertEqual(html.count("letterboxd.com/tmdb/"), 98)
+
+    def test_blind_spot_cache_follows_profile_and_refresh(self):
+        def render():
+            import pandas as pd
+            import streamlit as st
+            from ui.blind_spots import show_blind_spots
+            films = pd.DataFrame([dict(TMDB_ID=5, Year=2000, Genres="Drama", Countries="US")])
+            show_blind_spots(films, {"watched": []}, "key", st.radio("Profile", ["a", "b"]))
+
+        with patch("ui.blind_spots.blind_spots", return_value=[]) as find:
+            app = AppTest.from_function(render).run(timeout=10)
+            self.assertTrue(app.info)
+            app.toggle[0].set_value(True).run()
+            self.assertEqual(find.call_count, 1)
+            app.button[0].click().run()
+            self.assertEqual(find.call_count, 2)
+            app.radio[0].set_value("b").run()
+            self.assertFalse(app.exception)
+            self.assertEqual(find.call_count, 3)
+
+    def test_streaming_outage_keeps_selection_until_retry(self):
+        def render():
+            import streamlit as st
+            from ui.recommendation_ui import streaming_filters, streaming_blocked
+            st.session_state.setdefault("preferred_streaming", {"region": "US", "services": ["Netflix"]})
+            region, ids, free = streaming_filters("test", "region")
+            if not streaming_blocked(ids):
+                st.write(str(ids))
+
+        with patch("ui.recommendation_ui.tmdb_get", side_effect=MetadataError("offline")) as lookup, patch(
+            "ui.recommendation_ui.provider_plans", return_value={}
+        ):
+            app = AppTest.from_function(render).run(timeout=10)
+            self.assertTrue(app.warning)
+            self.assertEqual(app.multiselect[0].value, ["Netflix"])
+            lookup.side_effect = [
+                {"results": [{"iso_3166_1": "US", "english_name": "United States"}]},
+                {"results": [{"provider_name": "Netflix", "provider_id": 8}]},
+            ]
+            app.button[0].click().run()
+            self.assertFalse(app.exception)
+            self.assertFalse(app.warning)
+            self.assertEqual(app.markdown[-1].value, "[8]")
+
+    def test_more_picks_only_renders_new_cards(self):
+        def render():
+            import streamlit as st
+            from ui.recommendation_ui import render_movie_batches
+            movies = [{"id": i, "title": str(i)} for i in range(8)]
+            saved = st.session_state.setdefault("saved", {"result": {"movies": movies}})
+            render_movie_batches(saved, [], "test", "example", display=st.radio("Style", ["Show ratings", "Hide ratings"]))
+
+        with patch("ui.recommendation_ui.movie_card", return_value="<article>Film</article>") as card:
+            app = AppTest.from_function(render).run(timeout=10)
+            self.assertEqual(card.call_count, 4)
+            app.button[0].click().run()
+            self.assertFalse(app.exception)
+            self.assertEqual(card.call_count, 8)
+            app.radio[0].set_value("Hide ratings").run()
+            self.assertEqual(card.call_count, 16)
 
     def test_compare_remakes(self):
         def render():

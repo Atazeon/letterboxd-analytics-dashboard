@@ -110,16 +110,21 @@ def require_current_profile():
     st.rerun()
 
 
-def render_profile_summary(username, profile, updated, *, share=True):
+def render_profile_summary(username, profile, updated, *, share=True, dashboard=False):
     with st.container(border=True, key=f"profile_summary_{share}_{username}"):
         with st.container(horizontal=True, vertical_alignment="center"):
-            st.markdown(f"**{username}**", width="content")
+            if dashboard:
+                st.caption(f"Last updated {updated:%b %d, %Y} · {len(profile['watchlist']):,} on watchlist")
+            else:
+                st.markdown(f"**{username}**", width="content")
             if profile.get("_private"):
                 st.caption("Private")
             elif share:
                 with st.popover("Share profile"):
                     st.caption("Anyone with this link can view your saved films, ratings, diary and watchlist.")
                     st.code(f"https://letterboxdanalytics.streamlit.app/?profile={username_key(username)}", language=None, wrap_lines=True)
+        if dashboard:
+            return
         st.caption(f"Last updated {updated:%b %d, %Y}")
         if not share:
             st.write(f"{len(profile['watched']):,} watched · {len(profile['rated']):,} rated · "

@@ -133,6 +133,19 @@ class PairingTests(unittest.TestCase):
             self.assertNotIn("movie_pair", app.session_state)
             self.assertFalse(app.get("download_button"))
 
+    def test_group_switch_to_compatibility_explains_limit(self):
+        def render():
+            import streamlit as st
+            from ui.pairing_ui import render_pairing
+            st.session_state.update(page="Compatibility", diary_source=("example",),
+                                    movie_pair={"names": ("a", "b", "c"), "records": [({}, 1)] * 3})
+            render_pairing("test")
+
+        with patch("ui.pairing_ui.pair_current", return_value=True):
+            app = AppTest.from_function(render).run(timeout=10)
+            self.assertFalse(app.exception)
+            self.assertIn("two people", app.info[0].value)
+
     def test_group_input_rejects_duplicates_and_skips_pair_comparison(self):
         store = MagicMock()
         store.load.return_value = self.profiles[0], datetime.now(timezone.utc)

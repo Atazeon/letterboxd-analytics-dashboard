@@ -154,6 +154,8 @@ def streaming_filters(api_key, key):
     default_region = preferences.get(
         "region", region_from_location(st.session_state.get("export_location", ""), names),
     )
+    if default_region:
+        names.setdefault(default_region, default_region)
     st.session_state[key] = default_region if default_region in names else None
     with st.container(key=f"{key}_filters"):
         country_column, service_column = st.columns(2)
@@ -182,7 +184,10 @@ def streaming_filters(api_key, key):
         placeholder = "Select a country first"
     elif not services:
         placeholder = "Streaming services unavailable"
-    saved_names = {service_key(service_name(name)) for name in preferences.get("services", [])}
+    saved_services = preferences.get("services", [])
+    saved_names = {service_key(service_name(name)) for name in saved_services}
+    if region and not services:
+        services = {name: set() for name in saved_services}
     main, channels = service_menus(services)
     main_key = f"{key}_services"
     channels_key = f"{key}_channels"
@@ -218,7 +223,17 @@ def streaming_filters(api_key, key):
         on_change=remember_streaming,
         args=(key,),
     )
+    if any(not services[name] for name in selected):
+        return region, None, include_free
     return region, sorted({provider_id for name in selected for provider_id in services[name]}), include_free
+
+
+def streaming_blocked(services):
+    if services is not None:
+        return False
+    st.warning("Your saved streaming services couldn’t load. Retry or remove those services to continue.")
+    st.button("Retry streaming services")
+    return True
 
 
 def watch_options(movie_id, region, api_key, availability=None, title=""):
@@ -499,6 +514,8 @@ def discovery_filters(context, api_key, *, group=False, similar=False, has_watch
 
 def render_watchlist(profile, context, api_key, dismissed, diary=None, owner="example"):
     streaming = streaming_filters(api_key, "recommendation_watch_region")
+    if streaming_blocked(streaming[1]):
+        return
     random_pick_controls(profile, context, api_key, dismissed, streaming)
     render_watchlist_ranking(profile, context, api_key, streaming, diary, owner)
 
@@ -594,6 +611,8 @@ def render_recommendations(profile, context, api_key, feedback_key, dismissed, s
             context, api_key, similar=bool(similar), has_watchlist=bool(profile["watchlist"]),
         )
         age_rating, mood, region, services, include_free = filters
+        if streaming_blocked(services):
+            return
         watchlist_filter, allow_rewatches, excluded, display = options
         watchlist_only = watchlist_filter == "Watchlist only"
         exclude_watchlist = watchlist_filter == "Exclude watchlist films"
@@ -665,7 +684,7 @@ def render_movie_batches(saved, watched_films, api_key, context, feedback_key=No
                 break
             batches.append(batch)
             shown.extend(batch)
-        saved.update(batches=batches, batch_filters=filters)
+        saved.update(batches=batches, batch_filters=filters, cards={})
 
     batches = saved["batches"]
     if not batches:
@@ -685,7 +704,12 @@ def render_movie_batches(saved, watched_films, api_key, context, feedback_key=No
     def card(movie):
         return movie_card(movie, watched, api_key, region, histories=histories, display=display)
 
-    cards = dict(zip((movie["id"] for movie in shown), parallel_lookup(card, shown)))
+    if saved.get("card_view") != (display, region):
+        saved.update(card_view=(display, region), cards={})
+    cards = saved["cards"]
+    missing = [movie for movie in shown if movie["id"] not in cards]
+    if missing:
+        cards.update((movie["id"], html) for movie, html in zip(missing, parallel_lookup(card, missing)))
     for batch in batches:
         if feedback_key is None:
             st.html('<div class="movie-card-grid">' + "".join(cards[m["id"]] for m in batch) + "</div>")

@@ -60,7 +60,7 @@ PROFILE_WIDGETS = ("filter_", "pair_use_loaded_", "watchlist_filter_", "recommen
                    "result_", "search_title_", "overview_", "series_", "world_", "wrapped_period_",
                    "wrapped_dates_", "taste_", "pair_input_")
 VIEW_KEYS = ("search_kind",)
-PROFILE_RESULTS = ("shared_tastes", "people_suggestions", "world_cache", "recommendation_cache", "parsed_export", "favorite_details", "diary_metadata", "prediction_history", "watchlist_ranking",
+PROFILE_RESULTS = ("blind_results", "shared_tastes", "people_suggestions", "world_cache", "recommendation_cache", "parsed_export", "favorite_details", "diary_metadata", "prediction_history", "watchlist_ranking",
                    "movie_pair", "recommendations", "random_pick", "search_queries", "franchise_progress", "world_picks",
                    "list_source", "list_ranking", "compare_films", "similar_seed", "similar_results", "search_origin", "match_results")
 
@@ -293,7 +293,7 @@ if page == "Watchlist":
 else:
     st.title("Your cinema personality" if page == "Personality" else page, anchor=False)
 if page == "Dashboard" and source == "saved":
-    render_profile_summary(username, profile, updated)
+    render_profile_summary(username, profile, updated, dashboard=True)
 
 saved = (username, updated) if source == "saved" else None
 
