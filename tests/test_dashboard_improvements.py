@@ -5,11 +5,17 @@ import pandas as pd
 from streamlit.testing.v1 import AppTest
 
 from ui.diary_insights import movie_records
-from ui.evolution import consistent_genres, films_by_genre, genre_ratings
+from ui.evolution import rating_domain, consistent_genres, films_by_genre, genre_ratings
 from ui.recommendation_ui import closest_agreement
 
 
 class DashboardImprovements(unittest.TestCase):
+    def test_rating_timeline_zooms_without_clipping_outliers_or_flat_series(self):
+        self.assertEqual(rating_domain(pd.Series([5, 3.47, 3.84, 3.78])), [3.25, 5])
+        self.assertEqual(rating_domain(pd.Series([3.74, 3.76])), [3.5, 4])
+        self.assertEqual(rating_domain(pd.Series([5])), [4.5, 5])
+        self.assertEqual(rating_domain(pd.Series([.5, 5])), [.25, 5])
+
     def test_record_changes_ignore_ties_and_undated_films(self):
         diary = pd.DataFrame({
             "Watched Date": pd.to_datetime(["2025-01-02", "2025-01-01", "2025-01-02", None]),

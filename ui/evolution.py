@@ -2,6 +2,7 @@ from collections import Counter
 from datetime import timedelta
 from functools import partial
 from html import escape
+from math import ceil, floor
 
 import pandas as pd
 import streamlit as st
@@ -81,6 +82,12 @@ def top_films(entries):
     return diary_films(entries.dropna(subset=["Rating"])).sort_values("Rating", ascending=False)
 
 
+def rating_domain(averages):
+    low = max(0, floor((averages.min() - .1) * 4) / 4)
+    high = min(5, ceil((averages.max() + .1) * 4) / 4)
+    return [min(low, high - .5), high]
+
+
 def show_timeline(stats, groups, frequency, palette):
     st.subheader("Rating timeline", anchor=False)
     points = [{"Period": period_label(period), "Average": round(row.Average, 2) if row.Rated else None,
@@ -90,20 +97,29 @@ def show_timeline(stats, groups, frequency, palette):
     if rated.empty:
         st.caption("Rate films in your diary to see a rating timeline.")
         return
+    domain = rating_domain(rated.Average)
     eligible = rated[rated.Rated >= 3]
     peaks = []
     if eligible.Average.nunique() > 1:
         high, low = eligible.Average.idxmax(), eligible.Average.idxmin()
         peaks = [period_label(high), period_label(low)]
-        st.caption(f"Highest · {period_label(high)} · {rated.at[high, 'Average']:.2f} ★     |     "
+        st.caption(f"Periods with 3+ ratings · Highest · {period_label(high)} · {rated.at[high, 'Average']:.2f} ★     |     "
                    f"Lowest · {period_label(low)} · {rated.at[low, 'Average']:.2f} ★")
+    labels = []
+    if len(points) <= 7:
+        labels.append({
+            "transform": [{"filter": "isValid(datum.Average)"}],
+            "mark": {"type": "text", "fontWeight": "bold", "fontSize": 12,
+                     "dy": {"expr": "scale('y', datum.Average) < 24 ? 17 : -17"}},
+            "encoding": {"text": {"field": "Average", "type": "quantitative", "format": ".2f"}},
+        })
     chart = st.vega_lite_chart(spec={
-        "height": 225, "data": {"values": points},
+        "height": 270, "data": {"values": points},
         "encoding": {
             "x": {"field": "Period", "type": "ordinal", "sort": None,
                   "axis": {"title": None, "labelAngle": -35, "labelOverlap": "greedy"}},
-            "y": {"field": "Average", "type": "quantitative", "scale": {"domain": [0, 5]},
-                  "axis": {"title": None, "tickCount": 5}},
+            "y": {"field": "Average", "type": "quantitative", "scale": {"domain": domain, "zero": False, "nice": False},
+                  "axis": {"title": None, "tickCount": 6, "format": ".2~f"}},
             "tooltip": [{"field": k, "type": "nominal" if k == "Period" else "quantitative"} for k in points[0]],
         },
         "layer": [
@@ -112,7 +128,8 @@ def show_timeline(stats, groups, frequency, palette):
              "params": [{"name": "period", "select": {"type": "point", "fields": ["Period"], "toggle": False}}],
              "encoding": {"size": {"condition": {"param": "period", "empty": False, "value": 185}, "value": 85},
                           "color": {"condition": {"test": {"field": "Period", "oneOf": peaks},
-                                                  "value": palette.stars}, "value": palette.accent}}}
+                                                  "value": palette.stars}, "value": palette.accent}}},
+            *labels,
         ],
     }, width="stretch", key=f"evolution_{frequency}", on_select="rerun", selection_mode="period")
     picked = chart.selection.period
