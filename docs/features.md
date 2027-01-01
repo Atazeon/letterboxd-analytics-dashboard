@@ -11,14 +11,14 @@
 
 Saved profiles reopen on the last page you visited in this browser. **Share page** links to a public profile and page without including your filters or Movie Night group. **Manage profile** shows film matches and missing details after the dashboard loads.
 
-**Achievements → Personal records** shows earlier bests on each card when diary dates are available. Annual challenges award up to 24 medals each year. Each card shows the film that earned your highest tier and the next target. Countries and directors count as new if they haven’t appeared in earlier diary years. The genre challenge counts films outside your most watched genre from earlier years, or distinct genres in your first year. Decades, original languages and unique films round out the six challenges. Rewatches within a year count once. Select **Share challenges** to download a PNG in your chosen colors.
+**Achievements → Personal records** shows earlier bests on each card when diary dates are available. Annual challenges award up to 24 medals each year. Each card shows the film that earned your highest tier and the next target. Countries and directors count as new if they haven’t appeared in earlier diary years. The genre challenge counts films outside your most watched genre from earlier years, or distinct genres in your first year. Decades, original languages and unique films round out the six challenges. Rewatches within a year count once. Select **Share achievements → Annual challenges** to download a PNG in your chosen colors.
 
-**Evolution → Custom dates** compares two inclusive date ranges. Rating spread measures the standard deviation of ratings. Rating consistency shows how often you rate films within half a star of your median for a genre with at least five rated films.
+**Evolution → Custom dates** compares two inclusive date ranges. Rating spread measures the standard deviation of ratings.
 
 | Sidebar section | What you’ll find |
 | --- | --- |
 | **Overview** | **Dashboard** shows your watching habits, favorites, most-watched films and Film Wrapped. Open **Achievements** for milestones, records and challenges. |
-| **Your taste** | **Personality** shows your strongest personality matches, viewing traits, signature films, interactive themes, a personal summary and films that break your usual patterns. **Preferences** covers genres, decades, runtime and original languages. Choose [World Cinema](#world-cinema) for countries or **People** for directors and actors. **Evolution** compares dated viewing periods, highlights changes in genre ratings and shows viewing eras and rewatch history. |
+| **Your taste** | **Personality** shows your strongest personality matches, viewing traits, signature films, interactive themes and films that break your usual patterns. **Preferences** covers genres, decades, runtime and original languages. Choose [World Cinema](#world-cinema) for countries or **People** for directors and actors. **Evolution** compares dated viewing periods, highlights changes in genre ratings and shows viewing eras and rewatch history. |
 | **Discover** | Get **Recommendations**, look up films and people in **Film search**, or explore **Cinema blind spots**. |
 | **Your library** | Rank your **Watchlist**, track **List progress** or see what’s next in **Franchises**. |
 | **Movie Night** | Choose **Compatibility** for two profiles or **Find a film** for shared watchlists and picks for two or more people. |
@@ -33,7 +33,7 @@ Choose **All time** for your full library or select a year for dated diary entri
 
 Open **Achievements** for **Milestones**, **Records** and **Challenges**. The annual challenge tracker counts new production countries, release decades and films outside your most watched genre from earlier years. If there’s no earlier genre history, the goal is to explore ten genres. Progress uses distinct films logged in the selected year, or the latest diary year under **All time**.
 
-Download square PNGs from **Share milestones**, **Share cinema personality** and **Share director rankings**. These use the dashboard colors and reflect the selected period or ranking filters.
+Download square PNGs from **Share achievements**, **Share cinema personality** and **Share People Story**. These use the dashboard colors and reflect the selected period or ranking filters.
 
 For a shareable recap, choose a period under **Film Wrapped** and select **Create a Story**. Its dates are independent of the Overview filter. Choose **Colors** in the sidebar to change the dashboard, Film Wrapped and Movie Night cards. This browser remembers your choice across visits and profiles.
 
@@ -63,7 +63,7 @@ Predictions use your ratings, the selected credit, genres and available TMDB ave
 
 Open **Discover → Recommendations** to find films. With Balanced variety, about once every three batches, **Try something different** features one well-rated film from a genre that makes up less than 5% of your matched ratings. It respects your filters and skips the suggestion when there’s no suitable film. Movie Night, country discovery, similar films and watchlist-only searches keep their usual selection rules.
 
-Under **More filters**, choose **Familiar** to favor close matches or **Adventurous** for more variety. **Reset filters** keeps your streaming choices. **Shortlist** keeps picks together across batches in this session. Movie Night groups have separate shortlists. Open **Hidden films** in Recommendations to restore individual films or all of them.
+Under **More filters**, choose **Familiar** to favor close matches or **Adventurous** for more variety. **Reset filters** keeps your streaming choices. **Shortlist** keeps picks together across batches in this session. Movie Night groups have separate shortlists. Open **Recommendations → More filters → Hidden films** to restore individual films or all of them.
 
 **More filters** lets you exclude concerts, stand-up specials, documentaries and shorts independently. Shorts use the short film tag or a runtime below 40 minutes. Missing tags and runtimes can affect these filters. Blind recommendations keep scores and reasons hidden until you reveal them on a card. You can include the synopsis in that reveal. Save, apply or delete named presets in this browser, separately for Recommendations and Movie Night.
 
@@ -75,7 +75,7 @@ Recommendations exclude TV adaptations and spin-offs identified by TMDB keywords
 
 Use **Edit film match** on Franchises to open the Dashboard correction form when film matching is incomplete. Short films, compilations, anthologies and TV spin-offs are filtered from discovery picks when identified. Music documentaries can appear in the Music section of Cinema blind spots.
 
-**Recommendations → Upcoming releases** ranks popular films from the next 180 days by predicted stars. Countdowns use worldwide release dates. The age limit applies, and films without enough matching history appear last.
+**Watchlist → Upcoming releases** ranks popular films from the next 180 days by predicted stars. Countdowns use worldwide release dates. The age limit applies, and films without enough matching history appear last.
 
 **Your library → Watchlist** ranks your watchlist by predicted stars. Pick a country, then select services, include free films or turn on **Compare subscriptions** to check availability. **Compare subscriptions** ranks services by how many distinct unwatched films they include in that country, with add-ons listed separately. The comparison uses the entire watchlist. Listings can be incomplete, and large lists take longer to check.
 
@@ -89,11 +89,11 @@ In **Film search**, choose **Actors and directors** to look up a person. Choose 
 
 Choose **Films** to search for a title like `Dune` and choose the version you want, or enter `Dune (1984)` directly. See [predicted ratings and confidence](predictions.md) for how the estimate works.
 
-Watchlist hours sum known runtimes for unseen films before streaming filters. The finish month and year-end estimate assume every new watch comes from this list. They use distinct first diary entries over the past year, with at least three films and a minimum observation window of 30 days. The estimates ignore future additions and release dates.
+Watchlist hours sum known runtimes for unseen films before streaming filters. The estimated finish month assumes every new watch comes from this list. It uses distinct first diary entries over the past year, with at least three films and a minimum observation window of 30 days. The estimate ignores future additions and release dates.
 
 Watchlist dates come from the export. Update older profiles to populate missing dates. **Worth revisiting** highlights the highest predicted film waiting at least 180 days with a prediction of four stars or more. **Watchlist notes** are stored per profile in this browser and anyone using the same browser can read them.
 
-In **Watchlist**, **Random pick** uses the same mood, age and streaming filters as Recommendations. Mood and age affect only the random pick on this tab. Choose a country for availability. The picker skips hidden films, upcoming releases and sequels whose first film you haven't seen.
+In **Watchlist**, **Random pick** uses the same mood, age and streaming filters as Recommendations. Mood applies to random picks. Age and exclusions also apply to upcoming releases. Choose a country for availability. The picker skips hidden films, upcoming releases and sequels whose first film you haven't seen.
 
 Personal recommendations and Movie Night use every rating that matches a TMDB film. The app checks every eligible watchlist entry before narrowing down the candidates. Viewing counts and rating charts can appear while film details load. Saved profiles reuse unambiguous TMDB matches until the export, your corrections or the matching rules change. The app reuses film details in memory for up to 24 hours. Streaming lookups refresh separately each hour. With PostgreSQL configured, up to 2,048 public film and collection responses are also stored for up to seven days across restarts.
 
@@ -182,6 +182,6 @@ Average rating, rating distribution, five-star favorites and TMDB comparisons us
 
 **Unique films** counts each film once. **Total viewings** includes rewatches. All-time totals count watched and rated films without diary dates once. Year filters use dated diary entries.
 
-Select **Edit film match** in the sidebar to check flagged titles or search for the correct TMDB entry. Corrections on uploads are kept when you save the export. Corrections on saved profiles require a remembered browser or email verification.
+For saved profiles, open **Manage profile → Edit film match**. For uploads, select **Edit film match** directly in the sidebar. Corrections on uploads are kept when you save the export. Corrections on saved profiles require a remembered browser or email verification.
 
 Hours watched and genre counts include each watched or rated film once, plus additional diary viewings. They use available TMDB runtimes and genres. Only diary entries contribute to the monthly chart, calendar, most watched films and rating history.

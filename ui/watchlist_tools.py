@@ -17,8 +17,7 @@ def forecast(diary, count, today):
     if len(recent) < 3:
         return None
     days = min(365, max(30, (today - first.min()).days + 1))
-    left = (date(today.year, 12, 31) - today).days
-    return today + timedelta(days=ceil(count * days / len(recent))), min(count, left * len(recent) // days)
+    return today + timedelta(days=ceil(count * days / len(recent)))
 
 
 def watchlist_tools(rows, profile, diary, owner):
@@ -31,12 +30,12 @@ def watchlist_tools(rows, profile, diary, owner):
     estimate = forecast(diary, len(unseen), today)
     if unseen:
         st.subheader(f"Unwatched watchlist · {len(unseen):,}", anchor=False)
-        hours, finish, capacity = st.columns(3)
+        hours, finish = st.columns(2)
         hours.metric("Hours left" if len(runtimes) == len(unseen) else "Known hours",
                      f"{sum(runtimes) / 60:,.1f}" if runtimes else "—", border=True)
         hint = "Assumes you spend your recent first-watch pace on this watchlist. Needs three dated films in the past year."
-        finish.metric("Estimated finish", estimate[0].strftime("%b %Y") if estimate else "—", help=hint, border=True)
-        capacity.metric("By year end", f"{estimate[1]} of {len(unseen)}" if estimate else "—", help=hint, border=True)
+        finish.metric("Estimated finish", estimate.strftime("%b %Y") if estimate else "—", help=hint, border=True)
+
 
     dates = {(title_key(f["title"]), f["year"]): f.get("date") for f in profile["watchlist"]}
     ages = {}

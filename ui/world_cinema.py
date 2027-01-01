@@ -299,11 +299,18 @@ def country_picker(countries, profile, context, api_key, feedback_key, films=Non
             return
         key = f"world_{context}_{country}"
         cache = pool_cache(st.session_state, "world_cache")
-        find, random_pick = st.columns(2) if any(c != country for c in fresh) else (st.container(), None)
-        with find:
-            submitted = lookup_button(f"Find films from {COUNTRIES[country]}", cache, key)
-        if random_pick:
-            random_pick.button("Surprise me with a new country", on_click=surprise, width="stretch")
+        submitted = lookup_button(f"Find films from {COUNTRIES[country]}", cache, key)
+    suggestions = discovery_options(films, countries, country) if films is not None else {}
+    surprise_available = any(code != country for code in fresh)
+    if suggestions or surprise_available:
+        with st.container(horizontal=True, vertical_alignment="center"):
+            st.subheader("Where to explore next", width="stretch")
+            if surprise_available:
+                st.button("Surprise me with a new country", on_click=surprise)
+        if suggestions:
+            for col, (code, reason) in zip(st.columns(len(suggestions)), suggestions.items()):
+                col.button(f"**{COUNTRIES[code]}**  \n{reason}", key=f"explore_{code}", width="stretch",
+                           on_click=choose_country, args=(picker, code, True))
     dismissed = read_feedback(feedback_key)
     if st.session_state.pop("world_search", None) == picker or submitted:
         progress = st.progress(0, text="Finding films…")
@@ -344,10 +351,3 @@ def render_world_cinema(films, profile, context, api_key, feedback_key, handle=N
     country_picker(countries, profile, context, api_key, feedback_key, films)
     if not countries.empty:
         world_rankings(films, countries, picker)
-    if api_key:
-        options = discovery_options(films, countries, st.session_state[picker])
-        if options:
-            st.subheader("Where to explore next")
-            for col, (code, reason) in zip(st.columns(len(options)), options.items()):
-                col.button(f"**{COUNTRIES[code]}**  \n{reason}", key=f"explore_{code}", width="stretch",
-                           on_click=choose_country, args=(picker, code, True))

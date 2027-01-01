@@ -10,7 +10,7 @@ import streamlit as st
 from core.diary_data import diary_films
 from core.movie_metadata import title_key
 from ui.diary_insights import compare_ratings, film_themes, preference_stats
-from ui.presentation import draw_line, png_bytes, poster_grid, poster_tile, selected_palette, story_canvas, summary_cards
+from ui.presentation import draw_line, png_bytes, poster_grid, poster_tile, selected_palette, story_canvas
 from ui.saved_profile_ui import require_current_profile
 from ui.world_cinema import rated_tile
 from ui.wrapped_story import optional_handle, poster
@@ -322,32 +322,6 @@ def custom_periods(diary):
     return labels, frames
 
 
-def consistent_genres(diary):
-    ratings = films_by_genre(diary).Rating
-    stats = ratings.agg(["size", "median"])
-    stats["close"] = ratings.apply(lambda scores: (scores - scores.median()).abs().le(.5).mean())
-    return stats[stats["size"] >= 5].sort_values(["close", "size"], ascending=False)
-
-
-@st.cache_data(scope="session", max_entries=2, show_spinner=False)
-def rating_consistency(diary):
-    if diary.Rating.count() < 5:
-        return
-    stats = consistent_genres(diary)
-    if stats.empty:
-        return
-    st.subheader("Rating consistency", anchor=False,
-                 help="Share of films within half a star of your median for each genre. Requires five distinct rated films.")
-    rows = list(stats.head(1).iterrows())
-    if len(stats) > 1 and stats.iloc[0].close != stats.iloc[-1].close:
-        rows.extend(stats.tail(1).iterrows())
-    cards = []
-    for label, (genre, row) in zip(["Most consistent", "Most varied"], rows):
-        cards.append(f'<section><strong>{label} · {escape(genre)}</strong><b>{row.close:.0%}</b>'
-                     f'<div>Within ½ star of {row["median"]:g} ★ · {int(row["size"])} films</div></section>')
-    st.html(summary_cards(cards, "pref-highlights"))
-
-
 cached_comparison = st.cache_resource(scope="session", max_entries=4, show_spinner=False)(comparison)
 
 
@@ -360,13 +334,11 @@ def period_stats(activity):
 def render_evolution(entries, username):
     require_current_profile()
     diary = entries.dropna(subset=["Watched Date"])
-    ratings = diary[["Name", "Year", "Rating", "Genres", "Watched Date"]]
     activity = diary[["Watched Date", "Rating"]]
     periods = period_stats(activity)
     options = [name for name, stats in periods.items() if len(stats) >= 2]
     if diary["Watched Date"].dt.date.nunique() < 2:
         st.info("Log films on two different days to compare your viewing history.")
-        rating_consistency(ratings)
         show_history(diary)
         return
     options = options or ["Month"]
@@ -414,7 +386,6 @@ def render_evolution(entries, username):
                     st.markdown(f"**{title}**")
                     st.html(shifts_html(changes, (first, second), labels))
         distribution(frames, labels, palette)
-    rating_consistency(ratings)
     show_history(diary)
     if selection and len(rows) >= 3 and st.button("Share your evolution", width="stretch"):
         share_evolution(rows, labels, shifts, frames, username)

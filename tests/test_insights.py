@@ -189,7 +189,7 @@ class PersonalityTests(unittest.TestCase):
                          [r.Name for r, _ in signature_films(rated, preferences, themes)])
 
     def test_personality_matches_traits_and_signature_roles(self):
-        from ui.diary_insights import compare_ratings, personality_profile, signature_films, personal_insights
+        from ui.diary_insights import compare_ratings, personality_profile, signature_films
         films = self.films.assign(Views=1, Votes=12000, Rating=4, Genres="Drama")
         films.loc[0, "Rating"] = 5
         films.loc[1, "Views"] = 12
@@ -204,8 +204,6 @@ class PersonalityTests(unittest.TestCase):
         self.assertEqual([label for _, label in picks], [
             "Defining film", "Comfort film", "Personal discovery", "Against the crowd", "Unexpected favorite"])
         self.assertEqual(len({row.Name for row, _ in picks}), 5)
-        films.loc[10:, ["Runtime", "Rating"]] = [80, 2]
-        self.assertTrue(any("30 minutes longer" in text for text in personal_insights(films, compare_ratings(films))))
 
     def test_contradictions_use_other_ratings_and_skip_featured_films(self):
         from ui.diary_insights import contradictions

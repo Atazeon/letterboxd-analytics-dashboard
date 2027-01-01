@@ -41,9 +41,7 @@ def render_discover(page, df, profile, context, api_key, feedback_key):
     elif page == "Franchises":
         render_franchises(profile, context, api_key, feedback_key, df)
     elif page == "Watchlist":
-        if not profile["watchlist"]:
-            st.info("Add films to your Letterboxd watchlist and upload a new export to see them ranked here.")
-        elif not api_key:
+        if not api_key:
             st.info("Watchlist rankings are temporarily unavailable. Try again later.")
         else:
             render_watchlist(profile, context, api_key, read_feedback(feedback_key), df, feedback_key)

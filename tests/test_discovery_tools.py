@@ -39,8 +39,48 @@ class DiscoveryTools(TestCase):
     def test_first_watches_only(self):
         diary = pd.DataFrame({"Name": list("ABCA"), "Year": [2000]*4,
                               "Watched Date": pd.date_range("2026-12-01", periods=4)})
-        self.assertEqual(forecast(diary, 6, date(2026, 12, 20)), (date(2027, 2, 18), 1))
+        self.assertEqual(forecast(diary, 6, date(2026, 12, 20)), date(2027, 2, 18))
         self.assertIsNone(forecast(diary, 6, date(2028, 1, 1)))
+
+    def test_upcoming_without_watchlist(self):
+        from unittest.mock import patch
+
+        def render():
+            from ui.recommendation_ui import render_watchlist
+            render_watchlist({"watchlist": [], "watched": []}, "demo", "key", set())
+
+        with patch("ui.recommendation_ui.prediction_history", return_value={}), \
+                patch("ui.recommendation_ui.upcoming_releases", return_value=[]) as releases:
+            app = AppTest.from_function(render).run()
+            self.assertNotIn("Random pick", [b.label for b in app.button])
+            app.multiselect(key="filter_exclude_demo").select("Short films").run()
+            next(b for b in app.button if b.label == "Upcoming releases").click().run()
+            self.assertFalse(app.exception)
+            self.assertEqual(releases.call_args.args[-1], ["Short films"])
+
+    def test_hidden_films_in_filters(self):
+        def render():
+            from ui.recommendation_ui import render_recommendations
+            render_recommendations({"watchlist": []}, "demo", "", "demo", {1: {"title": "Film"}})
+
+        app = AppTest.from_function(render).run()
+        self.assertNotIn("Upcoming releases", [b.label for b in app.button])
+        next(b for b in app.button if b.label == "Hidden films (1)").click().run()
+        self.assertFalse(app.exception)
+        self.assertEqual(app.button(key="restore_1").label, "Restore")
+
+    def test_comparison_clear_only_when_needed(self):
+        def render():
+            from ui.movie_search import comparison_controls
+            comparison_controls((1, "Film"), {}, "demo", "", lambda seed: None)
+
+        app = AppTest.from_function(render).run()
+        app.button[0].click().run()
+        self.assertIn("Remove from comparison", [b.label for b in app.button])
+        self.assertNotIn("Clear", [b.label for b in app.button])
+        app.session_state["compare_films"] = {2: "Other"}
+        app.run()
+        self.assertIn("Clear", [b.label for b in app.button])
 
     def test_preset(self):
         app = AppTest.from_function(filters).run()

@@ -209,7 +209,7 @@ class DiscoveryTests(TestCase):
         def render():
             import pandas as pd
             from ui.diary_insights import render_cinema_personality
-            from ui.viewing_milestones import render_viewing_milestones
+            from ui.overview import render_achievements
             from ui.people import render_people
             from ui.blind_spots import show_blind_spots
             films = pd.DataFrame([{"Name": f"Film {i}", "Year": 2000, "Views": 1, "Rating": 4, "Runtime": 120,
@@ -217,7 +217,7 @@ class DiscoveryTests(TestCase):
                                    "Watched Date": pd.Timestamp("2025-05-01"), "Votes": 3000, "Collection": None,
                                    "Poster_URL": None, "Keywords": "[]", "TMDB_Rating": 8, "Language": "en"}
                                   for i in range(10)])
-            render_viewing_milestones(films, films, 1200)
+            render_achievements(films, films, 1200, "All time", films, [2025])
             render_cinema_personality(films, "sam")
             show_blind_spots(films, {"watched": []}, "test", "demo")
             render_people(films, {"watched": [{"title": "Film 1", "year": 2000}]}, "test", "Directors")
@@ -236,7 +236,7 @@ class DiscoveryTests(TestCase):
             self.assertEqual(app.selectbox(key="taste_director").value, "2")
             self.assertFalse(app.exception)
             self.assertTrue(any("Film 2" in h.value for h in app.get("html")))
-            for label in ("Share milestones", "Share cinema personality", "Share People Story"):
+            for label in ("Milestones", "Annual challenges", "Share cinema personality", "Share People Story"):
                 next(b for b in app.button if b.label == label).click().run()
                 self.assertFalse(app.exception)
                 self.assertTrue(app.get("download_button"))

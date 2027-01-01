@@ -5,7 +5,7 @@ from html import escape
 import pandas as pd
 import streamlit as st
 
-from ui.presentation import poster_html, share_highlights, summary_cards
+from ui.presentation import poster_html, summary_cards
 from core.movie_metadata import title_key
 
 
@@ -81,11 +81,8 @@ def render_viewing_milestones(diary, films, total_minutes, period="All time"):
                      f'<div>{status}<span>{percent:g}%</span></div>'
                      f'<progress aria-label="{label}" value="{min(amount, goal)}" max="{goal}"></progress>'
                      f'<small>{detail}</small></section>')
-    with st.container(horizontal=True, vertical_alignment="center"):
-        st.subheader("Milestones", anchor=False, width="stretch")
-        if highlights and st.button("Share milestones"):
-            share_highlights(f"Milestones · {period}", highlights, "milestones.png")
     st.html(summary_cards(cards, "milestones"))
+    return f"Milestones · {period}", highlights, "milestones.png"
 
 
 ICONS = {
@@ -176,12 +173,10 @@ def render_challenges(diary, period, years):
                      f'<small>{status}</small>{detail}</section>')
         highlights.append((f"{title} · {medal}", f"{label} · {progress}"))
     summary = f"{earned} of {len(goals) * len(MEDALS)} medals"
-    with st.container(horizontal=True, vertical_alignment="center"):
-        st.markdown(f"**{summary} earned**", width="stretch")
-        if st.button("Share challenges"):
-            share_highlights(f"{year} · {summary}", highlights, f"challenges-{year}.png")
+    st.markdown(f"**{summary} earned**")
     st.progress(earned / (len(goals) * len(MEDALS)))
     if upcoming:
         _, title, status = max(upcoming, key=lambda item: item[0])
         st.markdown(f"**Up next** · {title} · {status}")
     st.html(summary_cards(cards, "annual-goals"))
+    return f"{year} · {summary}", highlights, f"challenges-{year}.png"

@@ -603,7 +603,7 @@
 .cinema-dna details[open] summary { width: fit-content; margin: auto; }
 .cinema-dna p { margin: .75rem auto; color: var(--muted); }
 .cinema-dna .poster-grid { grid-template-columns: repeat(2,minmax(0,1fr)); max-width: 22rem; margin: auto; }
-.taste-story { border-left: .2rem solid var(--accent); padding-left: 1.1rem; line-height: 1.7; max-width: 80ch; }
+
 .taste-exceptions section { display: flex; align-items: center; gap: 1rem; }
 .taste-exceptions img { width: 5.5rem; aspect-ratio: 2/3; object-fit: cover; border-radius: var(--corner); }
 .taste-exceptions small { color: var(--accent); }
@@ -900,14 +900,4 @@
 .annual-goals aside { border-top: 1px solid var(--line); margin-top: .8rem; padding-top: .8rem; }
 .annual-goals aside small { display: block; }
 .annual-goals aside img { width: 2.7rem; aspect-ratio: 2/3; object-fit: cover; border-radius: .35rem; }
-.back-top {
-    color: var(--muted);
-    background: none;
-    border: none;
-    font: inherit;
-    font-size: var(--caption);
-    padding: .4rem 0;
-    cursor: pointer;
-}
-.back-top:hover { color: var(--accent); text-decoration: underline; }
 [data-testid="stMain"] h3 { scroll-margin-top: 4rem; }

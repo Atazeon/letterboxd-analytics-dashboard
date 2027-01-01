@@ -208,7 +208,7 @@ try:
         else:
             st.info("This older profile has recommendations. Upload a fresh ZIP and save it to add diary charts.")
         with settings:
-            manage_profile(store, username, updated, profile.get("_private", False), coverage)
+            manage_profile(store, username, updated, profile.get("_private", False), coverage, can_edit=bool(api_key))
     else:
         content, filename = selection[1:]
         if not filename.lower().endswith(".zip"):
@@ -271,7 +271,7 @@ page = st.session_state.get("page", resume)
 if page not in routes.values():
     page = "Dashboard"
 st.session_state["page"] = page
-if source != "example" and api_key:
+if source == "upload" and api_key:
     settings.button("Edit film match", key="edit_film", type="tertiary", on_click=open_match_editor)
 if page != "Dashboard":
     st.session_state.pop("edit_match", None)
@@ -333,21 +333,6 @@ if coverage:
         coverage[0].caption(f"{matched.sum():,} of {len(films):,} films matched · "
                             f"{(matched & missing).sum():,} missing runtime, genre or poster.")
 
-if page in {"Dashboard", "Evolution", "People", "Cinema blind spots"}:
-    st.html("""
-    <button class="back-top" hidden>Back to top</button>
-    <script>
-    (() => {
-        const main = document.querySelector('[data-testid="stMain"]');
-        const back = main.querySelector('.back-top');
-        if (back) {
-            const headings = main.querySelectorAll('[data-testid="stHeadingWithActionElements"] h3:not(.st-key-person_detail h3)');
-            back.hidden = headings.length < 3;
-            back.onclick = () => main.scrollTo(0, 0);
-        }
-    })();
-    </script>
-    """, unsafe_allow_javascript=True)
 flush_movies()
 st.divider()
 st.caption(TMDB_NOTICE)

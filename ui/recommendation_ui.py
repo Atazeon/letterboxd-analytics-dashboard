@@ -490,13 +490,15 @@ def age_and_mood(context, group=False):
     return age_rating, mood
 
 
-def discovery_filters(context, api_key, *, group=False, similar=False, has_watchlist=False):
+def discovery_filters(context, api_key, *, group=False, similar=False, has_watchlist=False, feedback_key=None, choices=None):
     key = "pair_watch_region" if group else "recommendation_watch_region"
     age, mood = age_and_mood(context, group)
     streaming, options = st.columns(2)
     with streaming.popover("Where to watch", icon=":material/live_tv:", width="stretch"):
         region, services, free = streaming_filters(api_key, key)
-    with options:
+    with options.popover("More filters", icon=":material/tune:", width="stretch"):
+        if choices and st.button(f"Hidden films ({len(choices)})", icon=":material/visibility_off:"):
+            hidden_films(feedback_key, api_key, choices)
         watchlist, rewatch, excluded, display, variety = pick_filters(context, group, similar, has_watchlist)
 
     active = [] if variety == "Balanced" else [variety]
@@ -518,6 +520,10 @@ def discovery_filters(context, api_key, *, group=False, similar=False, has_watch
 
 
 def render_watchlist(profile, context, api_key, dismissed, diary=None, owner="example"):
+    if not profile["watchlist"]:
+        st.info("Add films to your Letterboxd watchlist and upload a new export to see them ranked here.")
+        random_pick_controls(profile, context, api_key, dismissed, (None, [], False))
+        return
     streaming = streaming_filters(api_key, "recommendation_watch_region")
     if streaming_blocked(streaming[1]):
         return
@@ -530,13 +536,18 @@ def random_pick_controls(profile, context, api_key, dismissed, streaming):
     require_current_profile()
     region, services, free = streaming
     with st.container(horizontal=True):
-        submitted = st.button("Random pick", type="primary",
-                              help="Choose an unseen film using your pick and streaming filters.")
+        submitted = bool(profile["watchlist"]) and st.button(
+            "Random pick", type="primary", help="Choose an unseen film using your pick and streaming filters.")
+        upcoming = st.button("Upcoming releases", icon=":material/calendar_month:")
         options = st.popover("Pick filters")
     with options:
         age, mood = age_and_mood(context)
         excluded = st.multiselect("Exclude", EXCLUSIONS, key=f"filter_exclude_{context}")
         display = st.selectbox("Blind recommendations", DISPLAY, key=f"filter_display_{context}")
+    if upcoming:
+        show_upcoming(profile, context, api_key, dismissed, age, excluded, display)
+    if not profile["watchlist"]:
+        return
     settings = (context, age, mood, region, services, free, excluded)
 
     def eligible(movie):
@@ -672,11 +683,10 @@ def render_recommendations(profile, context, api_key, feedback_key, choices, sim
     shortlist = st.session_state.setdefault("shortlists", {})
     for mid in dismissed:
         shortlist.pop(mid, None)
-    if dismissed and st.button(f"Hidden films ({len(dismissed)})", icon=":material/visibility_off:"):
-        hidden_films(feedback_key, api_key, choices)
     with st.container(border=True, key=f"recommendation_options_{context}"):
         filters, options = discovery_filters(
             context, api_key, similar=bool(similar), has_watchlist=bool(profile["watchlist"]),
+            feedback_key=feedback_key, choices=choices,
         )
         age_rating, mood, region, services, include_free = filters
         if streaming_blocked(services):
@@ -687,8 +697,6 @@ def render_recommendations(profile, context, api_key, feedback_key, choices, sim
         settings = (context, excluded, age_rating, mood, watchlist_filter, allow_rewatches, region, services, include_free, similar)
         cache = pool_cache(st.session_state, "recommendation_cache")
         submitted = lookup_button("Show similar films" if similar else "Find recommendations", cache, settings)
-    if not similar and api_key and st.button("Upcoming releases", icon=":material/calendar_month:"):
-        show_upcoming(profile, context, api_key, dismissed, age_rating, excluded, display)
     shortlist_controls(shortlist, display)
     result_key = "similar_results" if similar else "recommendations"
     if submitted:

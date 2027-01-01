@@ -2,7 +2,6 @@ import json
 from datetime import date
 from functools import partial
 from html import escape
-from random import choice
 
 import pandas as pd
 import streamlit as st
@@ -317,23 +316,15 @@ def render_people(films, profile, api_key, role, context="", handle=None, feedba
     person = st.selectbox(label, list(names), format_func=names.get, key=picker, label_visibility="collapsed")
     photo = photos[person] if person in photos else portrait(person, api_key)
     spotlight(films, profile, role, person, names[person], photo, context, api_key, dismissed)
-    if api_key or len(names) > 1:
-        st.subheader(f"Discover {role.lower()}")
-    with st.container(horizontal=True):
-        if api_key and st.button(f"Find {role.lower()} to explore"):
-            try:
-                with loading_films("Finding people to explore…"):
-                    picks = discoveries(stats, role, profile, api_key, dismissed)
-                    st.session_state["people_suggestions"] = {key: picks}
-            except MetadataError:
-                st.warning("Suggestions are temporarily unavailable.")
-            if not picks:
-                st.caption("No new matches yet.")
-        choices = [p for p in picks if p != person] or [p for p in names if p != person]
-        if choices:
-            def surprise():
-                st.session_state[picker] = choice(choices)
-            st.button("Surprise me", on_click=surprise)
+    if api_key and st.button(f"Find {role.lower()} to explore"):
+        try:
+            with loading_films("Finding people to explore…"):
+                picks = discoveries(stats, role, profile, api_key, dismissed)
+                st.session_state["people_suggestions"] = {key: picks}
+        except MetadataError:
+            st.warning("Suggestions are temporarily unavailable.")
+        if not picks:
+            st.caption("No new matches yet.")
     if picks:
         for col, (identifier, (name, reason)) in zip(st.columns(len(picks)), picks.items()):
             col.button(f"**{name}**  \n{reason}", key=f"suggest_{identifier}", width="stretch",

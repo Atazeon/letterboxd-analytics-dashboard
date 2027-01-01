@@ -205,4 +205,5 @@ def comparison_controls(seed, profile, context, api_key, similar_picks):
                 st.caption(f"Search for another film to compare with {next(iter(selected.values()))}.")
             elif st.button("Compare films", type="primary", help=" · ".join(selected.values())):
                 compare_dialog(selected, profile, context, api_key)
-            st.button("Clear", on_click=selected.clear, type="tertiary")
+            if len(selected) > 1 or not seed or seed[0] not in selected:
+                st.button("Clear", on_click=selected.clear, type="tertiary")

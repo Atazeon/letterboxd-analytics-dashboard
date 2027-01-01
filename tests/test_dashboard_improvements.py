@@ -5,7 +5,7 @@ import pandas as pd
 from streamlit.testing.v1 import AppTest
 
 from ui.diary_insights import movie_records
-from ui.evolution import rating_domain, consistent_genres, films_by_genre, genre_ratings
+from ui.evolution import rating_domain, films_by_genre, genre_ratings
 from ui.recommendation_ui import closest_agreement
 
 
@@ -38,14 +38,12 @@ class DashboardImprovements(unittest.TestCase):
         self.assertIn("15 min longer", records[0][3])
         self.assertEqual(records[-1][3], "2 days longer than your previous best of 2")
 
-    def test_consistency_counts_distinct_films(self):
+    def test_genre_ratings_skip_missing_genres(self):
         diary = pd.DataFrame({
             "Watched Date": pd.date_range("2025-01-01", periods=6), "Name": list("ABCDEA"),
             "Year": 2000, "Rating": [1, 4, 4, 4, 5, 4], "Genres": "Drama",
         })
-        self.assertEqual(consistent_genres(diary).loc["Drama", "close"], .8)
         diary["Genres"] = float("nan")
-        self.assertTrue(consistent_genres(diary).empty)
         self.assertTrue(genre_ratings(films_by_genre(diary)).empty)
 
     def test_agreement_requires_all_predictions_and_prefers_higher_ties(self):

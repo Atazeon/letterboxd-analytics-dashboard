@@ -15,6 +15,7 @@ from ui.film_wrapped import render_film_wrapped
 from ui.library import library_state, load_details
 from ui.match_review import review_matches
 from ui.saved_profile_ui import require_current_profile, show_changes
+from ui.presentation import share_highlights
 from ui.viewing_milestones import render_challenges, render_viewing_milestones
 
 
@@ -95,11 +96,21 @@ def render_achievements(df, films, minutes, year, full_diary, years):
     if films.empty:
         st.info("Watch a film to start tracking achievements.")
     else:
-        render_viewing_milestones(df, films, minutes, year)
+        with st.container(horizontal=True, vertical_alignment="center"):
+            st.subheader("Milestones", anchor=False, width="stretch")
+            share = st.container(width="content")
+        milestones = render_viewing_milestones(df, films, minutes, year)
         st.subheader(f"Personal records · {year}", anchor=False)
         render_movie_records(films, df)
         if years:
-            render_challenges(full_diary, year, years)
+            challenges = render_challenges(full_diary, year, years)
+            with share.popover("Share achievements"):
+                if st.button("Milestones"):
+                    share_highlights(*milestones)
+                if st.button("Annual challenges"):
+                    share_highlights(*challenges)
+        elif share.button("Share achievements"):
+            share_highlights(*milestones)
 
 
 def render_overview(page, df, profile, matches, context, api_key, source, handle, store, saved, accent):

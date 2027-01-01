@@ -759,44 +759,6 @@ def signature_films(rated, preferences, patterns):
     return picks
 
 
-def personal_insights(films, rated, patterns=()):
-    insights = []
-    genres = films.assign(genre=films.Genres.astype("string").str.split(", ")).explode("genre")
-    stats = genres.groupby("genre").Rating.agg(["size", "count", "mean"])
-    reliable = preference_stats(stats.rename(columns={"count": "Rated", "mean": "Average"}), "Average")
-    if not reliable.empty:
-        common = stats["size"].idxmax()
-        best = reliable.index[0]
-        score = reliable.loc[best, "Average"]
-        if common == best:
-            insights.append(f"{best} is your most watched genre and averages {score:.2f} stars across {reliable.loc[best, 'Rated']} ratings.")
-        elif common in reliable.index and score - reliable.loc[common, "Average"] >= .15:
-            insights.append(f"You watch {common} most often, but {best} earns your highest average at {score:.2f} stars.")
-    if patterns:
-        theme, average, _, examples = patterns[0]
-        first, second = examples
-        insights.append(f"You rate films with the theme “{theme}” {average:.2f} stars on average, including favorites like {first.Name} and {second.Name}.")
-    lengths = rated.dropna(subset=["Runtime"])
-    top = lengths[lengths.Rating >= 4]
-    other = lengths[lengths.Rating < 4]
-    if min(len(top), len(other)) >= 5:
-        diff = round(top.Runtime.mean()) - round(other.Runtime.mean())
-        if abs(diff) >= 5:
-            difference = f"{abs(diff)} minutes {'longer' if diff > 0 else 'shorter'}"
-            insights.append(f"Films you give four stars or more run {difference} on average than the rest.")
-    if len(insights) < 2:
-        periods = genres.groupby(["genre", genres.Year // 10]).Rating.agg(["count", "mean"])
-        strong = periods[(periods["count"] >= 5) & (periods["mean"] >= rated.Rating.mean() + .25)]
-        if not strong.empty:
-            name, decade = strong["mean"].idxmax()
-            row = strong.loc[(name, decade)]
-            insights.append(f"Your {int(row['count'])} ratings for {name} films from the {int(decade)}0s average {row['mean']:.2f} stars.")
-    if not insights:
-        score = rated.Rating.mode().iloc[0]
-        insights.append(f"You’ve given {score:g} stars to {rated.Rating.eq(score).sum()} of your {len(rated)} rated films. Your overall average is {rated.Rating.mean():.2f}.")
-    return insights
-
-
 def contradictions(rated, picks, patterns):
     used = set().union(*(series_keys(row) for row, _ in picks),
                        *(series_keys(row) for _, _, _, examples in patterns for row in examples))
@@ -857,7 +819,7 @@ def signature_summary(films, rated, _groups):
     picks = signature_films(rated, preferences, patterns[:3])
     featured = set().union(*(series_keys(row) for row, _ in picks))
     patterns = [pattern for pattern in patterns if all(series_keys(r).isdisjoint(featured) for r in pattern[3])]
-    return personal_insights(films, rated, patterns), patterns, picks, contradictions(rated, picks, patterns)
+    return patterns, picks, contradictions(rated, picks, patterns)
 
 
 def render_cinema_personality(films, username, groups=None):
@@ -876,14 +838,12 @@ def render_cinema_personality(films, username, groups=None):
     st.html(f'<section class="taste-profile"><h3>{identity}</h3><p>{escape(reason)}</p>{subtitle}</section>')
     st.subheader("Your viewing traits", anchor=False)
     st.html(f'<div class="taste-scales">{scales}</div>')
-    insights, patterns, picks, exceptions = signature_summary(films, rated, groups)
+    patterns, picks, exceptions = signature_summary(films, rated, groups)
     if picks:
         st.subheader("Your signature films", anchor=False)
         st.html(poster_grid([rated_tile(row, reason) for row, reason in picks], ranked=True))
     if patterns:
         render_dna(patterns, rated.Rating.mean())
-    st.subheader("Your taste in one paragraph", anchor=False)
-    st.html(f'<p class="taste-story">{escape(" ".join(insights))}</p>')
     if exceptions:
         st.subheader("Your cinematic contradictions", anchor=False)
         cards = []

@@ -330,11 +330,14 @@ def saved_result(section, value=None):
         return profile_store().result(*current, section, stamp, value)
 
 
-def manage_profile(store, username, version, private=False, coverage=None):
+def manage_profile(store, username, version, private=False, coverage=None, *, can_edit=False):
     username = username_key(username)
     with st.expander("Manage profile"):
         if coverage is not None:
             coverage.append(st.empty())
+        if can_edit:
+            from ui.match_review import open_match_editor
+            st.button("Edit film match", key="edit_film", type="tertiary", on_click=open_match_editor)
         recovery_help()
         try:
             challenge = st.session_state.get("challenge")
