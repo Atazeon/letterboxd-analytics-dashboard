@@ -127,7 +127,7 @@
     gap: 1rem;
 }
 .movie-card, .compatibility, .taste-timeline, .taste-summary section,
-.taste-profile, .theme-cards section, .wrapped-banner,
+.taste-profile, .taste-exceptions section, .wrapped-banner,
 [class*="st-key-profile_summary_"] {
     background: var(--panel);
     border: 1px solid var(--line);
@@ -152,7 +152,7 @@
     align-items: start;
 }
 .movie-header > div:last-child { display: grid; gap: .55rem; }
-.movie-header h3, .compatibility strong, .theme-cards strong,
+.movie-header h3, .compatibility strong,
 .taste-summary:not(.world-highlights, .top-weekday) section > strong, .taste-profile h3,
 [data-testid="stMarkdownContainer"] > p:only-child > strong:only-child {
     font-size: var(--card-title);
@@ -546,7 +546,7 @@
 }
 .viewing-calendar summary:focus-visible { outline-offset: -3px; }
 
-.taste-profile, .theme-cards section {
+.taste-profile, .taste-exceptions section {
     padding: var(--inset);
     overflow-wrap: anywhere;
 }
@@ -554,7 +554,7 @@
 .taste-profile p { margin: 0; }
 .taste-profile strong { display: block; margin: 1rem 0 .25rem; padding-top: .85rem; border-top: 1px solid var(--line); }
 .taste-profile strong + p { color: var(--muted); }
-.taste-scales, .theme-cards {
+.taste-scales, .taste-exceptions {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
     gap: 1rem;
@@ -572,37 +572,32 @@
     border-radius: 50%;
     background: var(--accent);
 }
-.taste-insights small, .theme-cards small { color: var(--muted); font-size: .88rem; }
-.taste-insights section { display: flex; flex-direction: column; }
-.taste-summary.taste-insights strong { margin: .25rem 0 auto; padding-bottom: .65rem; }
-.taste-insights section div { align-items: baseline; font-size: .92rem; }
-.taste-insights b, .theme-cards b { white-space: nowrap; font-variant-numeric: tabular-nums; }
-.taste-insights .taste-track { background: var(--line); border-radius: 1rem; overflow: hidden; height: .32rem; margin: .2rem 0 .55rem; }
-.taste-insights .taste-track i { display: block; height: 100%; background: var(--accent); }
-.taste-insights .taste-track:last-child { margin-bottom: 0; }
-.taste-insights .taste-track:last-child i { background: var(--muted); }
-.taste-insights div:last-of-type b { color: var(--muted); }
-.theme-cards section { display: grid; grid-row: span 4; grid-template-rows: subgrid; row-gap: .6rem; }
-.theme-cards header { display: flex; align-items: baseline; justify-content: space-between; gap: .6rem; }
-.theme-cards strong { color: var(--accent); }
-.theme-cards b { color: var(--stars); }
-.theme-cards .rewatch-details {
-    display: grid;
-    grid-template-columns: 3.25rem minmax(0, 1fr) auto;
-    gap: .75rem;
-    align-items: center;
-    text-align: left;
-    padding-top: .6rem;
-    border-top: 1px solid var(--line);
+.cinema-dna { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; }
+.cinema-dna details { max-width: 100%; }
+.cinema-dna summary {
+    list-style: none;
+    cursor: pointer;
+    padding: .55rem .95rem;
+    border-radius: 1.5rem;
+    border: 1px solid var(--line);
+    background: var(--panel);
+    font-weight: 600;
+    overflow-wrap: anywhere;
 }
-.theme-cards img, .theme-cards .rewatch-poster-placeholder {
-    display: block;
-    width: 100%;
-    aspect-ratio: 2/3;
-    object-fit: cover;
-    border-radius: .35rem;
-}
-.theme-cards .rewatch-poster-placeholder { font-size: .68rem; }
+.cinema-dna summary::-webkit-details-marker { display: none; }
+.cinema-dna details:nth-child(-n+3) summary { color: var(--accent); }
+.cinema-dna summary:hover, .cinema-dna details[open] summary { border-color: var(--accent); }
+.cinema-dna details[open] { flex-basis: 100%; order: 1; text-align: center; }
+.cinema-dna details[open] summary { width: fit-content; margin: auto; }
+.cinema-dna p { margin: .75rem auto; color: var(--muted); }
+.cinema-dna .poster-grid { grid-template-columns: repeat(2,minmax(0,1fr)); max-width: 22rem; margin: auto; }
+.taste-story { border-left: .2rem solid var(--accent); padding-left: 1.1rem; line-height: 1.7; max-width: 80ch; }
+.taste-exceptions section { display: flex; align-items: center; gap: 1rem; }
+.taste-exceptions img { width: 5.5rem; aspect-ratio: 2/3; object-fit: cover; border-radius: var(--corner); }
+.taste-exceptions small { color: var(--accent); }
+.taste-exceptions strong { display: block; font-size: 1.1rem; }
+.taste-exceptions b { color: var(--stars); }
+.taste-exceptions p { margin: .4rem 0 0; color: var(--muted); }
 
 .world-highlights section { color: var(--muted); font-size: .9rem; }
 .world-highlights strong {

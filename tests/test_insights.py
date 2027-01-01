@@ -195,3 +195,15 @@ class PersonalityTests(unittest.TestCase):
         self.assertEqual(len({row.Name for row, _ in picks}), 5)
         films.loc[10:, ["Runtime", "Rating"]] = [80, 2]
         self.assertTrue(any("30 minutes longer" in text for text in personal_insights(films, compare_ratings(films))))
+
+    def test_contradictions_use_other_ratings_and_skip_featured_films(self):
+        from ui.diary_insights import contradictions
+        films = self.films.assign(Genres="Drama", Rating=4.0)
+        films.loc[:5, "Genres"] = "Horror"
+        films.loc[:4, "Rating"] = 2
+        films.loc[5, "Rating"] = 5
+        row, reason = contradictions(films, [], [])["A genre exception"]
+        self.assertEqual(row.Name, "Film 5")
+        self.assertIn("2.00 stars", reason)
+        self.assertFalse(contradictions(films, [(row, "Comfort film")], []))
+        self.assertFalse(contradictions(films.assign(Genres=None, Year=None), [], []))

@@ -12,7 +12,7 @@
 | Sidebar section | What you’ll find |
 | --- | --- |
 | **Overview** | **Dashboard** shows your watching habits, favorites, most-watched films and Film Wrapped. Open **Achievements** for milestones, records and challenges. |
-| **Your taste** | **Personality** shows your strongest personality matches, viewing traits, signature films, personal insights and favorite themes. **Preferences** covers genres, decades, runtime and original languages. Choose [World Cinema](#world-cinema) for countries or **People** for directors and actors. **Evolution** compares viewing periods, highlights individual rating differences and consistent genre, decade and director biases against TMDB averages and lists hidden gems. |
+| **Your taste** | **Personality** shows your strongest personality matches, viewing traits, signature films, interactive themes, a personal summary and films that break your usual patterns. **Preferences** covers genres, decades, runtime and original languages. Choose [World Cinema](#world-cinema) for countries or **People** for directors and actors. **Evolution** compares viewing periods, highlights individual rating differences and consistent genre, decade and director biases against TMDB averages and lists hidden gems. |
 | **Discover** | Get **Recommendations**, **Film search** for films and people, rank your **Watchlist**, track **List progress** or see what’s next in **Franchises**. |
 | **Movie Night** | Choose **Compatibility** for two profiles or **Find a film** for shared watchlists and picks for two or more people. |
 

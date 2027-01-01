@@ -645,7 +645,7 @@ def favorite_themes(films):
                 covered.append(ids)
                 patterns.append((theme.capitalize(), average, total, picks))
                 break
-        if len(patterns) == 3:
+        if len(patterns) == 8:
             break
     return patterns
 
@@ -695,17 +695,7 @@ def signature_films(rated, preferences, patterns):
     return picks
 
 
-def insight_card(title, headline, first, second, *, minutes=False):
-    scale = max(first[1], second[1]) if minutes else 5
-    rows = []
-    for label, value in (first, second):
-        score = f"{value:.0f} min" if minutes else f"{value:.2f} ★"
-        rows.append(f'<div><span>{escape(label)}</span><b>{score}</b></div>'
-                    f'<aside class="taste-track"><i style="width:{value / scale:.1%}"></i></aside>')
-    return f'<section><small>{escape(title)}</small><strong>{escape(headline)}</strong>{"".join(rows)}</section>'
-
-
-def personal_insights(films, rated):
+def personal_insights(films, rated, patterns=()):
     insights = []
     genres = films.assign(genre=films.Genres.astype("string").str.split(", ")).explode("genre")
     stats = genres.groupby("genre").Rating.agg(["size", "count", "mean"])
@@ -713,39 +703,97 @@ def personal_insights(films, rated):
     if not reliable.empty:
         common = stats["size"].idxmax()
         best = reliable["mean"].idxmax()
-        if best != common and common in reliable.index and reliable.loc[best, "mean"] > reliable.loc[common, "mean"]:
-            insights.append(insight_card("Highest rated vs. most watched", f"{best} takes the lead",
-                                         (best, reliable.loc[best, "mean"]), (common, reliable.loc[common, "mean"])))
-        rare = reliable[(reliable["size"] <= len(films) * .1) & (reliable["mean"] >= rated.Rating.mean() + .25)].drop(index=best, errors="ignore")
-        if not rare.empty:
-            name = rare["mean"].idxmax()
-            insights.append(insight_card("A less frequent favorite", f"{name} · {rare.loc[name, 'size']} films",
-                                         (name, rare.loc[name, "mean"]), ("All ratings", rated.Rating.mean())))
+        score = reliable.loc[best, "mean"]
+        if common == best:
+            insights.append(f"{best} is your most watched genre and averages {score:.2f} stars across {reliable.loc[best, 'count']} ratings.")
+        elif common in reliable.index and score - reliable.loc[common, "mean"] >= .15:
+            insights.append(f"You watch {common} most often, but {best} earns your highest average at {score:.2f} stars.")
+    if patterns:
+        theme, average, _, examples = patterns[0]
+        first, second = examples
+        insights.append(f"You rate films with the theme “{theme}” {average:.2f} stars on average, including favorites like {first.Name} and {second.Name}.")
     lengths = rated.dropna(subset=["Runtime"])
     top = lengths[lengths.Rating >= 4]
     other = lengths[lengths.Rating < 4]
     if min(len(top), len(other)) >= 5:
         diff = round(top.Runtime.mean()) - round(other.Runtime.mean())
         if abs(diff) >= 5:
-            difference = f"{abs(diff):.0f} minutes {'longer' if diff > 0 else 'shorter'}"
-            insights.append(insight_card("Average runtime", f"Favorites run {difference}",
-                                         ("4 stars and up", top.Runtime.mean()), ("Below 4 stars", other.Runtime.mean()),
-                                         minutes=True))
-    periods = genres.groupby(["genre", genres.Year // 10]).Rating.agg(["count", "mean"])
-    strong = periods[(periods["count"] >= 5) & (periods["mean"] >= rated.Rating.mean() + .25)]
-    if not strong.empty:
-        name, decade = strong["mean"].idxmax()
-        row = strong.loc[(name, decade)]
-        insights.append(insight_card("Standout decade", f"{name} in the {int(decade)}0s",
-                                     (f"{int(row['count'])} rated films", row["mean"]), ("All ratings", rated.Rating.mean())))
-    return insights[:3]
+            difference = f"{abs(diff)} minutes {'longer' if diff > 0 else 'shorter'}"
+            insights.append(f"Films you give four stars or more run {difference} on average than the rest.")
+    if len(insights) < 2:
+        periods = genres.groupby(["genre", genres.Year // 10]).Rating.agg(["count", "mean"])
+        strong = periods[(periods["count"] >= 5) & (periods["mean"] >= rated.Rating.mean() + .25)]
+        if not strong.empty:
+            name, decade = strong["mean"].idxmax()
+            row = strong.loc[(name, decade)]
+            insights.append(f"Your {int(row['count'])} ratings for {name} films from the {int(decade)}0s average {row['mean']:.2f} stars.")
+    if not insights:
+        score = rated.Rating.mode().iloc[0]
+        insights.append(f"You’ve given {score:g} stars to {rated.Rating.eq(score).sum()} of your {len(rated)} rated films. Your overall average is {rated.Rating.mean():.2f}.")
+    return insights
+
+
+def contradictions(rated, picks, patterns):
+    used = set().union(*(series_keys(row) for row, _ in picks),
+                       *(series_keys(row) for _, _, _, examples in patterns for row in examples))
+    candidates = []
+    genres = rated.Genres.astype("string").str.split(", ").explode().dropna()
+    known = rated.Genres.count()
+    counts = genres.value_counts()
+    sums = rated.Rating.loc[genres.index].groupby(genres.to_numpy()).sum()
+    years = rated.Year.dropna()
+    cutoff = date.today().year - 20
+    modern = years.gt(cutoff).mean()
+    baseline = rated.Rating.mean()
+    for row in rated[rated.Rating >= 4.5].itertuples():
+        if pd.notna(row.Year) and len(years) >= 20:
+            if modern >= .85 and row.Year <= cutoff:
+                candidates.append((modern, "A classic among modern favorites", row,
+                                   f"{modern:.0%} of your rated films with known years came out in the last 20 years."))
+            elif modern <= .15 and row.Year > cutoff:
+                candidates.append((1 - modern, "A modern favorite", row,
+                                   f"{1-modern:.0%} of your rated films with known years are at least 20 years old."))
+        if pd.isna(row.Genres):
+            continue
+        for genre in row.Genres.split(", "):
+            count = counts[genre]
+            if count >= 6:
+                others = (sums[genre] - row.Rating) / (count - 1)
+                if others <= baseline - .4 and row.Rating - others >= 1:
+                    candidates.append((row.Rating - others, "A genre exception", row,
+                                       f"Your other {count-1} {genre} films average {others:.2f} stars."))
+            if count >= 2 and count <= known * .05:
+                candidates.append((1 - count / known, "A rare pick", row,
+                                   f"You’ve rated just {count} {genre} films out of {known} with genre data."))
+    exceptions = {}
+    for _, label, row, reason in sorted(candidates, key=lambda item: (item[0], item[2].Rating), reverse=True):
+        keys = series_keys(row)
+        if label not in exceptions and keys.isdisjoint(used):
+            exceptions[label] = (row, reason)
+            used.update(keys)
+    return exceptions
+
+
+def render_dna(patterns, baseline):
+    st.subheader("Your cinematic DNA", anchor=False, help="Select a theme to see examples. Larger themes reflect stronger ratings and more evidence.")
+    tags = []
+    for rank, (theme, average, count, examples) in enumerate(patterns):
+        gap = average - baseline
+        size = 1 + .55 / (1 + rank * .6)
+        films = poster_grid([rated_tile(row) for row in examples])
+        tags.append(f'<details name="cinema-dna"><summary style="font-size:{size:.2f}rem">{escape(theme)}</summary>'
+                    f'<p>{count} watched · {average:.2f} ★ · {gap:+.2f} vs your average</p>{films}</details>')
+    st.html(f'<div class="cinema-dna">{"".join(tags)}</div>')
 
 
 @st.cache_resource(scope="session", max_entries=1, ttl=3600, show_spinner=False)
 def signature_summary(films, rated, _groups):
     preferences = favorites_by_category(rated, _groups)
     patterns = favorite_themes(films)
-    return personal_insights(films, rated), patterns, signature_films(rated, preferences, patterns)
+    picks = signature_films(rated, preferences, patterns[:3])
+    featured = set().union(*(series_keys(row) for row, _ in picks))
+    patterns = [pattern for pattern in patterns if all(series_keys(r).isdisjoint(featured) for r in pattern[3])]
+    return personal_insights(films, rated, patterns), patterns, picks, contradictions(rated, picks, patterns)
 
 
 def render_cinema_personality(films, username, groups=None):
@@ -763,25 +811,24 @@ def render_cinema_personality(films, username, groups=None):
     st.html(f'<section class="taste-profile"><h3>{identity}</h3><p>{escape(reason)}</p>{subtitle}</section>')
     st.subheader("Your viewing traits", anchor=False)
     st.html(f'<div class="taste-scales">{scales}</div>')
-    insights, patterns, picks = signature_summary(films, rated, groups)
+    insights, patterns, picks, exceptions = signature_summary(films, rated, groups)
     if picks:
         st.subheader("Your signature films", anchor=False)
         st.html(poster_grid([rated_tile(row, reason) for row, reason in picks], ranked=True))
-    if insights:
-        st.subheader("What makes your taste unique", anchor=False)
-        st.html(summary_cards(insights, "taste-insights"))
     if patterns:
-        st.subheader("Your favorite themes", anchor=False)
+        render_dna(patterns, rated.Rating.mean())
+    st.subheader("Your taste in one paragraph", anchor=False)
+    st.html(f'<p class="taste-story">{escape(" ".join(insights))}</p>')
+    if exceptions:
+        st.subheader("Your cinematic contradictions", anchor=False)
         cards = []
-        for theme, average, count, examples in patterns:
-            gap = round(average, 2) - round(rated.Rating.mean(), 2)
-            comparison = f"{gap:.2f} above your average" if gap >= .005 else "At your average"
-            tiles = "".join(rated_tile(row) for row in examples)
-            cards.append(f'<section><header><strong>{escape(theme)}</strong><b>{average:.2f} ★</b></header>'
-                         f'<small>{count} watched · {comparison}</small>{tiles}</section>')
-        st.html(f'<div class="theme-cards">{"".join(cards)}</div>')
+        for label, (row, reason) in exceptions.items():
+            title = escape(row.Name)
+            cards.append(f'<section>{record_poster(row._asdict())}<article><small>{label}</small><strong>{title}</strong>'
+                         f'<b>{row.Rating:g} ★</b><p>{escape(reason)}</p></article></section>')
+        st.html(f'<div class="taste-exceptions">{"".join(cards)}</div>')
     if st.button("Share cinema personality", width="stretch"):
-        personality_preview(identity, secondary, axes, picks, patterns, username)
+        personality_preview(identity, secondary, axes, picks, patterns[:3], username)
 
 
 def load_favorites(profile, context, api_key, films):
