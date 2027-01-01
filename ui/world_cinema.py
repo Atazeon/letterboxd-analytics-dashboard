@@ -15,12 +15,14 @@ from core.movie_metadata import (
     MetadataError,
     tmdb_get,
 )
+from core.diary_data import rating_minimum
 from core.recommendations import recommend
 from ui.presentation import (
     draw_line,
     png_bytes,
     story_canvas,
     poster_grid,
+    poster_limit,
     poster_tile,
     selected_palette,
     summary_cards,
@@ -92,6 +94,7 @@ def choose_country(picker, code, search=False):
 
 
 def country_map(stats, palette, picker):
+    wide = poster_limit("world_map_width") == 5
     with st.container(horizontal=True, vertical_alignment="center"):
         mode = st.selectbox("Map shading", ["Most watched", "Highest rated", "Unexplored"], width=200,
                             label_visibility="collapsed")
@@ -113,16 +116,16 @@ def country_map(stats, palette, picker):
         condition = {"test": "datum.Films === 0 && datum.id != null", "value": palette.accent}
     else:
         ratings = mode == "Highest rated"
-        condition = {"test": "datum.Rated >= 3" if ratings else "datum.Films > 0",
+        condition = {"test": f"datum.Rated >= {rating_minimum(stats)}" if ratings else "datum.Films > 0",
                      "field": "Average" if ratings else "Films", "type": "quantitative",
                      "scale": {"type": "linear" if ratings else "sqrt",
                                "domain": [0, 5 if ratings else int(stats.Films.max())],
                                "range": [palette.line, palette.accent]},
-                     "legend": {"orient": "bottom", "format": ".1f" if ratings else "d"}}
+                     "legend": {"orient": "right" if wide else "bottom", "format": ".1f" if ratings else "d"}}
         if ratings:
-            st.caption("Countries with at least 3 ratings" if stats.Rated.ge(3).any() else "No countries have 3 ratings yet.")
+            st.caption(f"Countries with at least {rating_minimum(stats)} ratings" if stats.Rated.ge(3).any() else "No countries have 3 ratings yet.")
     st.vega_lite_chart(spec={
-        "height": 410, "projection": {"type": "equalEarth"},
+        "height": 510 if wide else 260, "projection": {"type": "equalEarth"},
         "data": {"values": boundaries(), "format": {"type": "topojson", "feature": "countries"}},
         "transform": [{"lookup": "id", "from": {"data": {"values": values}, "key": "id",
                                                 "fields": ["Films", "Rated", "Average"]}},
@@ -168,7 +171,7 @@ def world_png(countries, films, handle, palette):
                 points = [(x + 1008 if east and x < 100 else x - 1008 if not east and x > 980 else x, y)
                           for x, y in points]
             draw.polygon(points, fill=color, outline=palette.background)
-    ranked = countries[countries.Rated >= 3].sort_values(["Average", "Rated"], ascending=False)
+    ranked = countries[countries.Rated >= rating_minimum(countries)].sort_values(["Average", "Rated"], ascending=False)
     by_rating = not ranked.empty
     line(80, 1090, "HIGHEST RATED" if by_rating else "MOST WATCHED", 32, 910, palette.accent)
     if not by_rating:
@@ -207,7 +210,7 @@ def world_rankings(films, countries, picker):
         pool = films[films.Rating >= 4] if favorites else films
         stats = cached_rankings(pool, "Countries") if favorites else countries
         if by_rating:
-            stats = stats[stats.Rated >= 3]
+            stats = stats[stats.Rated >= rating_minimum(stats)]
         stats = stats.sort_values(["Average" if by_rating else "Films", "Rated"], ascending=False)
         if stats.empty:
             st.caption("Average rating requires three ratings per country." if by_rating else "No favorites yet.")
@@ -330,7 +333,7 @@ def render_world_cinema(films, profile, context, api_key, feedback_key, handle=N
         most = countries.sort_values(["Films", "Rated"], ascending=False).iloc[0]
         highlights = [f"<section>Countries explored<strong>{len(countries)}</strong></section>",
                       f"<section>Most watched<strong>{escape(most.Name)}</strong>{int(most.Films)} films</section>"]
-        eligible = countries[countries.Rated >= 3]
+        eligible = countries[countries.Rated >= rating_minimum(countries)]
         if not eligible.empty:
             best = eligible.sort_values(["Average", "Rated"], ascending=False).iloc[0]
             highlights.append(f"<section>Highest rated<strong>{escape(best.Name)}</strong>{best.Average:.2f} ★ · {int(best.Rated)} rated</section>")

@@ -172,7 +172,7 @@ class RecommendationTests(unittest.TestCase):
         for item in result["movies"]:
             card = movie_card(item, None, None, histories=result["histories"])
             self.assertIn("Predicted rating", card)
-            self.assertIn("5 / 5 ★", card)
+            self.assertIn("5.0 / 5 ★", card)
             self.assertIn("confidence", card)
         result = recommend(profile, self.fake_catalog(), exclude_watchlist=True)
         self.assertEqual([item['title'] for item in result['movies']], ['Other pick'])

@@ -39,9 +39,9 @@ For a shareable recap, choose a period under **Film Wrapped** and select **Creat
 
 ### World cinema
 
-**Your taste → Preferences** highlights the highest average in each category with at least three ratings. Genre bars show the share of all distinct films, with positive differences from your average marked in stars. A film can count toward several genres. Decade columns show film counts, runtime bars show average ratings and original languages are ranked by films watched. Select a row or column to see up to five films, highest rated first. Choose **Show all** to see more than eight genres or languages.
+**Your taste → Preferences** highlights the highest average in each category with at least five ratings. If no option in a category qualifies, three ratings are enough. Personality and Evolution use the same rule for favorite genres. Genre bars show the share of all distinct films, with positive differences from your average marked in stars. A film can count toward several genres. Decade columns show film counts, runtime bars show average ratings and original languages are ranked by films watched. Select a row or column to see up to five films, highest rated first. Choose **Show all** to see more than eight genres or languages.
 
-Open **Your taste → World Cinema** and select a production country on the map, in search or in the rankings. The spotlight shows distinct films, average rating, favorites (4 stars or higher), directors and top-rated films. Switch map shading between films watched, highest ratings (at least three ratings) and unexplored countries. Missing credits can make a country appear unexplored.
+Open **Your taste → World Cinema** and select a production country on the map, in search or in the rankings. The spotlight shows distinct films, average rating, favorites (4 stars or higher), directors and top-rated films. Switch map shading between films watched, highest ratings (five ratings, or three if no country qualifies) and unexplored countries. Missing credits can make a country appear unexplored.
 
 **Share World Cinema** creates a 1080 × 1920 PNG with your colors, explored countries, highest-rated countries (most watched if none qualify), up to three posters and an optional username.
 
@@ -49,11 +49,11 @@ Open **Your taste → World Cinema** and select a production country on the map,
 
 Country discovery prioritizes personal matches and fills gaps with popular and highly rated releases. It works without ratings and can show fewer than four films when choices are limited. Watched films, dismissed titles and sequels that require an unseen first film stay excluded.
 
-Rankings show eight countries by default. Select **Show all** for the full list. Percentages use distinct films in the current ranking filter. Co-productions count for each country. Continental coverage counts countries and territories, including those that are too small to appear on the map. Director and actor rankings are under **People**. Each distinct film counts once per credit. Ranking by average requires three rated films. **Favorites only** limits rankings to films rated 4 stars or higher, leaving the map and discovery unchanged. The map uses [World Atlas](https://github.com/topojson/world-atlas) boundaries from Natural Earth. The rankings include smaller territories omitted from the map.
+Rankings show eight countries by default. Select **Show all** for the full list. Percentages use distinct films in the current ranking filter. Co-productions count for each country. Continental coverage counts countries and territories, including those that are too small to appear on the map. Director and actor rankings are under **People**. Each distinct film counts once per credit. Ranking by average uses five rated films, falling back to three if nobody qualifies. **Favorites only** limits rankings to films rated 4 stars or higher, leaving the map and discovery unchanged. The map uses [World Atlas](https://github.com/topojson/world-atlas) boundaries from Natural Earth. The rankings include smaller territories omitted from the map.
 
 ### People
 
-Choose **Directors** or **Actors**, then rank portraits by films watched, highest average (at least three ratings) or favorites (4 stars and up). Select a portrait or search your library by name. The spotlight shows top-rated films, progress through released credits including shorts, and what to watch next. **Full filmography** includes watched and unwatched films.
+Choose **Directors** or **Actors**, then rank portraits by films watched, highest average (five ratings, or three if nobody qualifies) or favorites (4 stars and up). Select a portrait or search your library by name. The spotlight shows top-rated films, progress through released credits including shorts, and what to watch next. **Full filmography** includes watched and unwatched films.
 
 Predictions use your ratings, the selected credit, genres and available TMDB averages. Watchlist films win ties. Without a prediction, titles follow ranked picks in watchlist and vote-count order. Dismissed films still appear in the full filmography.
 
@@ -73,11 +73,17 @@ Recommendations exclude TV adaptations and spin-offs identified by TMDB keywords
 
 **Recommended** combines your series average and the predicted rating for the next film. **Recently watched** uses diary dates. Hidden franchises stay in **Hidden** in this browser until you unhide them.
 
+Use **Review film matches** on Franchises to open the Dashboard correction form when film matching is incomplete. Short films, compilations, anthologies and TV spin-offs are filtered from discovery picks when identified. Music documentaries can appear in the Music section of Cinema blind spots.
+
 **Recommendations → Upcoming releases** ranks popular films from the next 180 days by predicted stars. Countdowns use worldwide release dates. The age limit applies, and films without enough matching history appear last.
 
 **Your library → Watchlist** ranks your watchlist by predicted stars. Pick a country, then select services, include free films or turn on **Compare subscriptions** to check availability. **Compare subscriptions** ranks services by how many distinct unwatched films they include in that country, with add-ons listed separately. The comparison uses the entire watchlist. Listings can be incomplete, and large lists take longer to check.
 
+**Film search** shows the rating from your export and the dates and ratings of logged viewings when available.
+
 In **Film search**, select **Add to comparison** for two or three films, then **Compare films** to compare predictions, runtimes and viewing options for your selected country. Switching profiles clears the comparison.
+
+**Film search** shows the rating from your export and the dates and ratings of logged viewings when available.
 
 In **Film search**, choose **Actors and directors** to look up a person. Choose a title from their filmography to see your predicted rating, viewing options and similar films. Films with acting and directing credits appear once with both roles.
 
@@ -140,6 +146,8 @@ After loading two or more profiles in **Find a film**, choose **Create Group Wra
 3. Choose **Compatibility** for shared favorites, rating differences and genre comparisons. Select **Create compatibility card** to preview a Story (1080 × 1920) or square PNG. Usernames are hidden unless you select **Show usernames**. The download matches the preview.
 4. Open **Find a film** to review the shared watchlist, adjust filters and select **Find movie-night picks**. The shared watchlist shows up to five posters, followed by a table of the remaining titles. Groups go straight to this view. Scores and compatibility cards are for pairs only.
 
+Compatibility labels reflect shared sample size. Fewer than 10 shared ratings give an early estimate, 10–24 a limited sample, 25–49 moderate confidence and 50 or more stronger confidence. These are descriptive labels. Select **Show all** to expand the five featured genres.
+
 Compatibility measures rating agreement across films you both rated. A match scores 100% and a 4½-star gap scores 0%, averaged across shared films. Below the score you’ll see shared favorites (both rated at least four stars) and the five biggest rating differences among the remaining films.
 
 Films everyone saved and nobody has watched come first. Group ranking favors the highest minimum predicted rating, then the highest combined prediction. Among similarly ranked picks, the app favors viewers whose preferences have appeared less often in earlier batches. Each card shows individual estimates when available. By default, films anyone has seen are excluded. Allowing a rewatch admits films seen by just one person. Everyone must have seen a series opener before its sequels can appear.
@@ -148,11 +156,11 @@ Films everyone saved and nobody has watched come first. Group ranking favors the
 
 ZIP uploads stay in the current session unless you choose to save a profile. Saved profiles store the film data and diary dates needed by the app. The database stores no raw ZIPs, reviews, or unrelated account details.
 
-In **Evolution**, choose month, quarter or year and move the slider handles to compare two periods. Only dated viewings count. Select a rating point to see that period’s top films. Highs and lows require three ratings. Genre changes require three distinct rated films in each period and a difference of at least 0.25 stars. The rating distribution uses each period’s share of rated viewings. The TMDB gap is the average absolute difference on a five-star scale.
+In **Evolution**, choose month, quarter or year and move the slider handles to compare two periods. Only dated viewings count. Select a rating point to see that period’s top films. The timeline uses periods with three or more ratings. When fewer than two periods qualify, it shows an early trend with all rated periods and skips the high and low labels. Genre changes require three distinct rated films in each period and a difference of at least 0.25 stars. The rating distribution uses each period’s share of rated viewings. The TMDB gap is the average absolute difference on a five-star scale.
 
 Viewing eras use quarters with at least five films with genre data. A genre or theme must appear in at least four films and 40% of the quarter, at least 20 percentage points above the rest of your history. Consecutive quarters with the same pattern merge. The latest three qualifying eras appear alongside the largest changes between first and last dated ratings. **Share your evolution** creates a Story for the selected comparison with optional username and the current theme.
 
-**Personality** shows your biggest rating differences from TMDB and recurring differences by genre, release decade and director. **Hidden gems** follows the year filter on Dashboard and can be hidden under **Customize dashboard**. Hidden gems uses balanced desktop rows of five to seven posters. Rating differences shows up to five films on desktop. Both show up to six films on screens up to 760 pixels wide. **Hidden gems** includes favorites released at least six months ago with 1–999 TMDB votes and a TMDB popularity score below 10. Films on either of TMDB’s daily and weekly top 20 trending lists are excluded.
+**Personality** shows your biggest rating differences from TMDB and recurring differences by genre, release decade and director. **Hidden gems** follows the year filter on Dashboard and can be hidden under **Customize dashboard**. Hidden gems uses balanced desktop rows of five to seven posters. Rating differences shows up to five films on desktop. Both show up to six films on screens up to 760 pixels wide. **Hidden gems** includes favorites released at least six months ago with 25–999 TMDB votes and a TMDB popularity score below 10. Films on either of TMDB’s daily and weekly top 20 trending lists are excluded.
 
 Film matching checks the title, original title and alternate names within one year of the Letterboxd year. When titles overlap, a feature matching the exact year takes priority. Vote count, popularity and runtime help resolve ties. The app flags unusually long runtimes for review and only searches TMDB’s film catalog. This helps when a festival premiere and wider release fall in different years. Search with a year to see nearby matches.
 
@@ -168,7 +176,7 @@ Film matching checks the title, original title and alternate names within one ye
 
 **Share cinema personality** exports a square card with your theme colors, personality matches, three strongest traits, favorite themes, up to five signature posters and optional username.
 
-Select a highlighted date in **Viewing calendar** to see the films you logged. **Biggest rating differences with TMDB** shows your rating, the TMDB average on a five-star scale and the difference below each poster. A positive gap means you rated the film higher.
+Select a colored day in the **Viewing calendar** heatmap to see your films and ratings. More intense colors mean more viewings. **Biggest rating differences with TMDB** shows your rating, the TMDB average on a five-star scale and the difference below each poster. A positive gap means you rated the film higher.
 
 Average rating, rating distribution, five-star favorites and TMDB comparisons use one current rating per film from ratings.csv. If the ratings file is missing, the latest rated diary entry for each film is used.
 

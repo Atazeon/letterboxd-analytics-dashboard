@@ -147,7 +147,12 @@ def load_franchises(profile, context, api_key, diary):
     _, _, rows, missing = cached
     if missing:
         st.caption("Some films couldn’t be matched. Progress may be incomplete.")
-        st.button("Retry franchise lookup", on_click=st.session_state.pop, args=("franchise_progress", None))
+        with st.container(horizontal=True):
+            if (st.session_state.get("diary_source") or ["example"])[0] != "example":
+                if st.button("Review film matches"):
+                    st.session_state.update(page="Dashboard", review_first=True)
+                    st.rerun()
+            st.button("Retry franchise lookup", on_click=st.session_state.pop, args=("franchise_progress", None))
     if not rows:
         st.info("Franchises appear here once you’ve watched a film in a series with at least two releases.")
     return rows
@@ -208,7 +213,7 @@ def series_card(row, show_next, region, api_key):
         title = f'{escape(movie["title"])} ({movie["release_date"][:4]})'
         text += f'<strong>{"Earlier film missed" if row.gap else "Up next"}</strong><span>{title}</span>'
         if row.prediction is not None:
-            text += f'<span>Predicted rating · <b>{row.prediction:g} ★</b></span>'
+            text += f'<span>Predicted rating · <b>{row.prediction:.1f} ★</b></span>'
         if region:
             options = watch_options(movie["id"], region, api_key, title=title)
     return f'<article class="movie-card series-card"><div class="movie-header">{image}<div>{text}</div></div>{options}</article>'

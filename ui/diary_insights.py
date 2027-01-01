@@ -1,5 +1,5 @@
 import json
-from calendar import Calendar, day_name, month_name
+from calendar import day_name, month_name, monthrange
 from collections import Counter, defaultdict
 from datetime import date
 from html import escape
@@ -13,6 +13,7 @@ from ui.saved_profile_ui import require_current_profile
 from ui.wrapped_story import personality_preview
 from ui.world_cinema import rated_tile
 from ui.presentation import loading_films, film_url, poster_grid, poster_html, poster_tile, summary_cards
+from core.diary_data import rating_minimum
 from core.movie_metadata import film_key, title_key, MetadataError, parallel_lookup, rated_movie, tmdb_get
 
 
@@ -95,23 +96,22 @@ def viewing_chart(counts, label, horizontal=False, *, accent="#68d7b0"):
 
 def calendar_html(frame, year):
     days = defaultdict(list)
-    for watched, name in frame.loc[frame["Watched Date"].dt.year == year, ["Watched Date", "Name"]].itertuples(index=False):
-        days[watched.month, watched.day].append(name)
+    for row in frame[frame["Watched Date"].dt.year == year].to_dict("records"):
+        watched = row["Watched Date"]
+        rating = row.get("Rating")
+        days[watched.month, watched.day].append(row["Name"] + (f" {rating:g} ★" if pd.notna(rating) else ""))
     months = []
     for month in range(1, 13):
-        cells = "".join(f"<span>{letter}</span>" for letter in "MTWTFSS")
-        for day in Calendar().itermonthdays(year, month):
-            if not day:
-                cells += "<span></span>"
-                continue
+        cells = []
+        for day in range(1, monthrange(year, month)[1] + 1):
             titles = days.get((month, day), [])
-            label = f"{month_name[month]} {day}" + (" · " + escape(", ".join(titles)) if titles else "")
             if titles:
-                cells += (f'<details name="calendar-day" data-count="{min(len(titles), 3)}" title="{label}">'
-                          f'<summary aria-label="{label}">{day}</summary><div>{label}</div></details>')
+                label = f"{month_name[month]} {day} · " + escape(", ".join(titles))
+                cells.append(f'<details name="calendar-day" data-count="{min(len(titles), 3)}" title="{label}">'
+                             f'<summary aria-label="{label}">{day}</summary><div>{label}</div></details>')
             else:
-                cells += f'<span data-count="0">{day}</span>'
-        months.append(f"<section><b>{month_name[month]}</b><div>{cells}</div></section>")
+                cells.append('<span data-count="0"></span>')
+        months.append(f'<section><b>{month_name[month][:3]}</b>{"".join(cells)}</section>')
     total = sum(map(len, days.values()))
     summary = f"{total} {'entry' if total == 1 else 'entries'} over {len(days)} {'day' if len(days) == 1 else 'days'}"
     return f'<strong>{summary}</strong><div class="viewing-calendar" tabindex="0" role="region" aria-label="Viewing calendar for {year}">{"".join(months)}</div>'
@@ -327,7 +327,7 @@ def render_calendar(frame):
                             label_visibility="collapsed") if len(years) > 1 else years[0]
         if len(years) == 1:
             st.caption(str(year))
-    st.html(cached_calendar_html(frame, int(year)))
+    st.html(cached_calendar_html(frame[["Watched Date", "Name", "Rating"]], int(year)))
 
 
 def hidden_gems(favorites, trending=(), today=None):
@@ -336,7 +336,7 @@ def hidden_gems(favorites, trending=(), today=None):
 
     return sorted(
         (film for film in favorites
-         if film["rating"] >= 4 and 0 < film["votes"] < 1000
+         if film["rating"] >= 4 and 25 <= film["votes"] < 1000
          and film.get("release_date") and film["release_date"] <= cutoff
          and film.get("popularity") is not None and film["popularity"] < 10
          and film.get("id") and film["id"] not in trending),
@@ -398,7 +398,7 @@ def group_counts(films, labels):
 
 def preference_stats(stats, metric):
     if metric == "Average":
-        stats = stats[stats.Rated >= 3]
+        stats = stats[stats.Rated >= rating_minimum(stats)]
     return stats.sort_values([metric, "Rated"], ascending=False, kind="stable")
 
 
@@ -518,9 +518,9 @@ def render_gems(favorites, api_key):
         return
     cards = []
     for film in gems:
-        votes = film["votes"]
+        votes = int(film["votes"])
         details = (f'<div class="poster-stats"><b>{film["rating"]:g} ★</b>'
-                   f'<span>{votes:,} TMDB {"vote" if votes == 1 else "votes"}</span></div>')
+                   f'<span>{votes:,} TMDB votes</span></div>')
         cards.append(poster_tile(f"{film['title']} ({film['year']})", film.get("poster"), details, film_url(film.get("id"))))
     st.html(poster_grid(cards, adaptive=True, mobile_limit=True))
 
@@ -542,11 +542,10 @@ def favorites_by_category(rated, groups=None):
     for kind, _, counts in groups:
         if kind == "Language":
             continue
-        stats = counts[counts.Rated >= 3]
+        stats = preference_stats(counts, "Average")
         if stats.empty:
             continue
-        scores = (stats.Average * stats.Rated + 5 * rated["Rating"].mean()) / (stats.Rated + 5)
-        best = stats.assign(score=scores).sort_values(["score", "Rated"], ascending=False).iloc[0]
+        best = stats.iloc[0]
         preferences[kind] = (str(best.name), best.Average, int(best.Rated))
     return preferences
 
@@ -764,14 +763,14 @@ def personal_insights(films, rated, patterns=()):
     insights = []
     genres = films.assign(genre=films.Genres.astype("string").str.split(", ")).explode("genre")
     stats = genres.groupby("genre").Rating.agg(["size", "count", "mean"])
-    reliable = stats[stats["count"] >= 5]
+    reliable = preference_stats(stats.rename(columns={"count": "Rated", "mean": "Average"}), "Average")
     if not reliable.empty:
         common = stats["size"].idxmax()
-        best = reliable["mean"].idxmax()
-        score = reliable.loc[best, "mean"]
+        best = reliable.index[0]
+        score = reliable.loc[best, "Average"]
         if common == best:
-            insights.append(f"{best} is your most watched genre and averages {score:.2f} stars across {reliable.loc[best, 'count']} ratings.")
-        elif common in reliable.index and score - reliable.loc[common, "mean"] >= .15:
+            insights.append(f"{best} is your most watched genre and averages {score:.2f} stars across {reliable.loc[best, 'Rated']} ratings.")
+        elif common in reliable.index and score - reliable.loc[common, "Average"] >= .15:
             insights.append(f"You watch {common} most often, but {best} earns your highest average at {score:.2f} stars.")
     if patterns:
         theme, average, _, examples = patterns[0]

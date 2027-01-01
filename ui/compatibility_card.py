@@ -3,6 +3,14 @@ from PIL import Image, ImageDraw
 from ui.presentation import DEFAULT_PALETTE, draw_line, png_bytes, story_canvas
 
 
+def sample_label(count):
+    if count < 10:
+        return "Early estimate"
+    if count < 25:
+        return "Limited sample"
+    return "Moderate confidence" if count < 50 else "Stronger confidence"
+
+
 def compatibility_card(names, score, count, favorites, story=False, palette=DEFAULT_PALETTE):
     white, muted = "#eef3f7", "#b8c6d4"
     if story:
@@ -28,7 +36,7 @@ def compatibility_card(names, score, count, favorites, story=False, palette=DEFA
     line(center - 22, f"{score}%", 130 if story else 98)
     line(center + 65, "compatibility", 38 if story else 30, muted)
     label = "film" if count == 1 else "films"
-    line(center + radius + 62, f"{count} {label} rated together" + ("  ·  Early estimate" if count < 5 else ""), 32, muted)
+    line(center + radius + 62, f"{count} {label} rated together · {sample_label(count)}", 32, muted)
     top, height = (1280, 355) if story else (744, 236)
     draw.rounded_rectangle((65, top, 1015, top + height), radius=28, fill=palette.panel)
     line(top + height // 5, "SHARED FAVORITES", 30, palette.accent)

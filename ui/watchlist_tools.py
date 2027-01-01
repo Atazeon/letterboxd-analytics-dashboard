@@ -33,10 +33,10 @@ def watchlist_tools(rows, profile, diary, owner):
         st.subheader(f"Unwatched watchlist · {len(unseen):,}", anchor=False)
         hours, finish, capacity = st.columns(3)
         hours.metric("Hours left" if len(runtimes) == len(unseen) else "Known hours",
-                     f"{sum(runtimes) / 60:,.1f}" if runtimes else "—")
+                     f"{sum(runtimes) / 60:,.1f}" if runtimes else "—", border=True)
         hint = "Assumes you spend your recent first-watch pace on this watchlist. Needs three dated films in the past year."
-        finish.metric("Estimated finish", estimate[0].strftime("%b %Y") if estimate else "—", help=hint)
-        capacity.metric("By year end", f"{estimate[1]} of {len(unseen)}" if estimate else "—", help=hint)
+        finish.metric("Estimated finish", estimate[0].strftime("%b %Y") if estimate else "—", help=hint, border=True)
+        capacity.metric("By year end", f"{estimate[1]} of {len(unseen)}" if estimate else "—", help=hint, border=True)
 
     dates = {(title_key(f["title"]), f["year"]): f.get("date") for f in profile["watchlist"]}
     ages = {}

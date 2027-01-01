@@ -19,7 +19,7 @@ class TasteTests(unittest.TestCase):
 
         with patch("ui.diary_insights.rated_movie", side_effect=details):
             favorites = favorite_details(rated, "test")
-        self.assertEqual([f["title"] for f in hidden_gems(favorites)], ["1", "2"])
+        self.assertEqual([f["title"] for f in hidden_gems(favorites)], ["2"])
 
     def test_preference_runtime_boundaries_and_unrated_films(self):
         import pandas as pd

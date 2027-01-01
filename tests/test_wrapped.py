@@ -33,8 +33,8 @@ class WrappedTests(TestCase):
         app = AppTest.from_file("../dashboard.py").run()
         next(button for button in app.button if button.label == "Try Atazeon’s example").click().run()
         self.assertEqual([h.value.split(" (")[0] for h in app.subheader if not h.value.startswith("On this day")], [
-            "Watching habits", "Five-star favorites", "Most watched",
-            "Hidden gems", "Film Wrapped",
+            "Watching habits", "Film Wrapped", "Five-star favorites", "Most watched",
+            "Hidden gems",
         ])
         blocks = [block.value for block in app.get("html")]
         positions = [next(i for i, block in enumerate(blocks) if key in block)

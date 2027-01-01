@@ -53,7 +53,7 @@ class MovieSearchTests(TestCase):
         history[3] = ("Same director", 5, traits(movie(3, "Same director", director=10, genre=3)), None)
         history[4] = ("Same genre", 1, traits(movie(4, "Same genre", director=20)), None)
         score, reasons, _ = predict_rating(target, history)
-        self.assertEqual(score, 4)
+        self.assertEqual(score, 3.9)
         self.assertIn("Same director", reasons[0])
         self.assertIn("2 related films", reasons[1])
 
@@ -69,15 +69,15 @@ class MovieSearchTests(TestCase):
         target = movie(1, "Target")
         history = {2: ("Similar", 5, traits(movie(2, "Similar", director=2)), None),
                    3: ("Other", 1, traits(movie(3, "Other", genre=2, director=3)), None)}
-        self.assertEqual(predict_rating(target, history)[0], 3.5)
+        self.assertEqual(predict_rating(target, history)[0], 3.7)
 
     def test_adjusted_community_prediction_and_fallbacks(self):
         target = dict(movie(1, "Target"), vote_count=50, vote_average=6)
         similar = traits(target)
         history = {i: ("Similar", 4, similar, 4.5) for i in range(2, 7)}
-        self.assertEqual(predict_rating(target, history)[0], 3)
+        self.assertEqual(predict_rating(target, history)[0], 2.8)
         history[1] = ("Target", 5, similar, 3)
-        self.assertEqual(predict_rating(target, history)[0], 3)
+        self.assertEqual(predict_rating(target, history)[0], 2.8)
         for fields in ({"vote_count": 49}, {"vote_average": 0}, {"vote_average": None}):
             self.assertEqual(predict_rating(dict(target, **fields), history)[0], 4)
         history[2] = ("Similar", 4, similar, None)
@@ -90,15 +90,15 @@ class MovieSearchTests(TestCase):
         themed = traits(target)
         history = {i: ("Other", 3, ordinary, 3) for i in range(2, 6)}
         history[6] = ("Related", 3, themed, 1)
-        self.assertEqual(predict_rating(target, history)[0], 4.5)
+        self.assertEqual(predict_rating(target, history)[0], 4.3)
         history[1] = ("Target", 1, themed, 5)
-        self.assertEqual(predict_rating(target, history)[0], 4.5)
+        self.assertEqual(predict_rating(target, history)[0], 4.3)
         history[6] = ("Related", 3, themed, 5)
-        self.assertEqual(predict_rating(target, history)[0], 1.5)
+        self.assertEqual(predict_rating(target, history)[0], 1.7)
         history[6] = ("Related", 3, themed, None)
         self.assertEqual(predict_rating(target, history)[0], 3)
         history[6] = ("Other", 3, ordinary, 5)
-        self.assertEqual(predict_rating(target, history)[0], 2.5)
+        self.assertEqual(predict_rating(target, history)[0], 2.7)
 
     def test_filmography_combines_roles_and_excludes_unrelated_credits(self):
         cast = [movie(1, "First"), movie(1, "First"), movie(2, "Second", 2020)]
@@ -158,7 +158,7 @@ class MovieSearchTests(TestCase):
                 self.assertFalse(app.exception)
 
             search("Dune")
-            self.assertTrue(any("Predicted rating" in h.value and "5 / 5 ★" in h.value and "Dune (2021)" in h.value for h in app.get("html")))
+            self.assertTrue(any("Predicted rating" in h.value and "5.0 / 5 ★" in h.value and "Dune (2021)" in h.value for h in app.get("html")))
             self.assertTrue(any("Estimated range · 4.5–5 ★" in h.value for h in app.get("html")))
             next(box for box in app.selectbox if box.label == "Search results").select(2).run()
             self.assertFalse(app.exception)

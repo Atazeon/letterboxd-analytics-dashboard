@@ -1,10 +1,11 @@
 import re
 
+import pandas as pd
 import streamlit as st
 
 from ui.saved_profile_ui import require_current_profile
 
-from core.movie_metadata import MetadataError, matching_movies, tmdb_get
+from core.movie_metadata import MetadataError, film_key, movie_names, title_key, matching_movies, tmdb_get
 from ui.recommendation_ui import movie_card, prediction_history
 from core.recommendations import predict_rating, movie_age_rating, watched_index, watched_movie
 
@@ -28,12 +29,44 @@ def movie_label(movie):
     return f"{label} · {movie['runtime']} min" if movie.get("runtime") else label
 
 
-def predicted_card(movie_id, profile, context, api_key, get):
+def viewing_history(movie, profile, diary):
+    release = (movie.get("release_date") or "")[:4]
+    names = movie_names(movie)
+    matches = {**profile.get("_matched_ids", {}), **profile.get("matches", {})}
+    for entry in profile.get("rated", []) + profile.get("watched", []):
+        if entry.get("tmdb_id"):
+            matches.setdefault(film_key(entry["title"], entry["year"]), entry["tmdb_id"])
+
+    def same(name, year):
+        if pd.isna(year):
+            return False
+        mid = matches.get(film_key(name, int(year)))
+        return mid == movie["id"] if mid else release.isdigit() and int(year) == int(release) and title_key(name) in names
+
+    entries = []
+    if diary is not None and not diary.empty:
+        dated = diary.dropna(subset=["Watched Date"]).sort_values("Watched Date", ascending=False, kind="stable")
+        for name, year, day, rating in dated[["Name", "Year", "Watched Date", "Rating"]].itertuples(index=False, name=None):
+            if same(name, year):
+                entries.append(f"{day:%b %d, %Y}" + (f" · {rating:g} ★" if pd.notna(rating) else ""))
+    rating = next((film.get("rating") for film in profile.get("rated", [])
+                   if same(film["title"], film["year"])), None)
+    return rating, entries
+
+
+def predicted_card(movie_id, profile, context, api_key, get, diary=None):
     movie = get(f"movie/{movie_id}", append_to_response="credits,alternative_titles,keywords,release_dates")
     history = prediction_history(profile, context, get)
     prediction = predict_rating(movie, history)
     reasons = prediction.reasons
-    if movie_id not in history:
+    rating, viewings = viewing_history(movie, profile, diary)
+    if movie_id not in history and rating is not None:
+        reasons.insert(0, f"You rated this film {rating:g} ★.")
+    if viewings:
+        reasons.insert(0, "Last watched " + viewings[0])
+        if len(viewings) > 1:
+            reasons.insert(1, "Earlier viewings · " + " → ".join(reversed(viewings[1:])))
+    if movie_id not in history and not viewings and rating is None:
         if watched_movie(movie, watched_index(profile["watched"])):
             reasons.insert(0, "Already watched.")
         elif watched_movie(movie, watched_index(profile["watchlist"])):
@@ -81,7 +114,7 @@ def person_films(query, get, key):
         return film_id, options[film_id]
 
 
-def render_movie_search(profile, context, api_key):
+def render_movie_search(profile, context, api_key, diary=None):
     def get(path, **params):
         return tmdb_get(path, api_key, **params)
 
@@ -124,7 +157,7 @@ def render_movie_search(profile, context, api_key):
             if len(options) > 1:
                 movie_id = st.selectbox("Search results", list(options), format_func=options.get, key=f"result_{context}_{query}")
             label = options[movie_id]
-        card, _ = predicted_card(movie_id, profile, context, api_key, get)
+        card, _ = predicted_card(movie_id, profile, context, api_key, get, diary)
         st.html(f'<div class="search-result">{card}</div>')
         return movie_id, re.sub(r" · \d+ min$", "", label)
     except MetadataError as error:

@@ -13,7 +13,7 @@ from core.movie_metadata import (
     parallel_lookup,
     tmdb_get,
 )
-from core.recommendations import based_on_tv, watched_index, watched_movie
+from core.recommendations import discovery_eligible, watched_index, watched_movie
 from ui.movie_search import movie_label
 from ui.presentation import (
     film_url,
@@ -48,7 +48,7 @@ def searches(genres, decades, turn):
     genre_title = f"Explore more of {genre}" if genres[genre] else f"Discover a new genre · {genre}"
     decade_title = f"Explore more of the {decade}s" if decades[decade] else f"Discover the {decade}s"
     yield genre_title, f"{genres[genre]} watched", {
-        **ranked, "with_genres": GENRES[genre],
+        **ranked, "with_genres": GENRES[genre], **({"without_genres": 10402} if genre == "Documentary" else {}),
     }
     yield decade_title, f"{decades[decade]} watched", {
         **ranked, "primary_release_date.gte": f"{decade}-01-01", "primary_release_date.lte": f"{decade+9}-12-31",
@@ -82,6 +82,7 @@ def blind_spots(get, seen, genres, decades, turn):
     def details(mid):
         return get(f"movie/{mid}", append_to_response=CANDIDATE_FIELDS)
 
+    music = rows[0][2].get("with_genres") == GENRES["Music"]
     pools = [candidates(params) for _, _, params in rows]
     picks = [[] for row in rows]
     used = set(seen)
@@ -97,7 +98,9 @@ def blind_spots(get, seen, genres, decades, turn):
         if not batch:
             break
         for movie in parallel_lookup(details, list(batch)):
-            if not movie or movie.get("id") not in batch or watched_movie(movie, seen) or based_on_tv(movie):
+            if not movie or movie.get("id") not in batch or watched_movie(movie, seen):
+                continue
+            if not discovery_eligible(movie, music=music and batch[movie["id"]] is picks[0]):
                 continue
             if movie.get("belongs_to_collection") or (movie.get("runtime") or 0) < 60:
                 continue
@@ -130,7 +133,9 @@ def show_blind_spots(films, profile, api_key, feedback_key):
     if st.button("Refresh picks", icon=":material/refresh:"):
         st.session_state[key] = st.session_state.get(key, 0) + 1
     turn = st.session_state.get(key, 0)
-    blocked = seen | dismissed
+    recommended = {movie["id"] for key in ("recommendations", "similar_results", "world_picks")
+                   for batch in st.session_state.get(key, {}).get("batches", []) for movie in batch}
+    blocked = seen | dismissed | recommended
     signature = (feedback_key, turn, blocked, genres, decades, date.today())
     previous, expires, rows = st.session_state.get("blind_results", (None, 0, []))
     failed = False

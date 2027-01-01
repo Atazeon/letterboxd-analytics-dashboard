@@ -55,7 +55,9 @@ class PeopleTests(TestCase):
 
     def test_gallery_discovery_full_credits_and_actor_story(self):
         movies = [movie(i, title) for i, title in enumerate(("One", "Two", "Three", "New"), 1)]
-        def get(path, key):
+        def get(path, key, **params):
+            if path.startswith("movie/"):
+                return movies[int(path.split("/")[1]) - 1]
             return {"crew": [dict(m, job="Director") for m in movies], "cast": movies}
         picks = {"movies": [{"title": "New", "features": {"directors": [(7, "New director")], "cast": [(8, "New actor")]}}]}
         with patch("ui.people.tmdb_get", side_effect=get), patch("ui.people.prediction_history", return_value={}), \

@@ -26,7 +26,7 @@ def render_discover(page, df, profile, context, api_key, feedback_key):
     if page == "Film search":
         st.button("Back", icon=":material/arrow_back:", on_click=navigate,
                   args=(st.session_state.get("search_origin", "Dashboard"),))
-        seed = render_movie_search(profile, context, api_key)
+        seed = render_movie_search(profile, context, api_key, df)
         comparison_controls(seed, profile, context, api_key, similar_picks)
     elif page == "Cinema blind spots":
         if not api_key:

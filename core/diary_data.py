@@ -12,6 +12,10 @@ MAX_BYTES = 20 * 1024 * 1024
 METADATA_COLUMNS = ["Runtime", "Genres", "Poster_URL", "Film_URL", "TMDB_Rating", "Language", "Directors", "Countries", "Actors", "Keywords", "Votes", "Collection", "TMDB_ID", "Release", "Popularity"]
 
 
+def rating_minimum(stats):
+    return 5 if stats.Rated.ge(5).any() else 3
+
+
 def export_files(archive):
     ignored = {"deleted", "orphaned", "__macosx", "lists"}
     files = {}

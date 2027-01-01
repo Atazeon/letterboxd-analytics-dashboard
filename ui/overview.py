@@ -122,6 +122,8 @@ def render_overview(page, df, profile, matches, context, api_key, source, handle
             if source == "saved" and st.button("Since last export"):
                 show_changes(store, *saved, profile)
 
+    show_review = page == "Dashboard" and source != "example" and api_key
+    review = st.container() if show_review and st.session_state.get("review_first") else None
     state = library_state(df, profile, matches, context)
     films = state["films"]
     if page == "Dashboard":
@@ -176,14 +178,15 @@ def render_overview(page, df, profile, matches, context, api_key, source, handle
                     render_top_weekday(df)
                     render_calendar(df)
 
+        if "Film Wrapped" in layout:
+            render_film_wrapped(full_diary, context, handle, filtered=year != "All time")
         if not films.empty:
             render_posters(films, df, layout)
         if "Hidden gems" in layout and api_key and not films.empty:
             dashboard_gems(films, context, year, api_key)
-        if "Film Wrapped" in layout:
-            render_film_wrapped(full_diary, context, handle, filtered=year != "All time")
-        if source != "example" and api_key:
-            review_matches(library, profile, api_key, context, store, saved)
+        if show_review:
+            with review or st.container():
+                review_matches(library, profile, api_key, context, store, saved)
 
     else:
         render_achievements(df, films, minutes, year, full_diary, years)

@@ -20,7 +20,7 @@ from core.pairing import (
     shared_unwatched,
 )
 from storage.saved_profiles import username_key
-from ui.compatibility_card import compatibility_card
+from ui.compatibility_card import compatibility_card, sample_label
 from ui.library import example_diary
 from ui.presentation import (
     film_url,
@@ -54,7 +54,6 @@ def render_compatibility(profiles, names):
 
     score, count = comparison
     films = "film" if count == 1 else "films"
-    estimate = " · Early estimate" if count < 5 else ""
 
     def panel(title, rows, empty):
         content = f"<strong>{title}</strong>"
@@ -72,7 +71,7 @@ def render_compatibility(profiles, names):
             <div class="compatibility-heading">
                 <span class="match-score" style="--score:{score}%"><b>{score}%</b></span>
                 <span><strong>Movie Night compatibility</strong><br>
-                You both rated {count} {films}{estimate}</span>
+                You both rated {count} {films} · {sample_label(count)}</span>
             </div>
             <div class="match-lists">
                 {panel("Shared favorites", favorites, "No films you both rated 4 stars or higher yet.")}
@@ -170,7 +169,10 @@ def render_genres(profiles, names, api_key, known):
         st.caption("No rated genres in common yet.")
         return
     rows = ""
-    for genre in sorted(common, key=lambda g: (-min(left[g][0], right[g][0]), g)):
+    ranked = sorted(common, key=lambda g: (-min(left[g][0], right[g][0]), g))
+    if len(ranked) > 5 and not st.toggle(f"Show all {len(ranked)} genres"):
+        ranked = ranked[:5]
+    for genre in ranked:
         x, y = left[genre][0], right[genre][0]
         label = "Both enjoy" if min(x, y) >= 4 else "Different tastes" if abs(x - y) >= 1 else "Similar ratings"
         rows += f"<tr><td>{escape(genre)}<br><small>{label}</small></td>"

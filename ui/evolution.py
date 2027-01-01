@@ -9,7 +9,7 @@ import streamlit as st
 
 from core.diary_data import diary_films
 from core.movie_metadata import title_key
-from ui.diary_insights import compare_ratings, film_themes
+from ui.diary_insights import compare_ratings, film_themes, preference_stats
 from ui.presentation import draw_line, png_bytes, poster_grid, poster_tile, selected_palette, story_canvas, summary_cards
 from ui.saved_profile_ui import require_current_profile
 from ui.world_cinema import rated_tile
@@ -34,8 +34,8 @@ def films_by_genre(entries):
 
 
 def genre_ratings(groups):
-    stats = groups.Rating.agg(["size", "mean"])
-    return stats[stats["size"] >= 3]["mean"].sort_values(ascending=False)
+    stats = groups.Rating.agg(Rated="count", Average="mean")
+    return preference_stats(stats, "Average").Average
 
 
 def comparison(entries):
@@ -97,19 +97,26 @@ def show_timeline(stats, groups, frequency, palette):
     if rated.empty:
         st.caption("Rate films in your diary to see a rating timeline.")
         return
-    domain = rating_domain(rated.Average)
     eligible = rated[rated.Rated >= 3]
+    if len(eligible) >= 2:
+        if len(eligible) < len(rated):
+            st.caption("Showing periods with at least 3 ratings.")
+        points = [point for point in points if not 0 < point["Rated"] < 3]
+    else:
+        eligible = rated
+        st.caption("Early trend · Includes periods with fewer than 3 ratings.")
+    domain = rating_domain(eligible.Average)
     peaks = []
-    if eligible.Average.nunique() > 1:
+    if len(eligible) >= 2 and eligible.Rated.ge(3).all() and eligible.Average.nunique() > 1:
         high, low = eligible.Average.idxmax(), eligible.Average.idxmin()
         peaks = [period_label(high), period_label(low)]
-        st.caption(f"Periods with 3+ ratings · Highest · {period_label(high)} · {rated.at[high, 'Average']:.2f} ★     |     "
+        st.caption(f"Highest · {period_label(high)} · {rated.at[high, 'Average']:.2f} ★     |     "
                    f"Lowest · {period_label(low)} · {rated.at[low, 'Average']:.2f} ★")
     labels = []
     if len(points) <= 7:
         labels.append({
             "transform": [{"filter": "isValid(datum.Average)"}],
-            "mark": {"type": "text", "fontWeight": "bold", "fontSize": 12,
+            "mark": {"type": "text", "fontWeight": "bold", "fontSize": 12, "color": "#eef3f7",
                      "dy": {"expr": "scale('y', datum.Average) < 24 ? 17 : -17"}},
             "encoding": {"text": {"field": "Average", "type": "quantitative", "format": ".2f"}},
         })

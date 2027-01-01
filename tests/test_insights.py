@@ -25,11 +25,11 @@ class InsightTests(unittest.TestCase):
         for value in ("A &amp; B (2001)", "3 ★", "TMDB 4.25 / 5", "-1.25 ★", "No poster available"):
             self.assertIn(value, card)
         film = dict(title="<Film>", year=2001, id=2, popularity=1, rating=4.5,
-                    release_date="2001-10-01", votes=1, poster="/movie.jpg")
+                    release_date="2001-10-01", votes=980.0, poster="/movie.jpg")
         with patch("ui.diary_insights.tmdb_get", return_value={"results": []}):
             render_gems([film], "test")
         card = html.call_args.args[0]
-        for value in ("&lt;Film&gt; (2001)", "4.5 ★", "1 TMDB vote", "w342/movie.jpg"):
+        for value in ("&lt;Film&gt; (2001)", "4.5 ★", "980 TMDB votes", "w342/movie.jpg"):
             self.assertIn(value, card)
 
     @patch("ui.diary_insights.st.html")
@@ -37,7 +37,7 @@ class InsightTests(unittest.TestCase):
         render_gaps(pd.DataFrame([dict(Name=f"Gap {i}", Year=2000, Rating=4, Average=4-i/2, Gap=i/2)
                                   for i in range(1, 9)]))
         gems = [dict(title=f"Gem {i}", year=2000, id=i, popularity=1, rating=5,
-                     release_date="2000-01-01", votes=i) for i in range(8, 0, -1)]
+                     release_date="2000-01-01", votes=i+24) for i in range(8, 0, -1)]
         with patch("ui.diary_insights.tmdb_get", return_value={"results": []}):
             render_gems(gems, "test")
         gaps, gems_grid = [call.args[0] for call in html.call_args_list]

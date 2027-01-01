@@ -90,7 +90,7 @@ class ListProgressTests(TestCase):
             app.toggle[0].set_value(True).run()
             self.assertFalse(app.exception)
             self.assertEqual([f["year"] for f in rank.call_args.args[0]], [2021])
-            self.assertEqual(app.dataframe[0].value.iloc[0]["Rating"], "Predicted 4 ★")
+            self.assertEqual(app.dataframe[0].value.iloc[0]["Rating"], "Predicted 4.0 ★")
             app.selectbox[0].select("Watched").run()
             self.assertEqual(len(app.dataframe[0].value), 2)
             self.assertEqual(rank.call_count, 2)

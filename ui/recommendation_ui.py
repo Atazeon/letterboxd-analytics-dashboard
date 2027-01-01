@@ -3,6 +3,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from html import escape
 from random import randrange
+import re
 
 from cachetools import TTLCache
 import requests
@@ -259,8 +260,11 @@ def watch_options(movie_id, region, api_key, availability=None, title=""):
         for provider in availability.get(key, []):
             path = provider.get("logo_path")
             if path and path.startswith("/") and provider.get("provider_name"):
-                name = service_name(provider["provider_name"])
-                logos.setdefault(name, path)
+                brand = re.sub(r"\s*\(?(?:(?:amazon|apple tv|roku|prime video) channels?|store)\)?$", "",
+                               provider["provider_name"], flags=re.I)
+                name = service_name(brand or provider["provider_name"])
+                if path not in logos.values():
+                    logos.setdefault(name, path)
         if providers:
             options.append(f"<p><strong>{label}</strong> · {escape(', '.join(providers))}</p>")
     if not options:
@@ -375,7 +379,7 @@ def watchlist_availability(rows, watched, region, services, free, get):
 
 def prediction_label(row):
     stars = row["Predicted rating"]
-    return row["Estimated range"] or (f"{stars:g} ★" if stars is not None else "—")
+    return row["Estimated range"] or (f"{stars:.1f} ★" if stars is not None else "—")
 
 
 def prediction_tile(row, days=None):
@@ -497,7 +501,7 @@ def discovery_filters(context, api_key, *, group=False, similar=False, has_watch
 
     active = [] if variety == "Balanced" else [variety]
     if region:
-        active.extend([region, *st.session_state[key + "_services"], *st.session_state[key + "_channels"]])
+        active.extend([f"Region · {region}", *st.session_state[key + "_services"], *st.session_state[key + "_channels"]])
     if free:
         active.append("Free with or without ads")
     if watchlist != WATCHLIST[0]:
@@ -590,7 +594,7 @@ def show_upcoming(profile, context, api_key, dismissed, age_rating, excluded, di
         release = date.fromisoformat(movie["release_date"])
         days = (release - today).days
         countdown = "Tomorrow" if days == 1 else f"In {days} days"
-        stars = prediction.estimated_range or (f"{prediction.stars:g} ★" if prediction.stars else "Unranked")
+        stars = prediction.estimated_range or (f"{prediction.stars:.1f} ★" if prediction.stars else "Unranked")
         if display != DISPLAY[0]:
             stars = f"<details><summary>Rating</summary>{stars}</details>"
         details = f'<div class="poster-stats"><span>{release:%b %d} · {countdown}</span><b>{stars}</b></div>'
@@ -651,7 +655,7 @@ def shortlist_controls(shortlist, display):
             if display == DISPLAY[0]:
                 for name, prediction in movie.get("predictions", {}).items():
                     if prediction.stars is not None:
-                        details.append(f"{escape(name)} · {prediction.stars:g} ★")
+                        details.append(f"{escape(name)} · {prediction.stars:.1f} ★")
             tiles.append(poster_tile(movie["title"], movie.get("poster_path"),
                                      '<div class="poster-stats">' + "<br>".join(details) + "</div>", film_url(movie["id"])))
         st.html(poster_grid(tiles))
@@ -845,7 +849,7 @@ def movie_card(movie, watched, api_key, region=None, prediction=None, histories=
         if movie.get("explore_genre") and value.stars is None:
             continue
         label = escape(name) if group else "Predicted rating"
-        stars = f"{value.stars:g} / 5 ★" if value.stars is not None else "Not enough data"
+        stars = f"{value.stars:.1f} / 5 ★" if value.stars is not None else "Not enough data"
         if group and value.estimated_range:
             stars += f' <small>({value.estimated_range})</small>'
         match += f'<div class="predicted-rating"><strong>{label}</strong><b>{stars}</b></div>'

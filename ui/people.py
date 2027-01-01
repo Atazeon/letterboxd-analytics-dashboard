@@ -7,8 +7,9 @@ from random import choice
 import pandas as pd
 import streamlit as st
 
-from core.movie_metadata import MetadataError, parallel_lookup, tmdb_get
-from core.recommendations import predict_rating, recommend, watched_index, watched_movie
+from core.movie_metadata import CANDIDATE_FIELDS, MetadataError, parallel_lookup, tmdb_get
+from core.diary_data import rating_minimum
+from core.recommendations import discovery_eligible, predict_rating, recommend, watched_index, watched_movie
 from ui.movie_search import filmography, movie_label
 from ui.presentation import (draw_line, film_url, loading_films, png_bytes, poster_grid, poster_limit,
                              poster_tile, selected_palette, story_canvas, summary_cards)
@@ -24,7 +25,7 @@ SORTS = {"Most watched": "Films", "Highest rated": "Average", "Most favorites": 
 
 def ranked_people(stats, metric):
     if metric == "Average":
-        stats = stats[stats.Rated >= 3]
+        stats = stats[stats.Rated >= rating_minimum(stats)]
     elif metric == "Favorites":
         stats = stats[stats.Favorites > 0]
     return stats.sort_values([metric, "Rated", "Name"], ascending=[False, False, True])
@@ -97,7 +98,7 @@ def next_films(unseen, person, name, role, history, watchlist):
         genres = [{"id": g, "name": str(g)} for g in movie.get("genre_ids", [])]
         prediction = predict_rating({**movie, "genres": genres, "credits": credits}, history) if history else None
         stars = prediction.stars if prediction else None
-        score = (prediction.estimated_range or f"{stars:g} ★") if stars else ""
+        score = (prediction.estimated_range or f"{stars:.1f} ★") if stars else ""
         rows.append((movie, stars or 0, watched_movie(movie, saved), score))
     return sorted(rows, key=lambda r: (r[1], r[2], r[0].get("vote_count") or 0), reverse=True)
 
@@ -114,15 +115,32 @@ def show_credits(progress, profile, person, name, role, context, api_key, dismis
             except MetadataError:
                 st.caption("Predictions are temporarily unavailable.")
         rows = next_films(unseen, person, name, role, history, profile.get("watchlist", []))
-        st.markdown("**What to watch next**")
-        if any(row[1] for row in rows):
+        limit = poster_limit("people_next")
+
+        def eligible(row):
+            try:
+                movie = tmdb_get(f"movie/{row[0]['id']}", api_key, append_to_response=CANDIDATE_FIELDS)
+            except MetadataError:
+                return False
+            return bool(movie and movie.get("runtime") and discovery_eligible(movie))
+
+        picks = []
+        for offset in range(0, min(len(rows), limit * 3), limit):
+            batch = rows[offset:offset + limit]
+            picks.extend(row for row, ok in zip(batch, parallel_lookup(eligible, batch)) if ok)
+            if len(picks) >= limit:
+                break
+        if picks:
+            st.markdown("**What to watch next**")
+        if any(row[1] for row in picks):
             st.caption("Predicted ratings · Ranges indicate less certain picks")
         tiles = []
-        for movie, _, saved, score in rows[:poster_limit("people_next")]:
+        for movie, _, saved, score in picks[:limit]:
             rating = f"<b>{score}</b>" if score else ""
             details = f'<div class="poster-stats">{rating}{"Watchlist" if saved else ""}</div>'
             tiles.append(poster_tile(movie_label(movie), movie.get("poster_path"), details, film_url(movie["id"])))
-        st.html(poster_grid(tiles))
+        if tiles:
+            st.html(poster_grid(tiles))
     if st.toggle("Full filmography", key=f"credits_{role}_{person}"):
         st.dataframe([{"Film": movie_label(m), "Status": "Watched" if watched else "Unwatched",
                        "Letterboxd": film_url(m["id"])} for m, watched in progress],
@@ -145,7 +163,7 @@ def collaborations(subset, person, role):
 def spotlight(films, profile, role, person, name, photo, context, api_key, dismissed):
     subset = person_films(films, role, person)
     average = subset.Rating.mean()
-    with st.container(border=True):
+    with st.container(border=True, key="person_detail"):
         left, right = st.columns([1, 5])
         with left:
             if photo:

@@ -11,7 +11,7 @@ from cachetools import TTLCache, cached
 from core.movie_metadata import CANDIDATE_FIELDS, MetadataError, MovieNotFound, find_movie, movie_names, parallel_lookup, rated_movie, title_key
 
 
-MODEL = "keywords-genres-v1"
+MODEL = "keywords-genres-v2"
 _watchlist_lock = Condition()
 
 
@@ -110,7 +110,7 @@ def predict_rating(movie, history):
         reasons.append("Uses TMDB’s average adjusted for how you usually rate films.")
     if theme_weight:
         estimate += (theme_difference - theme_weight * usual_gap) / (theme_weight + 5)
-    prediction = int(min(5, max(0.5, estimate)) * 2 + 0.5) / 2
+    prediction = round(min(5, max(0.5, estimate)), 1)
     noun = "film" if count == 1 else "films"
     reasons.append(closest[1])
     reasons.append(f"{confidence(count)} confidence based on {count} related {noun}.")
@@ -225,6 +225,19 @@ def based_on_tv(movie):
     return False
 
 
+def discovery_eligible(movie, *, music=False):
+    if movie.get("adult") or based_on_tv(movie) or excluded_content(movie, ("Short films",)):
+        return False
+    tags = {k.get("name", "").casefold() for k in movie.get("keywords", {}).get("keywords", [])}
+    if tags & {"compilation", "compilation film", "anthology", "anthology film", "short compilation"}:
+        return False
+    text = (movie.get("title", "") + " " + (movie.get("overview") or "")).casefold()
+    if any(term in text for term in ("compilation of short", "collection of short films", "short film compilation", "anthology of short")):
+        return False
+    genres = {g["id"] for g in movie.get("genres", [])}
+    return music or 99 not in genres or (10402 not in genres and not excluded_content(movie, ("Concert films",)))
+
+
 def is_superhero_movie(movie):
     keywords = movie.get("keywords", {}).get("keywords", [])
     if any("superhero" in item["name"].casefold() for item in keywords):
@@ -333,7 +346,7 @@ def rank_movies(candidates, rated_movies, mean_rating, source_links, watchlist_i
             release_day = date.fromisoformat(release or "")
         except ValueError:
             continue
-        if movie.get("adult") or based_on_tv(movie) or release_day > today or (not allow_rewatches and watched_movie(movie, watched)):
+        if not discovery_eligible(movie) or release_day > today or (not allow_rewatches and watched_movie(movie, watched)):
             continue
         rating_tier, age_rating = movie_age_rating(movie)
         if max_age_rating and (rating_tier is None or rating_tier > AGE_RATINGS.index(max_age_rating)):
@@ -884,7 +897,7 @@ def upcoming_releases(get, history, watched, dismissed, today, max_age=None, exc
         try:
             movie = get(f"movie/{mid}", append_to_response=CANDIDATE_FIELDS)
             release = movie.get("release_date") or ""
-            if not today.isoformat() < release <= end.isoformat() or movie.get("adult") or based_on_tv(movie):
+            if not today.isoformat() < release <= end.isoformat() or not discovery_eligible(movie):
                 return
             if excluded_content(movie, excluded) or watched_movie(movie, seen) or movie.get("status") == "Canceled":
                 return
