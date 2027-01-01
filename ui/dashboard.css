@@ -565,7 +565,15 @@
     padding: var(--inset);
     overflow-wrap: anywhere;
 }
-.taste-profile h3 { color: var(--accent); font-size: var(--section-title); padding: 0 0 .35rem; }
+.taste-profile h3 {
+    color: var(--accent);
+    font-size: clamp(1.75rem, 3vw, 2.5rem);
+    line-height: 1.12;
+    letter-spacing: -.025em;
+    text-wrap: balance;
+    margin: 0 0 .5rem;
+    padding: 0;
+}
 .taste-profile p { margin: 0; }
 .taste-profile strong { display: block; margin: 1rem 0 .25rem; padding-top: .85rem; border-top: 1px solid var(--line); }
 .taste-profile strong + p { color: var(--muted); }
