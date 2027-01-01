@@ -600,13 +600,13 @@ def personality_profile(films, rated):
     axes = []
     types = []
 
-    def axis(left, right, value, detail):
-        axes.append((left, right, max(0, min(1, value)), detail))
+    def axis(left, right, value, stat, detail):
+        axes.append((left, right, max(0, min(1, value)), (stat, detail)))
 
     years = films["Year"].dropna()
     if len(years) >= 5:
         recent = years.gt(date.today().year - 20).mean()
-        axis("Classic", "Modern", recent, f"{recent:.0%} released in the past 20 years")
+        axis("Classic", "Modern", recent, f"{recent:.0%}", "Released in the past 20 years")
         if recent < .5:
             types.append((1 - recent, "The Nostalgist", f"{1-recent:.0%} of your dated films are at least 20 years old."))
 
@@ -614,7 +614,7 @@ def personality_profile(films, rated):
     votes = votes[votes > 0]
     if len(votes) >= 10:
         rare = votes.lt(1000).mean()
-        axis("Mainstream", "Undiscovered", rare, f"{rare:.0%} have fewer than 1,000 TMDB votes")
+        axis("Mainstream", "Lesser known", rare, f"{rare:.0%}", "Under 1,000 votes on TMDB")
         popular = votes.ge(10000).mean()
         if popular >= .5:
             types.append((popular, "The Blockbuster Fan", f"{popular:.0%} of your matched films have at least 10,000 TMDB votes."))
@@ -626,7 +626,7 @@ def personality_profile(films, rated):
     genres = films["Genres"].dropna().astype("string").str.split(", ").explode().value_counts()
     if not genres.empty:
         breadth = 1 / (genres / genres.sum()).pow(2).sum()
-        axis("Genre loyalist", "Adventurous", (breadth - 1) / 12, f"{len(genres)} genres across your library")
+        axis("Genre loyalist", "Adventurous", (breadth - 1) / 12, f"{len(genres)} genres", f"Most watched · {genres.index[0]}")
         countries = films["Countries"].dropna().astype("string").str.split(",").explode().nunique()
         if breadth >= 8 and countries >= 5:
             types.append((min(.9, breadth / 15), "The Explorer", f"Your films span {len(genres)} genres and {countries} production countries."))
@@ -638,7 +638,7 @@ def personality_profile(films, rated):
             types.append((.6 + count/len(films), "The Auteur Fan", f"You’ve watched {count} films directed by {name}."))
 
     if gap is not None:
-        axis("Critical", "Generous", .5 + gap / 2, f"{gap:+.2f} stars vs. TMDB across {matched} films")
+        axis("Critical", "Generous", .5 + gap / 2, f"{gap:+.2f} ★", f"Compared with TMDB across {matched:,} films")
         if gap <= -.25:
             types.append((.5 - gap, "The Critic", f"Your scores average {-gap:.2f} stars below TMDB across {matched} films."))
     high = scores.ge(4).mean()
@@ -653,13 +653,14 @@ def personality_profile(films, rated):
     if "Views" in films and films.Views.sum() >= 10:
         repeats = int(films.Views.sub(1).clip(lower=0).sum())
         share = repeats / films.Views.sum()
-        axis("Familiar favorites", "New discoveries", 1 - share, f"{repeats} of {films.Views.sum():,} viewings were rewatches")
+        axis("Rewatches", "First watches", 1 - share, f"{1-share:.0%}",
+             f"{int(films.Views.sum()) - repeats:,} of {int(films.Views.sum()):,} were first watches")
         if share >= .2:
             types.append((.55 + share, "The Rewatcher", f"You returned to familiar films for {share:.0%} of your viewings."))
     runtimes = films.Runtime.dropna()
     if len(runtimes) >= 5:
         median = runtimes.median()
-        axis("Short and sweet", "Epic cinema", (median - 75) / 90, f"Median runtime of {median:g} minutes")
+        axis("Short and sweet", "Epic cinema", (median - 75) / 90, f"{median:g} min", "Median film length")
     if len(types) < 2 and len(years) >= 10 and recent >= .75:
         types.append((.45, "The Modernist", f"{recent:.0%} of your films were released in the last 20 years."))
     if len(types) < 2 and len(runtimes) >= 10 and median >= 130:
@@ -866,9 +867,10 @@ def render_cinema_personality(films, username, groups=None):
         return
     (identity, reason, secondary), axes = cached_personality_profile(films, rated)
     scales = "".join(
-        f'<div><div><strong>{left}</strong><strong>{right}</strong></div>'
-        f'<div class="taste-track"><i style="left:{value:.1%}"></i></div><span>{detail}</span></div>'
-        for left, right, value, detail in axes
+        f'<section><strong>{stat}</strong><span>{escape(detail)}</span>'
+        f'<div class="taste-track"><i style="left:{min(value,.5):.2%};width:{abs(value-.5):.2%}"></i></div>'
+        f'<footer><span>{left}</span><span>{right}</span></footer></section>'
+        for left, right, value, (stat, detail) in axes
     )
     subtitle = f"<strong>Also a match · {secondary[0]}</strong><p>{escape(secondary[1])}</p>" if secondary else ""
     st.html(f'<section class="taste-profile"><h3>{identity}</h3><p>{escape(reason)}</p>{subtitle}</section>')
