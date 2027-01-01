@@ -45,32 +45,25 @@ class DiscoveryTests(TestCase):
         self.assertEqual([(m["id"], seen) for m, seen in rows], [(2, False), (1, True)])
 
     def test_blind_spots_exclude_seen_hidden_and_repeated_films(self):
-        films = pd.DataFrame([dict(Rating=5, TMDB_ID=1, Name="Favorite", Year=2000,
-                                   Language="en", Genres="Drama")])
         movies = {i: movie(i, str(i), year=1980, director=1) for i in range(1, 41)}
         movies[3]["belongs_to_collection"] = {"id": 1}
         movies[4]["keywords"] = {"keywords": [{"name": "based on tv series"}]}
 
         def get(path, **kw):
-            if kw.get("with_genres") == "18":
-                return {"results": [movies[5], movie(6, "Recent", year=2001)]}
             if path == "discover/movie":
                 return {"results": list(movies.values())}
             return movies[int(path.split("/")[1])]
 
-        rows = blind_spots(get, films, {1, 2}, Counter(Drama=1), Counter(), 0)
-        self.assertEqual(len(rows), 5)
-        self.assertEqual([m["id"] for m in rows[0][2]], [5])
+        rows = blind_spots(get, {1, 2}, Counter(Drama=1), Counter(), 0)
+        self.assertEqual(len(rows), 4)
         ids = [m["id"] for _, _, picks in rows for m in picks]
         self.assertEqual(len(ids), len(set(ids)))
         self.assertFalse(set(ids) & {1, 2, 3, 4})
-        refreshed = blind_spots(get, films, {1, 2}, Counter(Drama=1), Counter(), 1)
+        refreshed = blind_spots(get, {1, 2}, Counter(Drama=1), Counter(), 1)
         self.assertNotEqual(rows[1][0], refreshed[1][0])
-        self.assertNotEqual(rows[2][0], refreshed[2][0])
+        self.assertNotEqual(rows[0][0], refreshed[0][0])
 
     def test_refresh_advances_popular_films_even_with_many_watched(self):
-        films = pd.DataFrame(columns=["Rating", "TMDB_ID", "Year", "Genres"])
-
         def get(path, **kw):
             if path == "discover/movie":
                 if kw["sort_by"] != "vote_count.desc":
@@ -81,7 +74,7 @@ class DiscoveryTests(TestCase):
             return movie(mid, str(mid))
 
         def popular(turn):
-            rows = blind_spots(get, films, {101, 102, 103}, Counter(), Counter(), turn)
+            rows = blind_spots(get, {101, 102, 103}, Counter(), Counter(), turn)
             return [m["id"] for m in rows[0][2]]
 
         self.assertEqual(popular(0), [104, 105, 106, 107, 108])

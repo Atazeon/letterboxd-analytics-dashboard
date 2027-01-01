@@ -32,7 +32,7 @@ def render_discover(page, df, profile, context, api_key, feedback_key):
             return
         matches = profile.get("matches", {})
         state = library_state(df, profile, matches, context)
-        films = load_details(state, matches, api_key, ["Genres", "Countries", "TMDB_ID", "Language"])
+        films = load_details(state, matches, api_key, ["Genres", "Countries", "TMDB_ID"])
         show_blind_spots(films, profile, api_key, feedback_key)
     elif page == "List progress":
         render_list_progress(profile, context, api_key)

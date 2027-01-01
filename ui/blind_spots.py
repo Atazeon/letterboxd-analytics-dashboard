@@ -3,7 +3,6 @@ from collections import Counter
 from datetime import date
 from html import escape
 
-import pandas as pd
 import streamlit as st
 
 from core.app_settings import DATA_DIR
@@ -23,7 +22,7 @@ with (DATA_DIR / "essentials.csv").open(encoding="utf-8") as source:
     ESSENTIALS = [dict(row, id=int(row["id"])) for row in csv.DictReader(source)]
 
 
-def searches(films, genres, decades, turn):
+def searches(genres, decades, turn):
     today = date.today()
     available = {"primary_release_date.lte": today.isoformat(), "with_runtime.gte": 60}
     ranked = {**available, "sort_by": "vote_average.desc", "vote_count.gte": 500}
@@ -32,34 +31,24 @@ def searches(films, genres, decades, turn):
         least = sorted(options, key=lambda option: (counts[option], option))
         return least[turn % min(4, len(least))]
 
-    favorites = films.loc[films.Rating.ge(4)].dropna(subset=["TMDB_ID", "Year", "Genres"]).sort_values("Rating", ascending=False)
-    if not favorites.empty:
-        seed = favorites.iloc[turn % len(favorites)]
-        shared = [g for g in seed.Genres.split(", ") if g in GENRES][:2]
-        if shared:
-            reason = " and ".join(shared) + " · Another language or at least 10 years apart"
-            yield f"Because you loved {seed.Name}", reason, seed, {
-                **ranked, "with_genres": ",".join(str(GENRES[g]) for g in shared), "vote_average.gte": 7,
-            }
-
     genre = gap(GENRES, genres)
     decade = gap(range(1930, today.year - 9, 10), decades)
-    yield f"Genre spotlight · {genre}", f"{genres[genre]} watched", None, {
+    yield f"Genre spotlight · {genre}", f"{genres[genre]} watched", {
         **ranked, "with_genres": GENRES[genre],
     }
-    yield f"Visit the {decade}s", f"{decades[decade]} watched", None, {
+    yield f"Visit the {decade}s", f"{decades[decade]} watched", {
         **ranked, "primary_release_date.gte": f"{decade}-01-01", "primary_release_date.lte": f"{decade+9}-12-31",
     }
-    yield "Classics you’ve missed", "Released at least 20 years ago", None, {
+    yield "Classics you’ve missed", "Released at least 20 years ago", {
         **ranked, "vote_count.gte": 3000, "primary_release_date.lte": f"{today.year-20}-12-31",
     }
-    yield "Big films you’ve missed", "Most voted on TMDB", None, {
+    yield "Big films you’ve missed", "Most voted on TMDB", {
         **available, "sort_by": "vote_count.desc", "vote_average.gte": 6,
     }
 
 
-def blind_spots(get, films, seen, genres, decades, turn):
-    rows = list(searches(films, genres, decades, turn))
+def blind_spots(get, seen, genres, decades, turn):
+    rows = list(searches(genres, decades, turn))
 
     def lookup(path, **params):
         try:
@@ -67,8 +56,7 @@ def blind_spots(get, films, seen, genres, decades, turn):
         except MetadataError:
             return {}
 
-    def candidates(row):
-        _, _, seed, params = row
+    def candidates(params):
         first = lookup("discover/movie", page=1, **params)
         pages = min(500, first.get("total_pages", 1))
         stride = 8 if params.get("sort_by") == "vote_count.desc" else 2
@@ -81,16 +69,12 @@ def blind_spots(get, films, seen, genres, decades, turn):
                 release = m.get("release_date") or ""
                 if not m.get("id") or not release[:4].isdigit() or release > date.today().isoformat() or watched_movie(m, seen):
                     continue
-                if seed is not None:
-                    different = m.get("original_language") and pd.notna(seed.Language) and m["original_language"] != seed.Language
-                    if not different and abs(int(release[:4]) - seed.Year) < 10:
-                        continue
                 yield m["id"]
 
     def details(mid):
         return lookup(f"movie/{mid}", append_to_response=CANDIDATE_FIELDS)
 
-    pools = [candidates(row) for row in rows]
+    pools = [candidates(params) for _, _, params in rows]
     picks = [[] for row in rows]
     used = set(seen)
     for _ in range(8):
@@ -110,7 +94,7 @@ def blind_spots(get, films, seen, genres, decades, turn):
             if movie.get("belongs_to_collection") or (movie.get("runtime") or 0) < 60:
                 continue
             batch[movie["id"]].append(movie)
-    return [(title, subtitle, movies) for (title, subtitle, _, _), movies in zip(rows, picks) if movies]
+    return [(title, subtitle, movies) for (title, subtitle, _), movies in zip(rows, picks) if movies]
 
 
 def show_blind_spots(films, profile, api_key, feedback_key):
@@ -129,7 +113,7 @@ def show_blind_spots(films, profile, api_key, feedback_key):
     if st.button("Refresh picks", icon=":material/refresh:"):
         st.session_state[key] = st.session_state.get(key, 0) + 1
     with loading_films("Finding films outside your usual picks…"):
-        rows = blind_spots(lambda path, **kw: tmdb_get(path, api_key, **kw), films, seen | dismissed,
+        rows = blind_spots(lambda path, **kw: tmdb_get(path, api_key, **kw), seen | dismissed,
                            genres, decades, st.session_state.get(key, 0))
     if not rows:
         st.info("No new picks available right now. Try refreshing.")
