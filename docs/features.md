@@ -13,7 +13,8 @@
 | --- | --- |
 | **Overview** | **Dashboard** shows your watching habits, favorites, most-watched films and Film Wrapped. Open **Achievements** for milestones, records and challenges. |
 | **Your taste** | **Personality** shows your strongest personality matches, viewing traits, signature films, interactive themes, a personal summary and films that break your usual patterns. **Preferences** covers genres, decades, runtime and original languages. Choose [World Cinema](#world-cinema) for countries or **People** for directors and actors. **Evolution** compares dated viewing periods, highlights changes in genre ratings and shows viewing eras and rewatch history. |
-| **Discover** | Get **Recommendations**, **Film search** for films and people, rank your **Watchlist**, track **List progress** or see what’s next in **Franchises**. |
+| **Discover** | Get **Recommendations**, look up films and people in **Film search**, or explore **Cinema blind spots**. |
+| **Your library** | Rank your **Watchlist**, track **List progress** or see what’s next in **Franchises**. |
 | **Movie Night** | Choose **Compatibility** for two profiles or **Find a film** for shared watchlists and picks for two or more people. |
 
 Open the sidebar with the arrow in the upper left. Select **Film search** to look up a film from any page. Select **Back** to return to the view you came from.
@@ -66,7 +67,7 @@ Recommendations exclude TV adaptations and spin-offs identified by TMDB keywords
 
 **Recommendations → Upcoming releases** ranks popular films from the next 180 days by predicted stars. Countdowns use worldwide release dates. The age limit applies, and films without enough matching history appear last.
 
-**Discover → Watchlist** ranks your watchlist by predicted stars. Pick a country, then select services, include free films or turn on **Compare subscriptions** to check availability. **Compare subscriptions** ranks services by how many distinct unwatched films they include in that country, with add-ons listed separately. The comparison uses the entire watchlist. Listings can be incomplete, and large lists take longer to check.
+**Your library → Watchlist** ranks your watchlist by predicted stars. Pick a country, then select services, include free films or turn on **Compare subscriptions** to check availability. **Compare subscriptions** ranks services by how many distinct unwatched films they include in that country, with add-ons listed separately. The comparison uses the entire watchlist. Listings can be incomplete, and large lists take longer to check.
 
 In **Film search**, select **Add to comparison** for two or three films, then **Compare films** to compare predictions, runtimes and viewing options for your selected country. Switching profiles clears the comparison.
 
@@ -90,7 +91,7 @@ You can set a maximum age rating, include or exclude watchlist films, and allow 
 
 ### List progress
 
-Open **Discover → List progress** and choose a list from your uploaded Letterboxd export. You can also upload a single CSV from the ZIP’s `lists/` folder or a different export ZIP. Open **Compare lists** and select more lists from the ZIP or add CSV files to compare up to ten lists totaling 20 MB and 25,000 entries. Films are matched by title and year, counted once per list and sorted by appearances. Filter for shared titles, differences, unique entries or unwatched films. Switching profiles clears the list. List uploads are never added to a saved profile.
+Open **Your library → List progress** and choose a list from your uploaded Letterboxd export. You can also upload a single CSV from the ZIP’s `lists/` folder or a different export ZIP. Open **Compare lists** and select more lists from the ZIP or add CSV files to compare up to ten lists totaling 20 MB and 25,000 entries. Films are matched by title and year, counted once per list and sorted by appearances. Filter for shared titles, differences, unique entries or unwatched films. Switching profiles clears the list. List uploads are never added to a saved profile.
 
 Progress counts each title and year once against your watched and rated films, including diary entries. **Up next** follows list order. Turn on **Rank unwatched films by predicted rating** to put the strongest matches first. The table lets you check which films you’ve watched and filter to those remaining.
 

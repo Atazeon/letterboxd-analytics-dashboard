@@ -1,4 +1,5 @@
 import hashlib
+from html import escape
 from pathlib import Path
 from time import perf_counter
 
@@ -47,11 +48,10 @@ st.html(Path(__file__).parent / "ui" / "dashboard.css")
 
 PAGES = {
     "Overview": {"Dashboard": "dashboard", "Achievements": "emoji_events"},
-    "Your taste": {"Personality": "fingerprint", "Preferences": "tune", "World Cinema": "public",
-                   "People": "groups", "Evolution": "timeline"},
-    "Discover": {"Recommendations": "auto_awesome", "Film search": "search",
-                 "Watchlist": "bookmark", "List progress": "checklist", "Franchises": "collections",
-                 "Cinema blind spots": "explore"},
+    "Your taste": {"Personality": "fingerprint", "Preferences": "tune", "Evolution": "timeline",
+                   "World Cinema": "public", "People": "groups"},
+    "Discover": {"Recommendations": "auto_awesome", "Film search": "search", "Cinema blind spots": "explore"},
+    "Your library": {"Watchlist": "bookmark", "List progress": "checklist", "Franchises": "collections"},
     "Movie Night": {"Find a film": "theaters", "Compatibility": "group"},
 }
 
@@ -81,8 +81,7 @@ if opened:
         st.markdown("**Letterboxd Analytics**")
         account_slot = st.empty()
         navigation = st.container(key="navigation", gap=None)
-        st.divider()
-    settings = st.sidebar
+        settings = st.container(key="sidebar_settings", gap="xsmall")
 else:
     with st.container(horizontal=True, vertical_alignment="center", key="welcome"):
         st.title("Letterboxd Analytics", anchor=False, width="stretch")
@@ -106,7 +105,7 @@ if st.session_state.get("matcher_version") != MATCHER_VERSION:
 
 sync_streaming_preferences()
 
-picker = st.sidebar.expander("Switch profile") if opened else st.container()
+picker = settings.expander("Switch profile") if opened else st.container()
 with picker, st.form("diary_input", clear_on_submit=True, border=not opened):
     if not opened:
         st.subheader("Open your diary", anchor=False)
@@ -149,7 +148,7 @@ if try_example or submitted:
 st.session_state.pop("export_location", None)
 selection = st.session_state.get("diary_source")
 if st.session_state.get("last_profile") or (selection and selection[0] == "saved"):
-    (st.sidebar if opened else st).button("Forget this device", type="tertiary", on_click=forget_device,
+    (settings if opened else st).button("Forget this device", type="tertiary", on_click=forget_device,
               help="Clear the last username and verified update access in this browser.")
 
 api_key = setting("TMDB_API_KEY")
@@ -177,7 +176,6 @@ try:
         profile, context = example_profile(EXAMPLE_ZIP.stat().st_mtime_ns, df)
         handle = "Atazeon"
         feedback_key = "example"
-        account_slot.caption("Atazeon · Example")
     elif source == "saved":
         if store is None:
             raise ValueError("Saved profiles are unavailable right now.")
@@ -209,8 +207,7 @@ try:
         if "profile" not in st.query_params and username.lower() != st.session_state.get("last_profile"):
             st.session_state["last_profile"] = username.lower()
             profile_memory(data={"action": "save", "username": username.lower()}, key="profile_load")
-        account_slot.caption(f"@{username}")
-        with st.sidebar:
+        with settings:
             manage_profile(store, username, updated, profile.get("_private", False))
     else:
         content, filename = selection[1:]
@@ -225,8 +222,7 @@ try:
         st.session_state["export_location"] = identity.location
         handle = identity.username or None
         feedback_key = "profile-" + handle if handle else "upload-" + context
-        account_slot.text(f"@{identity.username}" if identity.username else "Uploaded diary")
-        with st.sidebar:
+        with settings:
             offer_save_profile(store, identity, profile, df, context, filename, get=lookup)
 except (ValueError, psycopg.Error) as error:
     message = str(error) if isinstance(error, ValueError) else "Could not load the saved profile. Try again shortly."
@@ -239,6 +235,15 @@ except (ValueError, psycopg.Error) as error:
         st.rerun()
     st.error(message)
     st.stop()
+
+account_name = "Atazeon · Example" if source == "example" else f"@{handle}" if handle else "Uploaded diary"
+account_slot.html(f"""
+<div class="sidebar-account">
+    <span aria-hidden="true">{escape((handle or "U")[0].upper())}</span>
+    <div><strong>{escape(account_name)}</strong>
+    <small>{len(profile["watched"]):,} films · {len(profile["rated"]):,} rated</small></div>
+</div>
+""")
 
 if df is None:
     df = normalize_diary(pd.DataFrame(columns=["Name", "Year", "Rating", "Watched Date"]), allow_empty=True)
@@ -296,7 +301,7 @@ if page in PAGES["Overview"]:
     render_overview(page, df, profile, matches, context, api_key, source, handle, store, saved, accent)
 elif page in PAGES["Your taste"]:
     render_taste_page(page, df, profile, matches, context, api_key, feedback_key, handle)
-elif page in PAGES["Discover"]:
+elif page in PAGES["Discover"] or page in PAGES["Your library"]:
     render_discover(page, df, profile, context, api_key, feedback_key)
 else:
     render_pairing(api_key, username if saved and not profile.get("_private") else None)
