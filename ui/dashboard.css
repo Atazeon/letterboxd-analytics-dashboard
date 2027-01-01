@@ -691,3 +691,8 @@
     .annual-goals li { grid-template-columns: 1fr auto; }
     .annual-goals li span { grid-column: 1 / -1; }
 }
+.record-days { max-height: 20rem; overflow-y: auto; }
+.record-days header { margin: .65rem 0 .35rem; color: var(--muted); }
+.record-days ul { margin: 0; padding: 0; }
+.record-days li { display: flex; gap: .65rem; align-items: center; padding: .2rem 0; overflow-wrap: anywhere; }
+.record-days img { width: 2.1rem; border-radius: .25rem; }

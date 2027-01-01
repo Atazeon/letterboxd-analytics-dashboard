@@ -208,19 +208,45 @@ def movie_records(films, diary):
     return records
 
 
+def record_poster(row):
+    url = row.get("Poster_URL")
+    link = row.get("Film_URL")
+    if pd.isna(url) and pd.notna(row["Year"]) and row["Year"] == 1878 and title_key(row["Name"]) == "salliegardneratagallop":
+        url = ("https://a.ltrbxd.com/resized/film-poster/1/3/9/4/7/7/"
+               "139477-sallie-gardner-at-a-gallop-0-600-0-900-crop.jpg?v=b8a3704299")
+        link = "https://boxd.it/5QQi"
+    return poster_html(url, row["Name"], link) if pd.notna(url) else ""
+
+
+def busiest_days(diary, dates):
+    days = diary["Watched Date"].dt.strftime("%b %d, %Y")
+    groups = diary[days.isin(dates)].groupby(diary["Watched Date"].dt.normalize(), sort=True)
+    sections = []
+    for day, entries in groups:
+        titles = []
+        for _, row in entries.iterrows():
+            year = f" ({row['Year']})" if pd.notna(row["Year"]) else ""
+            titles.append(f'<li>{record_poster(row)}<span>{escape(row["Name"])}{year}</span></li>')
+        sections.append(f'<header>{day:%b %d, %Y}</header><ul>{"".join(titles)}</ul>')
+    return '<aside class="record-days">' + "".join(sections) + "</aside>"
+
+
 def render_movie_records(films, diary):
     records = cached_movie_records(films, diary)
     cards = []
     for label, value, ties in records:
         image = ""
-        if label in ("Longest film", "Oldest film") and "Poster_URL" in films:
+        details = "<div>" + "<br>".join(map(escape, ties)) + "</div>"
+        if label in ("Longest film", "Oldest film"):
             index = films["Runtime"].idxmax() if label == "Longest film" else films["Year"].idxmin()
-            row = films.loc[index]
-            if pd.notna(row["Poster_URL"]):
-                image = poster_html(row["Poster_URL"], row["Name"], row.get("Film_URL"))
-        details = "<br>".join(map(escape, ties))
+            image = record_poster(films.loc[index])
+        elif label == "Busiest day":
+            details = busiest_days(diary, ties)
+            if len(ties) > 1:
+                label = "Busiest days"
+                value += " each"
         cards.append(f'<section>{image}<article><strong>{label}</strong><b>{value}</b>'
-                     f'<div>{details}</div></article></section>')
+                     f'{details}</article></section>')
     if cards:
         st.html(summary_cards(cards, "movie-records"))
 
