@@ -42,24 +42,20 @@ def searches(genres, decades, turn):
         least = sorted(options, key=lambda option: (counts[option], option))
         return least[turn % min(4, len(least))]
 
-    def history(count, period):
-        if not count:
-            return f"You haven’t watched any films {period} yet."
-        noun = "film" if count == 1 else "films"
-        return f"You’ve watched {count:,} {noun} {period}."
-
     genre = gap(GENRES, genres)
     decade = gap(range(1930, today.year - 9, 10), decades)
-    yield genre, history(genres[genre], "in this genre"), {
+    genre_title = f"Explore more of {genre}" if genres[genre] else f"Discover a new genre · {genre}"
+    decade_title = f"Explore more of the {decade}s" if decades[decade] else f"Discover the {decade}s"
+    yield genre_title, f"{genres[genre]} watched", {
         **ranked, "with_genres": GENRES[genre],
     }
-    yield f"The {decade}s", history(decades[decade], "from this decade"), {
+    yield decade_title, f"{decades[decade]} watched", {
         **ranked, "primary_release_date.gte": f"{decade}-01-01", "primary_release_date.lte": f"{decade+9}-12-31",
     }
-    yield "Classics you’ve missed", "Highly rated films released at least 20 years ago.", {
+    yield "Classics you haven’t seen", "Released at least 20 years ago", {
         **ranked, "vote_count.gte": 3000, "primary_release_date.lte": f"{today.year-20}-12-31",
     }
-    yield "Popular films you’ve missed", "Among the most frequently rated films on TMDB.", {
+    yield "Popular films you’ve yet to watch", "Most voted on TMDB", {
         **available, "sort_by": "vote_count.desc", "vote_average.gte": 6,
     }
 
@@ -146,7 +142,7 @@ def show_blind_spots(films, profile, api_key, feedback_key):
             tiles.append(poster_tile(movie_label(m), m.get("poster_path"), details, film_url(m["id"])))
         st.html(poster_grid(tiles))
 
-    st.subheader("Essential 100", anchor=False)
+    st.subheader("The Essential 100", anchor=False)
     st.progress(completed, text=f"{completed} of 100 watched")
     if not remaining:
         st.success("You’ve watched all 100 essentials.")
