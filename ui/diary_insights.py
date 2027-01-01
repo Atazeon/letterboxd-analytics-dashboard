@@ -397,15 +397,15 @@ def preference_panel(films, kind, labels, counts, best):
         score = f"{row.Average:.2f} ★" if row.Rated else "Unrated"
         volume = f"{count} {'film' if count == 1 else 'films'}"
         share = "&lt;1%" if count * 100 < len(films) else f"{count / len(films):.0%}"
-        width = 100 * count / (len(films) if kind == "Genre" else peak)
         if kind == "Decade":
-            content = (f'<b>{score}</b><i style="height:{width * .085:.2f}rem">{count}</i>'
+            content = (f'<b>{score}</b><small>{count}</small><i style="--share:{count / peak:.7f}"></i>'
                        f'<strong>{title}</strong>')
         elif kind == "Language":
             content = f'<strong>{rank}. {title}</strong><span>{volume} · {share}</span><b>{score}</b>'
         else:
             detail = volume
             if kind == "Genre":
+                width = 100 * count / len(films)
                 detail += f" · {share}"
                 if row.Rated >= 3 and row.Average - overall >= .01:
                     detail += f' · <em>+{row.Average - overall:.2f} ★</em>'
@@ -425,8 +425,9 @@ def preference_panel(films, kind, labels, counts, best):
     note = {"Genre": "Select a genre to see films. + indicates a rating above your average.",
             "Decade": "Films watched by release decade", "Runtime": "Average rating out of 5"}
     caption = f'<p>{note[kind]}</p>' if kind in note else ""
+    style = f' style="--decades:{len(rows)}"' if kind == "Decade" else ""
     return (f'<section class="prefs-{kind}"><h3>{heading}</h3>{caption}'
-            f'<div class="pref-chart">{"".join(rows)}</div></section>')
+            f'<div class="pref-chart"{style}>{"".join(rows)}</div></section>')
 
 
 def render_taste(films, groups):

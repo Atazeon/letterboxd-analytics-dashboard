@@ -682,32 +682,46 @@
     border-radius: 1rem;
 }
 .preferences :is(.prefs-Genre,.prefs-Runtime) i { background: var(--accent); z-index: 1; }
+.prefs-Decade { container-type: inline-size; }
 .prefs-Decade .pref-chart {
+    --capacity: 8;
+    --rows: round(up, calc(var(--decades) / var(--capacity)), 1);
+    --columns: round(up, calc(var(--decades) / var(--rows)), 1);
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 3.65rem), 1fr));
+    grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
     gap: .3rem;
+}
+@container (max-width: 34rem) {
+    .prefs-Decade .pref-chart { --capacity: 6; }
+}
+@container (max-width: 27rem) {
+    .prefs-Decade .pref-chart { --capacity: 5; }
+}
+@container (max-width: 23rem) {
+    .prefs-Decade .pref-chart { --capacity: 4; }
+}
+@container (max-width: 19rem) {
+    .prefs-Decade .pref-chart { --capacity: 3; }
 }
 .prefs-Decade details, .prefs-Decade details[open]::details-content { display: contents; }
 .prefs-Decade details:not([open])::details-content { display: none; }
 .prefs-Decade summary {
     grid-template-columns: 100%;
-    height: 13rem;
-    grid-template-rows: 1fr auto auto;
-    text-align: center;
-    align-items: end;
+    height: 14rem;
+    align-content: end;
+    justify-items: center;
+    gap: .2rem;
     font-size: .82rem;
 }
-.prefs-Decade summary b { font-size: .8rem; }
+.prefs-Decade summary b, .prefs-Decade small { font-size: .8rem; }
 .prefs-Decade i {
-    min-height: 1.4rem;
-    max-width: 4rem;
     width: 90%;
-    margin: auto auto 0;
+    max-width: 4rem;
+    height: calc(8.5rem * var(--share));
     background: var(--line);
-    font-style: normal;
-    border-radius: .35rem .35rem 0 0;
+    border-radius: .25rem .25rem 0 0;
 }
-.prefs-Decade :is(.leading,details[open],details:hover) i { background: var(--accent); color: #10151b; }
+.prefs-Decade :is(.leading,details[open],details:hover) i { background: var(--accent); }
 .prefs-Decade .pref-picks { grid-column: 1 / -1; order: 1; }
 @container (max-width: 53rem) {
     .preferences section { grid-column: 1 / -1; }
