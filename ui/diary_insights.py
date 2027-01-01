@@ -475,8 +475,9 @@ def render_preferences(films, _groups):
             best = ranked.index[0]
             row = ranked.iloc[0]
             label = "Ideal runtime" if kind == "Runtime" else f"Favorite {kind.lower()}"
-            cards.append(f'<section><strong>{label}</strong><b>{escape(str(best))}</b>'
-                         f'<div>{row.Average:.2f} ★ · {int(row.Rated)} rated</div></section>')
+            cards.append(f'<section><span>{label}</span><b>{escape(str(best))}</b>'
+                         f'<progress aria-label="{label} average rating" value="{row.Average:.2f}" max="5"></progress>'
+                         f'<div><strong>{row.Average:.2f} ★</strong><span>{int(row.Rated):,} rated</span></div></section>')
         panels.append(preference_panel(films, kind, labels, counts, best))
     if cards:
         st.html(summary_cards(cards, "pref-highlights"))

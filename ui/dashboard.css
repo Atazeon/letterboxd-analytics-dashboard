@@ -566,7 +566,7 @@
     grid-template-columns: repeat(auto-fit, minmax(min(100%, max(17rem, 30%)), 1fr));
 }
 .taste-scales section { display: flex; flex-direction: column; padding: var(--inset); }
-.taste-scales strong { color: var(--accent); font-size: 1.55rem; line-height: 1.25; }
+.taste-scales strong, .pref-highlights b { color: var(--accent); font-size: 1.55rem; line-height: 1.25; }
 .taste-scales section > span { flex: 1; color: var(--muted); margin: .2rem 0 1rem; overflow-wrap: anywhere; }
 .taste-scales footer { display: flex; justify-content: space-between; gap: .5rem; font-size: .88rem; font-weight: 600; }
 .taste-track { position: relative; height: .4rem; background: var(--line); border-radius: 1rem; margin-bottom: .55rem; }
@@ -632,6 +632,11 @@
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
     overflow-wrap: anywhere;
 }
+.pref-highlights section { display: flex; flex-direction: column; }
+.pref-highlights section > span { font-weight: 600; margin-bottom: .3rem; }
+.pref-highlights b { flex: 1; font-size: clamp(1.15rem, 2vw, 1.55rem); }
+.pref-highlights section div { color: var(--muted); font-size: .9rem; flex-wrap: wrap; }
+.pref-highlights div strong { color: var(--stars); margin: 0; }
 @media (max-width: 600px) {
     .taste-summary.pref-highlights { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
     .pref-highlights section { padding: .75rem; }
@@ -772,10 +777,10 @@
 }
 .milestones b, .movie-records b { font-size: 1.35rem; }
 .milestones small, .annual-goals small { color: var(--muted); }
-:is(.milestones, .annual-goals) progress { display: block; margin: .6rem 0; width: 100%; height: .5rem; appearance: none; background: var(--line); border: 0; border-radius: 1rem; overflow: hidden; }
-:is(.milestones, .annual-goals) progress::-webkit-progress-bar { background: var(--line); }
-:is(.milestones, .annual-goals) progress::-webkit-progress-value { background: var(--accent); }
-:is(.milestones, .annual-goals) progress::-moz-progress-bar { background: var(--accent); }
+:is(.milestones, .annual-goals, .pref-highlights) progress { display: block; margin: .6rem 0; width: 100%; height: .5rem; appearance: none; background: var(--line); border: 0; border-radius: 1rem; overflow: hidden; }
+:is(.milestones, .annual-goals, .pref-highlights) progress::-webkit-progress-bar { background: var(--line); }
+:is(.milestones, .annual-goals, .pref-highlights) progress::-webkit-progress-value { background: var(--accent); }
+:is(.milestones, .annual-goals, .pref-highlights) progress::-moz-progress-bar { background: var(--accent); }
 .movie-records { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .movie-records section { display: flex; align-items: center; gap: 1rem; }
 .movie-records img { width: 5rem; aspect-ratio: 2/3; object-fit: cover; border-radius: var(--corner); }
