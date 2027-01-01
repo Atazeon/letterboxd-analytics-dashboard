@@ -5,11 +5,19 @@ import pandas as pd
 
 from ui.diary_insights import calendar_html, movie_records, rating_gaps, render_gaps, render_gems, render_top_weekday, favorite_themes, viewing_chart
 from ui.pairing_ui import genre_averages, render_genres
+from ui.presentation import poster_grid
 from ui.saved_profile_ui import profile_changes
 from test_recommendations import film
 
 
 class InsightTests(unittest.TestCase):
+    def test_adaptive_poster_rows(self):
+        for count, columns in [(5, 5), (6, 6), (7, 7), (8, 5), (11, 6), (12, 6), (14, 7), (15, 5), (20, 7)]:
+            grid = poster_grid(["<article/>"] * count, adaptive=True)
+            self.assertIn(f"columns-{columns}", grid)
+            self.assertEqual(grid.count("<article/>"), count)
+            self.assertEqual("compact" in grid, count > 10)
+
     @patch("ui.diary_insights.st.html")
     def test_poster_stats_preserve_ratings_and_escape_titles(self, html):
         render_gaps(pd.DataFrame([dict(Name="A & B", Year=2001, Rating=3, Average=4.25, Gap=-1.25)]))
