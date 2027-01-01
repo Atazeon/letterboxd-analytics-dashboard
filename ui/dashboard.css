@@ -900,7 +900,6 @@
 .annual-goals aside { border-top: 1px solid var(--line); margin-top: .8rem; padding-top: .8rem; }
 .annual-goals aside small { display: block; }
 .annual-goals aside img { width: 2.7rem; aspect-ratio: 2/3; object-fit: cover; border-radius: .35rem; }
-.page-links { display: flex; flex-wrap: wrap; gap: .2rem 1rem; }
 .back-top {
     color: var(--muted);
     background: none;
