@@ -83,12 +83,11 @@ def render_achievements(df, films, minutes, year, full_diary, years):
     if films.empty:
         st.info("Watch a film to start tracking achievements.")
     else:
-        st.subheader("Milestones", anchor=False)
         render_viewing_milestones(df, films, minutes, year)
-        st.subheader("Records", anchor=False)
+        st.subheader(f"Personal records · {year}", anchor=False)
         render_movie_records(films, df)
         if years:
-            render_challenges(full_diary, year)
+            render_challenges(full_diary, year, years)
 
 
 def render_overview(page, df, profile, matches, context, api_key, source, handle, store, saved, accent):
@@ -96,7 +95,8 @@ def render_overview(page, df, profile, matches, context, api_key, source, handle
     years = sorted(df["Watched Date"].dropna().dt.year.unique(), reverse=True)
     with st.container(horizontal=True, vertical_alignment="bottom"):
         if years:
-            year = st.selectbox("Overview period", ["All time", *map(str, years)], key=f"overview_year_{context}", width=190)
+            label = "Milestones and records" if page == "Achievements" else "Overview period"
+            year = st.selectbox(label, ["All time", *map(str, years)], key=f"overview_year_{context}", width=190)
         if page == "Dashboard":
             layout = customize_dashboard()
             if source == "saved" and st.button("Since last export"):
@@ -142,7 +142,7 @@ def render_overview(page, df, profile, matches, context, api_key, source, handle
         if any(section in layout for section in ("On this day", "Five-star favorites", "Most watched", "Film Wrapped")):
             required.append("Poster_URL")
     else:
-        required = ["Runtime", "Directors", "Countries", "Genres"]
+        required = ["Runtime", "Directors", "Countries", "Genres", "Poster_URL"]
     films = load_details(state, matches, api_key, required, example=source == "example")
     full_diary = state["entries"]
     library = films

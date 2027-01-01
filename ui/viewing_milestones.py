@@ -50,26 +50,42 @@ def viewing_milestones(diary, films, total_minutes, checkpoints=CHECKPOINTS):
 def render_viewing_milestones(diary, films, total_minutes, period="All time"):
     highlights = []
     cards = []
-    for label, amount, target, previous, entry in viewing_milestones(diary, films, total_minutes):
-        goal = target or previous
+    results = viewing_milestones(diary, films, total_minutes)
+    results.sort(key=lambda item: item[1] / item[2] if item[1] is not None and item[2] else -1, reverse=True)
+    for label, amount, target, previous, entry in results:
         if amount is None:
-            cards.append(f"<section><strong>{label}</strong>Unavailable</section>")
             continue
-        current = f"{amount:,.1f}" if label == "Hours watched" else f"{amount:,}"
+        goal = target or previous
+        hours = label == "Hours watched"
+        current = f"{amount:,.1f}" if hours else f"{amount:,}"
         percent = min(99.9, int(amount * 1000 / goal + 0.5) / 10) if target else 100
         status = f"{current} of {goal:,}" if target else f"{current} · All milestones reached"
-        status = f"{percent:g}% · {status}"
-        highlights.append((label, status))
+        highlights.append((label, f"{percent:g}% · {status}"))
         detail = ""
-        if entry is not None:
-            detail = (f"<small>{previous:,} reached with {escape(entry['Name'])} "
-                      f"· {entry['Watched Date']:%b %d, %Y}</small>")
-        cards.append(f'<section><strong>{label}</strong><b>{status}</b>'
+        if previous:
+            detail = f"{previous:,} reached"
+            if entry is not None:
+                detail += f" with {escape(entry['Name'])} · {entry['Watched Date']:%b %d, %Y}"
+        if target:
+            remaining = goal - amount
+            unit = {"Hours watched": "hour", "Distinct films": "film", "Directors discovered": "director"}[label]
+            if hours:
+                if remaining < 1:
+                    remaining, unit = round(remaining * 60), "minute"
+                else:
+                    remaining = round(remaining, 1)
+            headline = f"{remaining:,} {unit}{'' if remaining == 1 else 's'} to go"
+        else:
+            headline = "Complete"
+        cards.append(f'<section><strong>{label}</strong><b>{headline}</b>'
+                     f'<div>{status}<span>{percent:g}%</span></div>'
                      f'<progress aria-label="{label}" value="{min(amount, goal)}" max="{goal}"></progress>'
-                     f'{detail}</section>')
+                     f'<small>{detail}</small></section>')
+    with st.container(horizontal=True, vertical_alignment="center"):
+        st.subheader("Milestones", anchor=False, width="stretch")
+        if highlights and st.button("Share milestones"):
+            share_highlights(f"Milestones · {period}", highlights, "milestones.png")
     st.html(summary_cards(cards, "milestones"))
-    if highlights and st.button("Share milestones"):
-        share_highlights(f"Milestones · {period}", highlights, "milestones.png")
 
 
 def challenges(diary, year):
@@ -96,15 +112,23 @@ def challenges(diary, year):
     return goals
 
 
-def render_challenges(diary, period):
-    dates = diary["Watched Date"].dropna()
-    if dates.empty:
-        return
-    year = dates.dt.year.max() if period == "All time" else int(period)
-    st.subheader(f"{year} film challenges", anchor=False)
-    cards = []
-    for title, count, target in challenges(diary, year):
-        status = f"{count} · Goal of {target} reached" if count >= target else f"{count} of {target}"
-        cards.append(f'<section><strong>{escape(title)}</strong><b>{status}</b>'
-                     f'<progress aria-label="{escape(title)}" value="{min(count, target)}" max="{target}"></progress></section>')
-    st.html(summary_cards(cards, "milestones"))
+def render_challenges(diary, period, years):
+    with st.container(horizontal=True, vertical_alignment="center"):
+        st.subheader("Annual challenges", anchor=False, width="stretch")
+        if period == "All time" and len(years) > 1:
+            year = st.selectbox("Challenge year", years, width=120, label_visibility="collapsed")
+        else:
+            year = years[0] if period == "All time" else int(period)
+            st.markdown(f"**{year}**", width="content")
+    goals = challenges(diary, year)
+    completed = sum(count >= target for _, count, target in goals)
+    rows = []
+    for title, count, target in goals:
+        if title.startswith("Watch outside "):
+            title = f"Films outside your previous top genre ({title.removeprefix('Watch outside ')})"
+        title = {"Explore new countries": "New production countries", "Explore genres": "Genres watched",
+                 "Watch across decades": "Release decades watched"}.get(title, title)
+        status = "Complete" if count >= target else f"{target - count} to go"
+        rows.append(f'<li><span>{escape(title)}</span><strong>{count} · Goal {target}</strong><b>{status}</b></li>')
+    st.html(f'<div class="annual-goals"><strong>{completed} of {len(goals)} completed in {year}</strong>'
+            f'<ul>{"".join(rows)}</ul></div>')

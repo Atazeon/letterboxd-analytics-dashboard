@@ -12,7 +12,7 @@ from ui.saved_profile_ui import require_current_profile
 
 from ui.wrapped_story import personality_preview
 from ui.world_cinema import show_blind_spots, favorite_posters, rated_tile
-from ui.presentation import loading_films, film_url, poster_grid, poster_tile, summary_cards
+from ui.presentation import loading_films, film_url, poster_grid, poster_html, poster_tile, summary_cards
 from core.movie_metadata import film_key, title_key, MetadataError, parallel_lookup, rated_movie, tmdb_get
 
 
@@ -210,9 +210,18 @@ def movie_records(films, diary):
 
 def render_movie_records(films, diary):
     records = cached_movie_records(films, diary)
-    if records:
-        cards = (f"<section><strong>{label}</strong><b>{value}</b><div>{'<br>'.join(map(escape, ties))}</div></section>"
-                 for label, value, ties in records)
+    cards = []
+    for label, value, ties in records:
+        image = ""
+        if label in ("Longest film", "Oldest film") and "Poster_URL" in films:
+            index = films["Runtime"].idxmax() if label == "Longest film" else films["Year"].idxmin()
+            row = films.loc[index]
+            if pd.notna(row["Poster_URL"]):
+                image = poster_html(row["Poster_URL"], row["Name"], row.get("Film_URL"))
+        details = "<br>".join(map(escape, ties))
+        cards.append(f'<section>{image}<article><strong>{label}</strong><b>{value}</b>'
+                     f'<div>{details}</div></article></section>')
+    if cards:
         st.html(summary_cards(cards, "movie-records"))
 
 

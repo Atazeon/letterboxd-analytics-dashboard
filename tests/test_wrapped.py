@@ -39,7 +39,7 @@ class WrappedTests(TestCase):
                      for key in ("top-weekday", "viewing-calendar", "poster-grid")]
         self.assertEqual(positions, sorted(positions))
         app.button(key="nav_emoji_events").click().run()
-        for expected in ("movie-records", "Explore new countries", "Directors discovered"):
+        for expected in ("movie-records", "New production countries", "Directors discovered", "annual-goals", "to go"):
             self.assertTrue(any(expected in block.value for block in app.get("html")))
         app.button(key="nav_dashboard").click().run()
         for mode in ("Full year", "Custom dates", "Year to date"):

@@ -47,4 +47,4 @@ class LibraryTests(TestCase):
             self.assertTrue(any("Sample C (2002)" in block.value for block in app.get("html")))
             app.button(key="nav_emoji_events").click().run()
             self.assertTrue(any("Directors discovered" in block.value and "2 of 25" in block.value for block in app.get("html")))
-            self.assertTrue(any("10% · 5.0 of 50" in block.value for block in app.get("html")))
+            self.assertTrue(any("5.0 of 50" in block.value and "10%" in block.value for block in app.get("html")))
