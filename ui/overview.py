@@ -157,7 +157,7 @@ def render_overview(page, df, profile, matches, context, api_key, source, handle
         if any(section in layout for section in ("On this day", "Five-star favorites", "Most watched", "Hidden gems", "Film Wrapped")):
             required.append("Poster_URL")
     else:
-        required = ["Runtime", "Directors", "Countries", "Genres", "Poster_URL"]
+        required = ["Runtime", "Directors", "Countries", "Genres", "Language", "Poster_URL"]
     films = load_details(state, matches, api_key, required, example=source == "example")
     full_diary = state["entries"]
     library = films

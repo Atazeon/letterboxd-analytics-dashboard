@@ -33,8 +33,25 @@ class DiscoveryTests(TestCase):
         diary = pd.DataFrame({"Name": ["A", "B", "B", "C"], "Year": [2010, 1998, 1998, 2020],
                               "Watched Date": pd.to_datetime(["2024-01-01", "2025-02-01", "2025-03-01", "2026-01-01"]),
                               "Countries": ["US", "US,JP", "US,JP", "GB"], "Genres": ["Drama", "Comedy", "Comedy", "Comedy"]})
-        self.assertEqual(challenges(diary, 2025), [("Explore new countries", 1, 5), ("Watch outside Drama", 1, 10),
-                                                   ("Watch across decades", 1, 5)])
+        goals = challenges(diary, 2025)
+        self.assertEqual([g[2] for g in goals], [1, 1, 1, 0, 0, 1])
+        self.assertEqual(goals[1][1], "Films outside Drama")
+
+    def test_medal_unlocks_follow_first_watches_and_stop_at_platinum(self):
+        diary = pd.DataFrame({
+            "Name": [str(i) for i in range(201)], "Year": range(1800, 2001),
+            "Watched Date": pd.date_range("2025-01-01", periods=201),
+            "Countries": ["A,B,C,D,E"] + [str(i) for i in range(200)],
+            "Genres": [str(i) for i in range(201)], "Language": [str(i) for i in range(201)],
+            "Directors": [f'["{i}"]' for i in range(201)],
+        })
+        first = challenges(diary.head(1), 2025)
+        self.assertEqual(first[0][4], 2)
+        self.assertEqual(first[0][5].Name, "0")
+        self.assertEqual(first[1][1], "Different genres")
+        goals = challenges(diary.iloc[::-1], 2025)
+        self.assertEqual(sum(g[4] for g in goals), 24)
+        self.assertEqual([g[5].Name for g in goals], ["15", "14", "110", "59", "14", "199"])
 
     def test_director_credits(self):
         credits = {"crew": [dict(movie(i, str(i), year), job="Director") for i, year in [(1, 2000), (1, 2000), (2, 2002), (3, 2028)]],

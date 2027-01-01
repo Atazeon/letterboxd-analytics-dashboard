@@ -11,7 +11,9 @@
 
 Saved profiles reopen on the last page you visited in this browser. **Share page** links to a public profile and page without including your filters or Movie Night group. **Manage profile** shows film matches and missing details after the dashboard loads.
 
-**Achievements → Personal records** shows earlier bests on each card when diary dates are available. **Evolution → Custom dates** compares two inclusive date ranges. Rating spread measures the standard deviation of ratings. Rating consistency shows how often you rate films within half a star of your median for a genre with at least five rated films.
+**Achievements → Personal records** shows earlier bests on each card when diary dates are available. Annual challenges award up to 24 medals each year. Each card shows the film that earned your highest tier and the next target. Countries and directors count as new if they haven’t appeared in earlier diary years. The genre challenge counts films outside your most watched genre from earlier years, or distinct genres in your first year. Decades, original languages and unique films round out the six challenges. Rewatches within a year count once. Select **Share challenges** to download a PNG in your chosen colors.
+
+**Evolution → Custom dates** compares two inclusive date ranges. Rating spread measures the standard deviation of ratings. Rating consistency shows how often you rate films within half a star of your median for a genre with at least five rated films.
 
 | Sidebar section | What you’ll find |
 | --- | --- |

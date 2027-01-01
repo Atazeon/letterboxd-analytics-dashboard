@@ -5,7 +5,7 @@ from html import escape
 import pandas as pd
 import streamlit as st
 
-from ui.presentation import share_highlights, summary_cards
+from ui.presentation import poster_html, share_highlights, summary_cards
 from core.movie_metadata import title_key
 
 
@@ -88,28 +88,57 @@ def render_viewing_milestones(diary, films, total_minutes, period="All time"):
     st.html(summary_cards(cards, "milestones"))
 
 
+ICONS = {
+    "World explorer": "M2 12h20M12 2a10 10 0 1 0 .01 0M12 2q-9 10 0 20q9-10 0-20",
+    "Genre sampler": "M12 2l10 6-10 6L2 8zM2 13l10 6 10-6",
+    "Beyond the usual": "M4 20L10 5l11-2-2 11zM4 20l10-10",
+    "Across the decades": "M12 2a10 10 0 1 0 .01 0M12 6v6l5 3",
+    "Director discovery": "M3 6h12v12H3zM15 10l6-4v12l-6-4",
+    "Around the world": "M3 4h18v13H9l-6 4zM7 9h10M7 13h6",
+    "Film marathon": "M2 5h20v14H2zM6 5v14M18 5v14M2 10h4m12 0h4M2 14h4m12 0h4",
+}
+MEDALS = ("Bronze", "Silver", "Gold", "Platinum")
+
+
 def challenges(diary, year):
-    dated = diary.dropna(subset=["Watched Date"]).drop_duplicates(["Name", "Year", "Watched Date"])
+    dated = diary.dropna(subset=["Watched Date"]).sort_values("Watched Date", kind="stable")
     prior = dated[dated["Watched Date"].dt.year < year]
-    current = dated[dated["Watched Date"].dt.year == year].drop_duplicates(["Name", "Year"])
+    current = dated[dated["Watched Date"].dt.year == year].drop_duplicates(["Name", "Year"]).reset_index(drop=True)
 
-    def values(frame, column):
-        return set(frame[column].dropna().str.split(",").explode().str.strip()) - {""}
+    def labels(frame, column):
+        values = frame.get(column, pd.Series(dtype="string")).dropna()
+        if column == "Directors":
+            return values.map(json.loads).explode().dropna()
+        return values.astype(str).str.split(",").explode().str.strip().replace("", pd.NA).dropna()
 
-    goals = []
-    if dated["Countries"].notna().any():
-        new = values(current, "Countries") - values(prior, "Countries")
-        goals.append(("Explore new countries", len(new), 5))
-    if dated["Genres"].notna().any():
-        favorites = prior["Genres"].dropna().str.split(", ").explode().value_counts()
-        if not favorites.empty:
-            genre = favorites.index[0]
-            count = current["Genres"].dropna().str.split(", ").map(lambda genres: genre not in genres).sum()
-            goals.append((f"Watch outside {genre}", int(count), 10))
-        else:
-            goals.append(("Explore genres", len(values(current, "Genres")), 10))
-    goals.append(("Watch across decades", (current["Year"].dropna() // 10).nunique(), 5))
-    return goals
+    def discoveries(column):
+        items = labels(current, column).drop_duplicates()
+        return items[~items.isin(labels(prior, column))].index
+
+    genres = labels(current, "Genres")
+    previous = labels(prior, "Genres").value_counts()
+    if previous.empty:
+        genre_goal = ("Genre sampler", "Different genres", (3, 5, 10, 15), genres.drop_duplicates().index)
+    else:
+        top = previous.index[0]
+        outside = genres.index.unique().difference(genres[genres == top].index, sort=False)
+        genre_goal = ("Beyond the usual", f"Films outside {top}", (10, 25, 50, 100), outside)
+    decades = (current["Year"].dropna() // 10).drop_duplicates()
+    languages = labels(current, "Language").replace(["xx", "und"], pd.NA).dropna().drop_duplicates()
+    goals = [
+        ("World explorer", "New production countries", (3, 5, 10, 20), discoveries("Countries")),
+        genre_goal,
+        ("Across the decades", "Release decades", (3, 5, 8, 12), decades.index),
+        ("Director discovery", "New directors", (5, 15, 30, 60), discoveries("Directors")),
+        ("Around the world", "Original languages", (3, 5, 10, 15), languages.index),
+        ("Film marathon", "Distinct films", (25, 50, 100, 200), current.index),
+    ]
+    results = []
+    for title, label, targets, hits in goals:
+        level = bisect_right(targets, len(hits))
+        unlock = current.iloc[hits[targets[level - 1] - 1]] if level else None
+        results.append((title, label, len(hits), targets, level, unlock))
+    return results
 
 
 def render_challenges(diary, period, years):
@@ -121,14 +150,38 @@ def render_challenges(diary, period, years):
             year = years[0] if period == "All time" else int(period)
             st.markdown(f"**{year}**", width="content")
     goals = challenges(diary, year)
-    completed = sum(count >= target for _, count, target in goals)
-    rows = []
-    for title, count, target in goals:
-        if title.startswith("Watch outside "):
-            title = f"Films outside your previous top genre ({title.removeprefix('Watch outside ')})"
-        title = {"Explore new countries": "New production countries", "Explore genres": "Genres watched",
-                 "Watch across decades": "Release decades watched"}.get(title, title)
-        status = "Complete" if count >= target else f"{target - count} to go"
-        rows.append(f'<li><span>{escape(title)}</span><strong>{count} · Goal {target}</strong><b>{status}</b></li>')
-    st.html(f'<div class="annual-goals"><strong>{completed} of {len(goals)} completed in {year}</strong>'
-            f'<ul>{"".join(rows)}</ul></div>')
+    earned = sum(goal[4] for goal in goals)
+    latest = max((row["Watched Date"] for *_, row in goals if row is not None), default=None)
+    cards, highlights, upcoming = [], [], []
+    for title, label, count, targets, level, row in goals:
+        medal = MEDALS[level - 1] if level else "Unranked"
+        target = targets[min(level, len(targets) - 1)]
+        status = "All medals earned"
+        if level < len(targets):
+            status = f"{target - count} more for {MEDALS[level]}"
+            upcoming.append((count / target, title, status))
+        detail = ""
+        if row is not None:
+            day = row["Watched Date"]
+            tag = "Latest unlock" if day == latest else "Unlocked"
+            poster = poster_html(row.Poster_URL, row.Name, row.get("Film_URL")) if pd.notna(row.get("Poster_URL")) else ""
+            detail = (f'<aside class="{"latest" if day == latest else ""}">{poster}<span><small>{tag} · {day:%b %d}</small>'
+                      f'{escape(row.Name)}</span></aside>')
+        progress = f"{count} / {target}" if level < len(targets) else str(count)
+        icon = (f'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" '
+                f'aria-hidden="true"><path d="{ICONS[title]}"/></svg>')
+        cards.append(f'<section><header>{icon}<strong>{title}</strong><span class="tier-{level}">{medal}</span></header>'
+                     f'<div>{escape(label)}<b>{progress}</b></div>'
+                     f'<progress aria-label="{title}" value="{min(count, target)}" max="{target}"></progress>'
+                     f'<small>{status}</small>{detail}</section>')
+        highlights.append((f"{title} · {medal}", f"{label} · {progress}"))
+    summary = f"{earned} of {len(goals) * len(MEDALS)} medals"
+    with st.container(horizontal=True, vertical_alignment="center"):
+        st.markdown(f"**{summary} earned**", width="stretch")
+        if st.button("Share challenges"):
+            share_highlights(f"{year} · {summary}", highlights, f"challenges-{year}.png")
+    st.progress(earned / (len(goals) * len(MEDALS)))
+    if upcoming:
+        _, title, status = max(upcoming, key=lambda item: item[0])
+        st.markdown(f"**Up next** · {title} · {status}")
+    st.html(summary_cards(cards, "annual-goals"))
