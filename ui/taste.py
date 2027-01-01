@@ -21,7 +21,9 @@ FIELDS = {
 def render_taste_page(page, df, profile, matches, context, api_key, feedback_key, handle):
     state = library_state(df, profile, matches, context)
     if page == "People":
-        role = st.selectbox("Credits", ["Directors", "Actors"], key="taste_role", width=160)
+        st.session_state.setdefault("taste_role", "Directors")
+        role = st.segmented_control("Credits", ["Directors", "Actors"], required=True,
+                                    key="taste_role", label_visibility="collapsed", width="stretch")
         required = ["Directors", "Actors", "Poster_URL"]
     else:
         required = FIELDS[page]
