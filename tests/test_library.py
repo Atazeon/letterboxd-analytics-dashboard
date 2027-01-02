@@ -1,13 +1,13 @@
 from pathlib import Path
-from unittest import TestCase
 from unittest.mock import patch
 from zipfile import ZipFile
 
+from dashboard_case import DashboardCase
 from streamlit.testing.v1 import AppTest
+from test_upload import HEADER, Upload
 
 from core.diary_data import film_library, read_export
 from core.export_profile import read_profile
-from test_upload import HEADER, Upload
 
 
 def library_export(diary=""):
@@ -19,7 +19,7 @@ def library_export(diary=""):
     return upload
 
 
-class LibraryTests(TestCase):
+class LibraryTests(DashboardCase):
     def test_diary_refreshes_only_when_film_details_change(self):
         from ui.library import load_details
 

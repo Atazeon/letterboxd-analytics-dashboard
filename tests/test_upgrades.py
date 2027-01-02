@@ -1,22 +1,23 @@
 from io import BytesIO
 from pathlib import Path
-from unittest import TestCase
 from unittest.mock import patch
 
 import pandas as pd
+from dashboard_case import DashboardCase
 from PIL import Image
 from streamlit.testing.v1 import AppTest
-
-from ui.compatibility_card import compatibility_card
-from ui.evolution import taste_periods, period_label
-from core.recommendations import confidence, random_watchlist_pick, rank_movies
 from test_recommendations import film, movie
 
+from core.recommendations import confidence, random_watchlist_pick, rank_movies
+from ui.compatibility_card import compatibility_card
+from ui.evolution import period_label, taste_periods
 
-class UpgradeTests(TestCase):
+
+class UpgradeTests(DashboardCase):
     def test_compatibility_preview_and_download_share_username_choice(self):
         def render():
             import streamlit as st
+
             from ui.pairing_ui import preview_compatibility
             st.session_state["movie_pair"] = {"names": ("alex", "sam"), "records": [({}, 1), ({}, 2)]}
             preview_compatibility(("alex", "sam"), 80, 10, [])

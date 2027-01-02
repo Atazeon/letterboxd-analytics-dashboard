@@ -1,16 +1,16 @@
-import unittest
 from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
+from dashboard_case import DashboardCase
 from streamlit.testing.v1 import AppTest
+from test_recommendations import film, movie
 
 from core.pairing import recommend_pair, shared_unwatched
 from ui.recommendation_ui import movie_card
-from test_recommendations import film, movie
 
 
-class PairingTests(unittest.TestCase):
+class PairingTests(DashboardCase):
     def test_card_controls_identify_the_film(self):
         item = {**movie(72, 'A "Film" & B'), "reasons": [], "streaming": {}}
         card = movie_card(item, None, "test", region="US")
@@ -136,6 +136,7 @@ class PairingTests(unittest.TestCase):
     def test_group_switch_to_compatibility_explains_limit(self):
         def render():
             import streamlit as st
+
             from ui.pairing_ui import render_pairing
             st.session_state.update(page="Compatibility", diary_source=("example",),
                                     movie_pair={"names": ("a", "b", "c"), "records": [({}, 1)] * 3})
@@ -303,8 +304,9 @@ class PairingTests(unittest.TestCase):
             self.assertIn(sum(name in m["favored"] for m in both), (2, 3))
 
     def test_retry_resumes_failed_movie_lookups(self):
-        from core.movie_metadata import MetadataError
         from collections import Counter
+
+        from core.movie_metadata import MetadataError
         calls = Counter()
         def get(path, **kwargs):
             calls[path] += 1
@@ -324,6 +326,7 @@ class PairingTests(unittest.TestCase):
     def test_shared_posters_leave_remaining_titles_in_table(self):
         def render():
             import streamlit as st
+
             from ui.pairing_ui import render_pairing
             films = [dict(title=f"Film {i}", year=2020) for i in range(7)]
             profile = {"watched": [], "watchlist": films}

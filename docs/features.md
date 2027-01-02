@@ -11,7 +11,7 @@
 
 Saved profiles reopen on the last page you visited in this browser. **Share page** links to a public profile and page without including your filters or Movie Night group. **Manage profile** shows film matches and missing details after the dashboard loads.
 
-**Achievements → Personal records** shows earlier bests on each card when diary dates are available. Annual challenges award up to 24 medals each year. Each card shows the film that earned your highest tier and the next target. Countries and directors count as new if they haven’t appeared in earlier diary years. The genre challenge counts films outside your most watched genre from earlier years, or distinct genres in your first year. Decades, original languages and unique films round out the six challenges. Rewatches within a year count once. Select **Share achievements** to download a PNG in your chosen colors.
+**Achievements → Personal records** shows earlier bests on each card when diary dates are available. Annual challenges award up to 24 medals each year. Each card shows the film that earned your highest tier and the next target. Countries and directors count as new if they haven’t appeared in earlier diary years. The genre challenge counts films outside your most watched genre from earlier years, or distinct genres in your first year. Decades, original languages and unique films round out the six challenges. Rewatches within a year count once. Select **Share achievements** to choose a milestone or medal and feature one film.
 
 **Evolution → Custom dates** compares two inclusive date ranges. Rating spread measures the standard deviation of ratings.
 
@@ -65,7 +65,7 @@ Choose **Directors** or **Actors**, then rank portraits by films watched, highes
 
 Predictions use your ratings, the selected credit, genres and available TMDB averages. Watchlist films win ties. Without a prediction, titles follow ranked picks in watchlist and vote-count order. Dismissed films still appear in the full filmography.
 
-**Favorite collaborations** shows up to three frequent partners per role with at least three shared films. Select a pair to see their films. **Discover** looks for people behind personal recommendations, highly rated people with one or two films watched, and nearly completed filmographies among your six most watched directors. **Share People Story** exports the top five in your current ranking with your colors and optional username.
+**Favorite collaborations** shows up to three frequent partners per role with at least three shared films. Select a pair to see their films. **Find directors to explore** and **Find actors to explore** look for people behind personal recommendations, highly rated people with one or two films watched, and nearly completed filmographies among your six most watched directors. **Share People Story** exports the top five in your current ranking with your colors and optional username.
 
 ## Discover
 
@@ -164,7 +164,7 @@ ZIP uploads stay in the current session unless you choose to save a profile. Sav
 
 In **Evolution**, choose month, quarter or year and move the slider handles to compare two periods. Only dated viewings count. Select a rating point to see that period’s top films. The timeline uses periods with three or more ratings. When fewer than two periods qualify, it shows an early trend with all rated periods and skips the high and low labels. Genre changes require three distinct rated films in each period and a difference of at least 0.25 stars. The rating distribution uses each period’s share of rated viewings. The TMDB gap is the average absolute difference on a five-star scale.
 
-Viewing eras use quarters with at least five films with genre data. A genre or theme must appear in at least four films and 40% of the quarter, at least 20 percentage points above the rest of your history. Consecutive quarters with the same pattern merge. The latest three qualifying eras appear alongside the largest changes between first and last dated ratings. **Share your evolution** opens Then vs. Now for the selected comparison with optional username and the current theme.
+Viewing eras use quarters with at least five films with genre data. A genre or theme must appear in at least four films and 40% of the quarter, at least 20 percentage points above the rest of your history. Consecutive quarters with the same pattern merge. The latest three qualifying eras appear alongside the largest changes between first and last dated ratings. **Share your evolution** opens **Then vs. Now** with the two selected periods.
 
 **Personality** shows your biggest rating differences from TMDB and recurring differences by genre, release decade and director. **Hidden gems** follows the year filter on Dashboard and can be hidden under **Customize dashboard**. Hidden gems uses balanced desktop rows of five to seven posters. Rating differences shows up to five films on desktop. Both show up to six films on screens up to 760 pixels wide. **Hidden gems** includes favorites released at least six months ago with 25–999 TMDB votes and a TMDB popularity score below 10. Films on either of TMDB’s daily and weekly top 20 trending lists are excluded.
 

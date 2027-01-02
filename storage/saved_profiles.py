@@ -63,17 +63,6 @@ def export_identity(content):
         return ExportIdentity(error=str(error))
 
 
-def export_account(content):
-    identity = export_identity(content)
-    if identity.error:
-        raise ValueError(identity.error)
-    return identity.username, identity.location
-
-
-def export_username(content):
-    return export_account(content)[0]
-
-
 def export_timestamp(filename):
     match = re.search(r"-(\d{4}-\d{2}-\d{2}-\d{2}-\d{2})-utc(?: \(\d+\))?\.zip$", filename, re.I)
     if match:

@@ -1,8 +1,8 @@
 from io import BytesIO
-from unittest import TestCase
 from unittest.mock import patch
 from zipfile import ZipFile
 
+from dashboard_case import DashboardCase
 from streamlit.testing.v1 import AppTest
 
 from core.list_progress import list_progress, read_list
@@ -23,12 +23,13 @@ PROFILE = {"watched": [{"title": "Arrival", "year": 2016}],
 
 
 def render():
-    from ui.list_progress import render_list_progress
     from test_list_progress import PROFILE
+
+    from ui.list_progress import render_list_progress
     render_list_progress(PROFILE, "user", "key")
 
 
-class ListProgressTests(TestCase):
+class ListProgressTests(DashboardCase):
     def test_remakes_duplicates_and_full_history(self):
         name, url, films = read_list(LIST)
         self.assertEqual((name, url), ("Best, ever", "https://boxd.it/abc12"))

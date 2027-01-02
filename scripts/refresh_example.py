@@ -1,4 +1,5 @@
 import os
+from zipfile import ZipFile
 
 import pandas as pd
 from dotenv import load_dotenv
@@ -15,10 +16,11 @@ def main():
     if not api_key:
         raise SystemExit("Set TMDB_API_KEY before refreshing the example.")
 
-    diary = pd.read_csv(DATA_DIR / "diary.csv")
+    archive = DATA_DIR / "example-export.zip"
+    with ZipFile(archive) as export, export.open("diary.csv") as stream:
+        diary = pd.read_csv(stream)
     diary["Name"] = diary["Name"].str.strip()
     diary["Year"] = pd.to_numeric(diary["Year"], errors="coerce").astype("Int64")
-    archive = DATA_DIR / "example-export.zip"
     profile = read_profile(archive.read_bytes(), archive.name, diary)
     films = film_library(normalize_diary(diary), profile)
     keys = list(films.dropna(subset=["Year"])[["Name", "Year"]].itertuples(index=False, name=None))

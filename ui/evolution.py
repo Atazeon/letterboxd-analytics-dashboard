@@ -8,12 +8,12 @@ import streamlit as st
 
 from core.diary_data import diary_films
 from core.movie_metadata import title_key
-from ui.diary_insights import compare_ratings, film_themes, preference_stats
+from ui.personality import compare_ratings, film_themes
+from ui.preferences import preference_stats
 from ui.presentation import poster_grid, poster_tile, selected_palette
 from ui.saved_profile_ui import require_current_profile
 from ui.world_cinema import rated_tile
 from ui.wrapped_story import editor, share_button
-
 
 PERIODS = {"Month": "M", "Quarter": "Q", "Year": "Y"}
 

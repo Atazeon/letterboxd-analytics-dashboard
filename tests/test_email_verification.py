@@ -1,11 +1,12 @@
 import time
-import unittest
 from unittest.mock import Mock, patch
+
+from dashboard_case import DashboardCase
 
 from storage.email_verification import Challenge, request_auth
 
 
-class VerificationTests(unittest.TestCase):
+class VerificationTests(DashboardCase):
     def setUp(self):
         self.action = ("save", "profile", "upload", None)
         self.code = Challenge(self.action, "user@example.org", time.monotonic())
@@ -68,10 +69,11 @@ class VerificationTests(unittest.TestCase):
         self.assertEqual(post.call_args.kwargs["headers"]["Origin"], "https://app.example.org")
 
 
-class ProfileFlowTests(unittest.TestCase):
+class ProfileFlowTests(DashboardCase):
     def setUp(self):
         from datetime import datetime, timezone
         from pathlib import Path
+
         from streamlit.testing.v1 import AppTest
 
         self.store = Mock()
@@ -140,7 +142,7 @@ class ProfileFlowTests(unittest.TestCase):
         self.assertEqual(self.store.save.call_args.kwargs["expected_update"], self.version)
 
     def first_save(self, private, legacy=False):
-        from test_upload import Upload, HEADER, ZipFile
+        from test_upload import HEADER, Upload, ZipFile
 
         upload = Upload(HEADER.encode())
         with ZipFile(upload, "a") as archive:

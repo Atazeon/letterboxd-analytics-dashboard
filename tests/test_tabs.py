@@ -1,14 +1,12 @@
 from pathlib import Path
-from unittest import TestCase
 from unittest.mock import patch
 
-import pandas as pd
+from dashboard_case import DashboardCase
 from streamlit.testing.v1 import AppTest
-
 from test_recommendations import movie
 
 
-class NavigationTests(TestCase):
+class NavigationTests(DashboardCase):
     def test_sidebar_routes_and_switching_from_example(self):
         from test_library import library_export
 
@@ -131,7 +129,8 @@ class NavigationTests(TestCase):
             return next(g for g in app.get("button_group") if g.key == "taste_period")
 
         self.assertEqual(grouping().value, "Quarter")
-        dates = pd.to_datetime(pd.read_csv(Path(__file__).resolve().parents[1] / "data" / "diary.csv")["Watched Date"])
+        from ui.library import example_diary
+        dates = example_diary()["Watched Date"]
         for period, frequency in [("Month", "M"), ("Year", "Y"), ("Quarter", "Q")]:
             expected = dates.dt.to_period(frequency).nunique()
             grouping().set_value(period).run()

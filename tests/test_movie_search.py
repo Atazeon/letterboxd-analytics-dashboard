@@ -1,16 +1,16 @@
 from pathlib import Path
-from unittest import TestCase
 from unittest.mock import Mock, patch
 
+from dashboard_case import DashboardCase
 from streamlit.testing.v1 import AppTest
-
-from core.movie_metadata import MetadataError, find_movie, rated_movie
-from ui.movie_search import filmography, search_movies
-from core.recommendations import predict_rating, rank_watchlist, traits
 from test_recommendations import movie
 
+from core.movie_metadata import MetadataError, find_movie, rated_movie
+from core.recommendations import predict_rating, rank_watchlist, traits
+from ui.movie_search import filmography, search_movies
 
-class MovieSearchTests(TestCase):
+
+class MovieSearchTests(DashboardCase):
     def test_year_filter_and_numbered_titles(self):
         get = Mock(return_value={"results": []})
         search_movies("Dune (1984)", get)

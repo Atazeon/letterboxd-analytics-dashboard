@@ -1,13 +1,13 @@
 from datetime import date
-from unittest import TestCase
 
 import pandas as pd
+from dashboard_case import DashboardCase
 
 from core.diary_data import normalize_diary
 from ui.film_wrapped import wrapped_summary
 
 
-class WrappedTests(TestCase):
+class WrappedTests(DashboardCase):
     def test_boundaries_rewatches_and_latest_rating(self):
         diary = normalize_diary(pd.DataFrame([
             ["A Film", 2000, 5, "2024-12-31", 120],
@@ -19,16 +19,18 @@ class WrappedTests(TestCase):
         result = wrapped_summary(diary, date(2025, 1, 1), date(2025, 12, 31))
         self.assertEqual((result["unique"], result["viewings"], result["minutes"], result["known_runtimes"]),
                          (2, 3, 240, 2))
-        self.assertEqual(result["favorites"]["Name"].tolist(), ["B Film"])
-        self.assertEqual(result["rewatches"]["Viewings"].tolist(), [2])
+        films = result["films"].set_index("Name")
+        self.assertEqual(films.loc["A-Film", "Rating"], 3)
+        self.assertEqual(films.loc["A-Film", "Views"], 2)
+        self.assertEqual(films.loc["B Film", "Rating"], 4.5)
         empty = wrapped_summary(diary, date(2023, 1, 1), date(2023, 12, 31))
         self.assertEqual(empty["viewings"], 0)
         self.assertTrue(pd.isna(empty["minutes"]))
 
     def test_wrapped_opens_in_overview(self):
-        from streamlit.testing.v1 import AppTest
-
         from unittest.mock import patch
+
+        from streamlit.testing.v1 import AppTest
         self.enterContext(patch.dict("os.environ", {"TMDB_API_KEY": "test"}))
         app = AppTest.from_file("../dashboard.py").run()
         next(button for button in app.button if button.label == "Try Atazeon’s example").click().run()

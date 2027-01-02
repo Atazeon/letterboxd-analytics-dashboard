@@ -1,17 +1,22 @@
 from io import BytesIO
-from unittest import TestCase
 from unittest.mock import patch
 
+from dashboard_case import DashboardCase
 from PIL import Image, ImageColor
 from streamlit.testing.v1 import AppTest
 
-from ui.franchise_tracker import build_series, franchise_progress, series_card, sort_series
 from ui.compatibility_card import compatibility_card
+from ui.franchise_tracker import (
+    build_series,
+    franchise_progress,
+    series_card,
+    sort_series,
+)
 from ui.presentation import PALETTES
-from ui.wrapped_story import Tile, post_png, FORMATS
+from ui.wrapped_story import FORMATS, Tile, post_png
 
 
-class SocialTests(TestCase):
+class SocialTests(DashboardCase):
     def test_post_gallery(self):
         self.enterContext(patch("ui.wrapped_story.poster", return_value=None))
         self.enterContext(patch("ui.people.portrait", return_value=None))

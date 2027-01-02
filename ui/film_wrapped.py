@@ -9,15 +9,12 @@ from core.diary_data import diary_films
 def wrapped_summary(diary, start, end):
     entries = diary.loc[diary["Watched Date"].between(pd.Timestamp(start), pd.Timestamp(end))].copy()
     distinct = diary_films(entries)
-    favorites = distinct[distinct["Rating"].ge(4)].sort_values("Rating", ascending=False, kind="stable")
-    rewatches = distinct[distinct["Views"].gt(1)].rename(columns={"Views": "Viewings"})
     return {
+        "films": distinct,
         "unique": len(distinct),
         "viewings": len(entries),
         "minutes": entries["Runtime"].sum(min_count=1),
         "known_runtimes": int(entries["Runtime"].notna().sum()),
-        "favorites": favorites,
-        "rewatches": rewatches.sort_values("Viewings", ascending=False, kind="stable"),
     }
 
 

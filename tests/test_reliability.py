@@ -4,15 +4,20 @@ from unittest.mock import Mock, patch
 
 import pandas as pd
 from streamlit.testing.v1 import AppTest
+from test_recommendations import film, movie
 
-from core.diary_data import add_known_metadata, diary_films, film_library, normalize_diary
-from ui.diary_insights import compare_ratings
+from core.diary_data import (
+    add_known_metadata,
+    diary_films,
+    film_library,
+    normalize_diary,
+)
 from core.export_profile import make_profile
+from core.movie_metadata import MetadataError, matching_movies
+from core.recommendations import recommend
 from ui.film_wrapped import wrapped_summary
 from ui.franchise_tracker import franchise_progress
-from core.movie_metadata import matching_movies, MetadataError
-from core.recommendations import recommend
-from test_recommendations import movie, film
+from ui.personality import compare_ratings
 from ui.viewing_milestones import viewing_milestones
 
 

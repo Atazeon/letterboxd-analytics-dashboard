@@ -1,18 +1,19 @@
-from io import BytesIO
+import re
 from functools import lru_cache, partial
+from io import BytesIO
 from math import ceil
 from textwrap import wrap
 from typing import NamedTuple
-import re
 
 import pandas as pd
 import requests
 import streamlit as st
+from PIL import Image, ImageDraw, ImageOps
 
-from ui.saved_profile_ui import require_current_profile
+from core.diary_data import diary_films
 from core.movie_metadata import parallel_lookup
 from ui.presentation import draw_line, png_bytes, selected_palette
-from PIL import Image, ImageDraw, ImageOps
+from ui.saved_profile_ui import require_current_profile
 
 
 @lru_cache(maxsize=128)
@@ -181,42 +182,139 @@ def editor(kind, films, username, *, diary=None, dates=None, period="All time", 
     preview.image(png, width="stretch")
 
 
+def recap(kind, diary, dates):
+    from ui.film_wrapped import wrapped_summary
+
+    dated = diary.dropna(subset=["Watched Date"])
+    if dated.empty:
+        st.info("This post needs dated diary entries.")
+        return
+    if kind == "My Month in Film":
+        months = dated["Watched Date"].dt.to_period("M")
+        month = st.selectbox("Month", sorted(months.unique(), reverse=True), format_func=lambda m: m.strftime("%B %Y"))
+        dates = (month.start_time, month.end_time)
+        title = month.strftime("%B %Y")
+    else:
+        if not dates:
+            years = sorted(dated["Watched Date"].dt.year.unique(), reverse=True)
+            selected = st.selectbox("Year", years)
+            dates = (pd.Timestamp(selected, 1, 1), pd.Timestamp(selected, 12, 31))
+        a, b = dates
+        title = f"Film Wrapped · {a.year}" if a.year == b.year else "Film Wrapped"
+        if (a.month, a.day, b.month, b.day) != (1, 1, 12, 31):
+            title = f"Film Wrapped · {a:%b %d, %Y} – {b:%b %d, %Y}"
+    summary = wrapped_summary(dated, *dates)
+    stats = [f"{summary['unique']} films", f"{summary['viewings']} viewings"]
+    if pd.notna(summary["minutes"]):
+        partial = summary["known_runtimes"] < summary["viewings"]
+        stats.append(f"{summary['minutes']/60:.1f} hours" + (" logged" if partial else ""))
+    subtitle = "   /   ".join(st.multiselect("Statistics", stats, default=stats))
+    films = summary["films"]
+    if kind == "My Month in Film":
+        return title, subtitle, films.iloc[::-1], len(films)
+    return title, subtitle, films.sort_values("Rating", ascending=False, kind="stable"), 6
+
+
+def comparison_post(diary, comparison):
+    if comparison:
+        labels, frames = comparison
+    else:
+        months = diary["Watched Date"].dt.to_period("M")
+        available = sorted(months.dropna().unique())
+        if len(available) < 2:
+            st.info("Log films in two different months to compare them.")
+            return
+        a, b = st.select_slider("Compare months", list(map(str, available)), value=(str(available[0]), str(available[-1])))
+        if a == b:
+            st.info("Choose two different months.")
+            return
+        labels = [pd.Period(v, freq="M").strftime("%B %Y") for v in (a, b)]
+        frames = [diary[months == v] for v in (a, b)]
+    frames = [diary_films(frame).sort_values("Rating", ascending=False) for frame in frames]
+    limit = min(3, *map(len, frames))
+    tiles = []
+    for i, frame in enumerate(frames):
+        st.markdown(f"**{labels[i]}**")
+        rows = choose_films(frame, limit, f"era_{i}_{labels[i]}_{limit}")
+        tiles.extend(film_tile(row) for row in rows)
+    if not rows or len(tiles) != 2*len(rows):
+        st.info("Choose the same number of films for each period.")
+        return
+    return "Then vs. Now", "My film diary", tiles, {"periods": labels}
+
+
+def people_post(films, role, order, favorites, api_key):
+    from ui.people import SORTS, person_films, portrait, ranked_people
+    from ui.world_cinema import cached_rankings
+
+    pool = films.sort_values("Rating", ascending=False, kind="stable")
+    roles = ["Directors", "Actors"]
+    role = st.selectbox("Credits", roles, index=roles.index(role))
+    order = st.selectbox("Rank by", list(SORTS), index=list(SORTS).index(order))
+    stats = cached_rankings(films[films.Rating >= 4] if favorites else films, role)
+    ranked = ranked_people(stats, SORTS[order]).head(5)
+    photos = parallel_lookup(lambda p: portrait(p, api_key), ranked.index.tolist())
+    tiles = []
+    for person, photo in zip(ranked.itertuples(), photos):
+        credits = person_films(pool, role, person.Index)
+        labels = {f"{r.Name} ({r.Year})": r for r in credits.itertuples()}
+        pick = st.selectbox(person.Name, list(labels), key=f"credit_{role}_{person.Index}")
+        tiles.append(film_tile(labels[pick], person.Name)._replace(photo=photo or ""))
+    if not tiles:
+        st.info("No credits qualify for this ranking yet.")
+        return
+    return f"My top {role.lower()}", order + (" · Favorites only" if favorites else ""), tiles, {"numbered": True}
+
+
+def achievement(films, diary, period, year):
+    from ui.viewing_milestones import MEDALS, challenges, viewing_milestones
+
+    defaults = None
+    years = sorted(diary["Watched Date"].dropna().dt.year.unique(), reverse=True)
+    periods = ["All time", *map(str, years)]
+    period = st.selectbox("Period", periods, index=periods.index(str(period)))
+    entries = diary if period == "All time" else diary[diary["Watched Date"].dt.year == int(period)]
+    pool = films if period == "All time" else diary_films(entries)
+    minutes = (pool.Runtime * pool.Views).sum(min_count=1)
+    earned = {f"{previous:,} {label.lower()}": (period, row)
+              for label, _, _, previous, row in viewing_milestones(entries, pool, minutes) if previous}
+    if years:
+        if period == "All time":
+            year = st.selectbox("Challenge year", years, index=years.index(year) if year in years else 0)
+        else:
+            year = int(period)
+        for name, label, count, _, level, row in challenges(diary, year):
+            if level:
+                earned[f"{MEDALS[level-1]} · {name}"] = (f"{year} · {count} {label.lower()}", row)
+    if not earned:
+        st.info("Your first milestone or challenge medal will appear here when you earn it.")
+        return
+    title = st.selectbox("Achievement", list(earned))
+    subtitle, entry = earned[title]
+    if entry is not None:
+        subtitle += f" · {entry['Watched Date']:%b %d, %Y}"
+        defaults = [f"{entry.Name} ({entry.Year})"]
+    else:
+        subtitle = f"Milestone reached · {period}"
+    return title, subtitle, pool.sort_values("Rating", ascending=False), defaults
+
+
 def compose(kind, films, diary, dates, period, comparison, role, order, favorites, api_key, year):
-    from core.diary_data import diary_films
-    from ui.diary_insights import cached_compare_ratings, cached_personality_profile, signature_summary
+    from ui.personality import (
+        cached_compare_ratings,
+        cached_personality_profile,
+        signature_summary,
+    )
     from ui.world_cinema import cached_rankings
 
     title, subtitle, limit, options = kind, "", 6, {}
     pool = films.sort_values("Rating", ascending=False, kind="stable")
     defaults = None
     if kind in ("Film Wrapped", "My Month in Film"):
-        dated = diary.dropna(subset=["Watched Date"])
-        if dated.empty:
-            st.info("This post needs dated diary entries.")
+        result = recap(kind, diary, dates)
+        if not result:
             return
-        if kind == "My Month in Film":
-            months = dated["Watched Date"].dt.to_period("M")
-            month = st.selectbox("Month", sorted(months.unique(), reverse=True), format_func=lambda m: m.strftime("%B %Y"))
-            entries = dated[months == month].sort_values("Watched Date")
-            title = month.strftime("%B %Y")
-            pool = diary_films(entries).iloc[::-1]
-            limit = len(pool)
-        else:
-            if not dates:
-                years = sorted(dated["Watched Date"].dt.year.unique(), reverse=True)
-                selected = st.selectbox("Year", years)
-                dates = (pd.Timestamp(selected, 1, 1), pd.Timestamp(selected, 12, 31))
-            entries = dated[dated["Watched Date"].between(*map(pd.Timestamp, dates))]
-            pool = diary_films(entries).sort_values("Rating", ascending=False, kind="stable")
-            a, b = dates
-            title = f"Film Wrapped · {a.year}" if a.year == b.year else "Film Wrapped"
-            if (a.month, a.day, b.month, b.day) != (1, 1, 12, 31):
-                title = f"Film Wrapped · {a:%b %d, %Y} – {b:%b %d, %Y}"
-        stats = [f"{len(pool)} films", f"{len(entries)} viewings"]
-        minutes = entries.Runtime.sum(min_count=1)
-        if pd.notna(minutes):
-            stats.append(f"{minutes/60:.1f} hours" + (" logged" if entries.Runtime.isna().any() else ""))
-        subtitle = "   /   ".join(st.multiselect("Statistics", stats, default=stats))
+        title, subtitle, pool, limit = result
     elif kind == "My Top 10":
         limit = 10
         options["numbered"] = True
@@ -255,79 +353,15 @@ def compose(kind, films, diary, dates, period, comparison, role, order, favorite
         subtitle = f"{len(countries)} production countries"
         limit = 4
     elif kind == "Then vs. Now":
-        if comparison:
-            labels, frames = comparison
-        else:
-            months = diary["Watched Date"].dt.to_period("M")
-            available = sorted(months.dropna().unique())
-            if len(available) < 2:
-                st.info("Log films in two different months to compare them.")
-                return
-            a, b = st.select_slider("Compare months", list(map(str, available)), value=(str(available[0]), str(available[-1])))
-            if a == b:
-                st.info("Choose two different months.")
-                return
-            labels = [pd.Period(v, freq="M").strftime("%B %Y") for v in (a, b)]
-            frames = [diary[months == v] for v in (a, b)]
-        frames = [diary_films(frame).sort_values("Rating", ascending=False) for frame in frames]
-        limit = min(3, *map(len, frames))
-        tiles = []
-        for i, frame in enumerate(frames):
-            st.markdown(f"**{labels[i]}**")
-            rows = choose_films(frame, limit, f"era_{i}_{labels[i]}_{limit}")
-            tiles.extend(film_tile(row) for row in rows)
-        if not rows or len(tiles) != 2*len(rows):
-            st.info("Choose the same number of films for each period.")
-            return
-        return title, "My film diary", tiles, {"periods": labels}
+        return comparison_post(diary, comparison)
     elif kind == "People":
-        from ui.people import SORTS, person_films, portrait, ranked_people
-        roles = ["Directors", "Actors"]
-        role = st.selectbox("Credits", roles, index=roles.index(role))
-        order = st.selectbox("Rank by", list(SORTS), index=list(SORTS).index(order))
-        stats = cached_rankings(films[films.Rating >= 4] if favorites else films, role)
-        ranked = ranked_people(stats, SORTS[order]).head(5)
-        photos = parallel_lookup(lambda p: portrait(p, api_key), ranked.index.tolist())
-        tiles = []
-        for person, photo in zip(ranked.itertuples(), photos):
-            credits = person_films(pool, role, person.Index)
-            labels = {f"{r.Name} ({r.Year})": r for r in credits.itertuples()}
-            pick = st.selectbox(person.Name, list(labels), key=f"credit_{role}_{person.Index}")
-            tiles.append(film_tile(labels[pick], person.Name)._replace(photo=photo or ""))
-        if not tiles:
-            st.info("No credits qualify for this ranking yet.")
-            return
-        return f"My top {role.lower()}", order + (" · Favorites only" if favorites else ""), tiles, {"numbered": True}
+        return people_post(films, role, order, favorites, api_key)
     elif kind == "Achievements":
-        from ui.viewing_milestones import MEDALS, challenges, viewing_milestones
-        years = sorted(diary["Watched Date"].dropna().dt.year.unique(), reverse=True)
-        periods = ["All time", *map(str, years)]
-        period = st.selectbox("Period", periods, index=periods.index(str(period)))
-        entries = diary if period == "All time" else diary[diary["Watched Date"].dt.year == int(period)]
-        pool = films if period == "All time" else diary_films(entries)
-        minutes = (pool.Runtime * pool.Views).sum(min_count=1)
-        earned = {f"{previous:,} {label.lower()}": (period, row)
-                  for label, _, _, previous, row in viewing_milestones(entries, pool, minutes) if previous}
-        if years:
-            if period == "All time":
-                year = st.selectbox("Challenge year", years, index=years.index(year) if year in years else 0)
-            else:
-                year = int(period)
-            for name, label, count, _, level, row in challenges(diary, year):
-                if level:
-                    earned[f"{MEDALS[level-1]} · {name}"] = (f"{year} · {count} {label.lower()}", row)
-        if not earned:
-            st.info("Your first milestone or challenge medal will appear here when you earn it.")
+        result = achievement(films, diary, period, year)
+        if not result:
             return
-        title = st.selectbox("Achievement", list(earned))
-        subtitle, entry = earned[title]
-        if entry is not None:
-            subtitle += f" · {entry['Watched Date']:%b %d, %Y}"
-            defaults = [f"{entry.Name} ({entry.Year})"]
-        else:
-            subtitle = f"Milestone reached · {period}"
+        title, subtitle, pool, defaults = result
         limit = 1
-        pool = pool.sort_values("Rating", ascending=False)
     if pool.empty:
         st.info("No films in this collection yet.")
         return
@@ -345,11 +379,11 @@ def compose(kind, films, diary, dates, period, comparison, role, order, favorite
 
 
 def gallery(df, profile, matches, context, api_key, username, example):
+    from core.pairing import compare_ratings
     from ui.library import library_state, load_details
+    from ui.pairing_ui import preview_compatibility
     from ui.taste import FIELDS
     from ui.world_cinema import cached_rankings
-    from core.pairing import compare_ratings
-    from ui.pairing_ui import preview_compatibility
 
     state = library_state(df, profile, matches, context)
     films = load_details(state, matches, api_key, ["Poster_URL"], example=example)

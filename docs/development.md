@@ -12,7 +12,7 @@ Run commands from the repository root after [local setup](../README.md#run-local
 
 ## Refresh the example
 
-Replace `data/diary.csv` and `data/example-export.zip` with matching, sanitized data. Remove private account details before committing any example files. Set `TMDB_API_KEY` and run `python -m scripts.refresh_example` to regenerate `data/final_enriched_diary.csv` and `data/example-watched.csv`.
+Replace `data/example-export.zip` with a sanitized ZIP containing only `diary.csv`, `watched.csv`, `ratings.csv` and `watchlist.csv` at its root. Remove private details before committing. Set `TMDB_API_KEY` and run `python -m scripts.refresh_example` to regenerate `data/final_enriched_diary.csv` and `data/example-watched.csv`.
 
 ## Email verification
 
@@ -30,7 +30,7 @@ Set `PERFORMANCE_LOG=1` to log server timings for each full page run. The logs i
 
 ## Tests
 
-GitHub Actions runs the tests on pushes and pull requests with a temporary PostgreSQL database. Set TEST_DATABASE_URL to a disposable local database to include the saved profile tests locally.
+GitHub Actions runs the tests on pushes and pull requests with a temporary PostgreSQL database. Dashboard tests run without local app credentials. Set `TEST_DATABASE_URL` to a disposable local database to include the saved profile tests locally.
 
 ```bash
 python -m unittest discover -s tests -v

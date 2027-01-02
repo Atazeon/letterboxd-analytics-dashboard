@@ -3,18 +3,19 @@ import unittest
 from unittest.mock import MagicMock, patch
 from zipfile import ZipFile
 
-from storage.saved_profiles import ProfileStore, export_account, export_username
+from dashboard_case import DashboardCase
+
+from storage.saved_profiles import ProfileStore, export_identity
 
 
-class SavedProfileTests(unittest.TestCase):
+class SavedProfileTests(DashboardCase):
     def test_username_comes_from_profile_file(self):
         buffer = io.BytesIO()
         with ZipFile(buffer, "w") as archive:
             archive.writestr("diary.csv", "Name,Year,Rating,Watched Date\n")
             archive.writestr("profile.csv", "Username,Email\nExample_User,private@example.com\n")
-        self.assertEqual(export_username(buffer.getvalue()), "example_user")
-        with self.assertRaises(ValueError):
-            export_username(b"not a zip")
+        self.assertEqual(export_identity(buffer.getvalue()).username, "example_user")
+        self.assertIn("could not be read", export_identity(b"not a zip").error)
 
     def test_nested_export_uses_only_the_diary_folder(self):
         from core.diary_data import read_export
@@ -29,7 +30,8 @@ class SavedProfileTests(unittest.TestCase):
                 archive.writestr("profile.csv", "Username\nWrong\n")
                 archive.writestr("__MACOSX/export/diary.csv", "ignored")
             content = buffer.getvalue()
-            self.assertEqual(export_account(content), ("example", "Canada"))
+            identity = export_identity(content)
+            self.assertEqual((identity.username, identity.location), ("example", "Canada"))
             diary = read_export(content, "export.zip")
             profile = read_profile(content, "export.zip", diary)
             self.assertEqual(profile["watchlist"][0]["title"], "Dune")
@@ -43,8 +45,7 @@ class SavedProfileTests(unittest.TestCase):
                 archive.writestr("deleted/profile.csv", "Username\nWrong\n")
                 for name, body in files.items():
                     archive.writestr("export/" + name, body)
-            with self.assertRaisesRegex(ValueError, error):
-                export_username(buffer.getvalue())
+            self.assertIn(error, export_identity(buffer.getvalue()).error)
 
     def test_save_preserves_only_watchlist_dates(self):
         store = ProfileStore("unused")
@@ -79,6 +80,7 @@ class SavedProfileTests(unittest.TestCase):
     def test_update_uses_verified_address_and_allows_undo(self):
         from datetime import datetime, timezone
         from pathlib import Path
+
         from streamlit.testing.v1 import AppTest
         from test_upload import HEADER
 
@@ -128,6 +130,7 @@ class SavedProfileTests(unittest.TestCase):
     def test_saved_diary_and_recommendations_share_the_page(self):
         from datetime import datetime, timezone
         from pathlib import Path
+
         from streamlit.testing.v1 import AppTest
 
         store = MagicMock()
@@ -136,7 +139,7 @@ class SavedProfileTests(unittest.TestCase):
             "diary": [{"Name": "Arrival", "Year": 2016, "Rating": 5, "Watched Date": "2026-01-01"}],
         }, datetime.now(timezone.utc))
         script = str(Path(__file__).resolve().parents[1] / "dashboard.py")
-        with patch("ui.saved_profile_ui.profile_store", return_value=store), patch.dict("os.environ", {"TMDB_API_KEY": ""}), patch("dotenv.load_dotenv"):
+        with patch("ui.saved_profile_ui.profile_store", return_value=store), patch.dict("os.environ", {"TMDB_API_KEY": ""}):
             app = AppTest.from_file(script).run()
             app.text_input[0].set_value("example")
             app.button[0].click().run()
@@ -155,6 +158,7 @@ class SavedProfileTests(unittest.TestCase):
 
     def test_returning_viewer_can_forget_without_owner_access(self):
         from datetime import datetime, timezone
+
         from streamlit.testing.v1 import AppTest
 
         store = MagicMock()

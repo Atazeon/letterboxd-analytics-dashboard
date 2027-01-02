@@ -1,17 +1,17 @@
-from unittest import TestCase
 from unittest.mock import Mock, patch
 
+from dashboard_case import DashboardCase
 from streamlit.testing.v1 import AppTest
+from test_recommendations import film, movie
+from test_upload import HEADER, Upload
 
 from core import movie_metadata as tmdb
-from ui.recommendation_ui import match_history
-from core.recommendations import watched_index, watched_movie
 from core.pairing import compare_ratings
-from test_recommendations import film, movie
-from test_upload import Upload, HEADER
+from core.recommendations import watched_index, watched_movie
+from ui.recommendation_ui import match_history
 
 
-class MatchTests(TestCase):
+class MatchTests(DashboardCase):
     def test_uncertain_matches_and_override(self):
         short = movie(1, "Obsession", 2025, runtime=14)
         feature = movie(2, "Obsession", 2026)

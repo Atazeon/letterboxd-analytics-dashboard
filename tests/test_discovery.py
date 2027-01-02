@@ -4,13 +4,13 @@ from unittest.mock import patch
 
 import pandas as pd
 from streamlit.testing.v1 import AppTest
+from test_recommendations import film, movie
 
 from core.movie_metadata import MetadataError
-from ui.recommendation_ui import watchlist_availability
-from test_recommendations import movie, film
-from ui.viewing_milestones import challenges
 from ui.blind_spots import ESSENTIALS, blind_spots
 from ui.people import credit_progress
+from ui.recommendation_ui import watchlist_availability
+from ui.viewing_milestones import challenges
 
 
 class DiscoveryTests(TestCase):
@@ -101,7 +101,8 @@ class DiscoveryTests(TestCase):
     def test_essential_progress_survives_lookup_failure_and_refresh(self):
         def render():
             import pandas as pd
-            from ui.blind_spots import show_blind_spots, ESSENTIALS
+
+            from ui.blind_spots import ESSENTIALS, show_blind_spots
             films = pd.DataFrame([dict(TMDB_ID=ESSENTIALS[0]["id"], Year=1921, Rating=None,
                                        Genres=None, Countries=None)])
             show_blind_spots(films, {"watched": []}, "key", "test")
@@ -125,6 +126,7 @@ class DiscoveryTests(TestCase):
         def render():
             import pandas as pd
             import streamlit as st
+
             from ui.blind_spots import show_blind_spots
             films = pd.DataFrame([dict(TMDB_ID=5, Year=2000, Genres="Drama", Countries="US")])
             show_blind_spots(films, {"watched": []}, "key", st.radio("Profile", ["a", "b"]))
@@ -143,7 +145,8 @@ class DiscoveryTests(TestCase):
     def test_streaming_outage_keeps_selection_until_retry(self):
         def render():
             import streamlit as st
-            from ui.recommendation_ui import streaming_filters, streaming_blocked
+
+            from ui.recommendation_ui import streaming_blocked, streaming_filters
             st.session_state.setdefault("preferred_streaming", {"region": "US", "services": ["Netflix"]})
             region, ids, free = streaming_filters("test", "region")
             if not streaming_blocked(ids):
@@ -167,6 +170,7 @@ class DiscoveryTests(TestCase):
     def test_more_picks_only_renders_new_cards(self):
         def render():
             import streamlit as st
+
             from ui.recommendation_ui import render_movie_batches
             movies = [{"id": i, "title": str(i)} for i in range(8)]
             saved = st.session_state.setdefault("saved", {"result": {"movies": movies}})
@@ -184,6 +188,7 @@ class DiscoveryTests(TestCase):
     def test_compare_remakes(self):
         def render():
             import streamlit as st
+
             from ui.movie_search import comparison_controls
             mid = st.radio("Film", [1, 2])
             comparison_controls((mid, f"Film {mid}"), {"watched": [], "rated": [], "watchlist": []}, "demo", "test", lambda seed: None)
@@ -208,10 +213,11 @@ class DiscoveryTests(TestCase):
     def test_personal_cards_and_director_views(self):
         def render():
             import pandas as pd
-            from ui.diary_insights import render_cinema_personality
+
+            from ui.blind_spots import show_blind_spots
             from ui.overview import render_achievements
             from ui.people import render_people
-            from ui.blind_spots import show_blind_spots
+            from ui.personality import render_cinema_personality
             films = pd.DataFrame([{"Name": f"Film {i}", "Year": 2000, "Views": 1, "Rating": 4, "Runtime": 120,
                                    "Directors": '{"2":"Sam"}', "Genres": "Drama", "Countries": "US", "TMDB_ID": i,
                                    "Watched Date": pd.Timestamp("2025-05-01"), "Votes": 3000, "Collection": None,

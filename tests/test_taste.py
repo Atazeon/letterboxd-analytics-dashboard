@@ -2,10 +2,17 @@ import unittest
 from datetime import date
 from unittest.mock import patch
 
-from ui.diary_insights import favorite_details, hidden_gems, preference_stats, group_counts, preference_groups, language_name
+from test_recommendations import film, movie
+
 from core.pairing import recommend_pair
 from core.recommendations import matches_mood, recommend
-from test_recommendations import film, movie
+from ui.diary_insights import favorite_details, hidden_gems
+from ui.preferences import (
+    group_counts,
+    language_name,
+    preference_groups,
+    preference_stats,
+)
 
 
 class TasteTests(unittest.TestCase):
@@ -23,7 +30,8 @@ class TasteTests(unittest.TestCase):
 
     def test_preference_runtime_boundaries_and_unrated_films(self):
         import pandas as pd
-        from ui.diary_insights import preference_panel, runtime_band
+
+        from ui.preferences import preference_panel, runtime_band
 
         self.assertEqual([runtime_band(n) for n in (89, 90, 119, 120, 149, 150, 179, 180)],
                          ["Under 90 min", "90–119 min", "90–119 min", "120–149 min",
@@ -123,7 +131,8 @@ class TasteTests(unittest.TestCase):
 
     def test_preferences_shrink_small_samples_and_skip_rare_genres(self):
         import pandas as pd
-        from ui.diary_insights import favorites_by_category
+
+        from ui.preferences import favorites_by_category
 
         films = pd.DataFrame({
             "Rating": [5] * 2 + [4.5] * 3 + [4.25] * 20 + [1] * 20,
@@ -137,7 +146,8 @@ class TasteTests(unittest.TestCase):
 
     def test_rating_personality_uses_only_films_with_both_ratings(self):
         import pandas as pd
-        from ui.diary_insights import rating_personality, compare_ratings
+
+        from ui.personality import compare_ratings, rating_personality
 
         for rating, gap, label in [(4, 0.25, "Generous"), (3.5, -0.25, "Harsh"), (3.75, 0, "Close to average")]:
             films = pd.DataFrame({"Rating": [rating] * 10 + [5, None, 1],

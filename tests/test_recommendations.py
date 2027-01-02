@@ -6,13 +6,22 @@ from unittest.mock import patch
 from zipfile import ZipFile
 
 import pandas as pd
+from dashboard_case import DashboardCase
 from streamlit.testing.v1 import AppTest
 
 from core.diary_data import normalize_diary
 from core.export_profile import make_profile, read_profile
 from core.movie_metadata import MetadataError, MovieNotFound
+from core.recommendations import (
+    franchise_note,
+    movie_age_rating,
+    rank_movies,
+    recommend,
+    recommendation_batch,
+    resolve_movie,
+    watched_movie,
+)
 from ui.recommendation_ui import movie_card
-from core.recommendations import franchise_note, movie_age_rating, rank_movies, recommend, recommendation_batch, resolve_movie, watched_movie
 
 
 def film(title, year=2000, rating=5, **kwargs):
@@ -25,7 +34,7 @@ def movie(identifier, title, year=2000, runtime=110, genre=1, director=1, collec
             'original_language':'en','vote_count':1000,'vote_average':7.5,'adult':False,'poster_path':None,'overview':'A test synopsis.', 'belongs_to_collection':{'id':collection} if collection else None}
 
 
-class RecommendationTests(unittest.TestCase):
+class RecommendationTests(DashboardCase):
     def setUp(self):
         self.enterContext(patch("ui.recommendation_ui.tmdb_get", return_value={"results": []}))
         self.enterContext(patch("ui.recommendation_ui.provider_plans", return_value={}))

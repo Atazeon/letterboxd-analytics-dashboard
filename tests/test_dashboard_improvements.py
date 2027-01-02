@@ -5,7 +5,7 @@ import pandas as pd
 from streamlit.testing.v1 import AppTest
 
 from ui.diary_insights import movie_records
-from ui.evolution import rating_domain, films_by_genre, genre_ratings
+from ui.evolution import films_by_genre, genre_ratings, rating_domain
 from ui.recommendation_ui import closest_agreement
 
 
@@ -72,6 +72,7 @@ class DashboardImprovements(unittest.TestCase):
     def test_shortlist_removal(self):
         def picks():
             import streamlit as st
+
             from ui.recommendation_ui import shortlist_controls
             shortlist_controls(st.session_state.setdefault("picks", {1: {"id": 1, "title": "Film"}}), "Show ratings")
 
@@ -83,6 +84,7 @@ class DashboardImprovements(unittest.TestCase):
     def test_restore_one_hidden_film(self):
         def hidden():
             import streamlit as st
+
             from ui.recommendation_ui import hidden_films
             choices = {
                 mid: {"title": str(mid), "reason": "Seen it"} for mid in [1, 2]
@@ -99,6 +101,7 @@ class DashboardImprovements(unittest.TestCase):
         def compare():
             import pandas as pd
             import streamlit as st
+
             from ui.evolution import custom_periods
             diary = pd.DataFrame({"Watched Date": pd.date_range("2025-01-01", periods=4)})
             _, frames = custom_periods(diary)
@@ -112,6 +115,7 @@ class DashboardImprovements(unittest.TestCase):
 class ReviewTests(unittest.TestCase):
     def test_timeline_omits_sparse_outlier_and_uses_light_labels(self):
         from unittest.mock import patch
+
         from ui.evolution import show_timeline
 
         periods = pd.period_range("2025Q2", periods=3, freq="Q")
@@ -126,7 +130,7 @@ class ReviewTests(unittest.TestCase):
             self.assertEqual(spec["layer"][-1]["mark"]["color"], "#eef3f7")
 
     def test_genre_winner_matches_across_pages(self):
-        from ui.diary_insights import favorites_by_category, preference_stats, group_counts
+        from ui.preferences import favorites_by_category, group_counts, preference_stats
         films = pd.DataFrame({"Name": list("ABCDEFGH"), "Year": 2000, "Rating": [5]*3 + [4]*5,
                               "Runtime": 100, "Genres": ["War"]*3 + ["Adventure"]*5,
                               "Watched Date": pd.date_range("2024-01-01", periods=8)})

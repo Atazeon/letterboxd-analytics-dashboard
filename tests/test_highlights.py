@@ -1,16 +1,17 @@
 from datetime import date
-from unittest import TestCase
 from unittest.mock import patch
 
 import pandas as pd
+from dashboard_case import DashboardCase
 from streamlit.testing.v1 import AppTest
-
-from ui.diary_insights import anniversaries, rating_bias
-from core.recommendations import Prediction, upcoming_releases
 from test_recommendations import film, movie
 
+from core.recommendations import Prediction, upcoming_releases
+from ui.diary_insights import anniversaries
+from ui.personality import rating_bias
 
-class HighlightTests(TestCase):
+
+class HighlightTests(DashboardCase):
     def test_anniversaries(self):
         diary = pd.DataFrame({"Watched Date": pd.to_datetime(["2024-02-29", None, "2028-02-29", "2023-02-28"])})
         self.assertEqual(anniversaries(diary, date(2028, 2, 29)).index.tolist(), [0])

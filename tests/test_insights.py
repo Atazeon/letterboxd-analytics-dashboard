@@ -2,12 +2,19 @@ import unittest
 from unittest.mock import patch
 
 import pandas as pd
+from test_recommendations import film
 
-from ui.diary_insights import calendar_html, movie_records, rating_gaps, render_gaps, render_gems, render_top_weekday, favorite_themes, viewing_chart
+from ui.diary_insights import (
+    calendar_html,
+    movie_records,
+    render_gems,
+    render_top_weekday,
+    viewing_chart,
+)
 from ui.pairing_ui import genre_averages, render_genres
+from ui.personality import favorite_themes, rating_gaps, render_gaps
 from ui.presentation import poster_grid
 from ui.saved_profile_ui import profile_changes
-from test_recommendations import film
 
 
 class InsightTests(unittest.TestCase):
@@ -93,8 +100,8 @@ class InsightTests(unittest.TestCase):
             "Watched Date": pd.date_range("2024-01-01", periods=6),
             "Rating": [1, 5, None, 2, 4, 5], "TMDB_Rating": [8, 8, 8, 9, 0, None],
         })
-        from ui.diary_insights import compare_ratings
         from core.diary_data import diary_films
+        from ui.personality import compare_ratings
         gaps = rating_gaps(compare_ratings(diary_films(frame)))
         self.assertEqual(gaps["Name"].tolist(), ["B", "A"])
         self.assertEqual(gaps["Gap"].tolist(), [-2.5, 1])
@@ -153,7 +160,8 @@ class PersonalityTests(unittest.TestCase):
         })
 
     def test_balanced_profile_and_sparse_metadata(self):
-        from ui.diary_insights import favorites_by_category, compare_ratings, personality_profile
+        from ui.personality import compare_ratings, personality_profile
+        from ui.preferences import favorites_by_category
         for films in (self.films, self.films.assign(Genres=None, Directors=None, Countries=None,
                                                   Votes=None, TMDB_Rating=None, Runtime=None, Year=None)):
             identity, axes = personality_profile(films, compare_ratings(films))
@@ -162,7 +170,7 @@ class PersonalityTests(unittest.TestCase):
             self.assertEqual(len(favorites_by_category(films)), 3 if films.Year.notna().any() else 0)
 
     def test_unrated_views_count_for_director_and_era(self):
-        from ui.diary_insights import compare_ratings, personality_profile
+        from ui.personality import compare_ratings, personality_profile
         self.films.loc[:5, ["Rating", "Directors"]] = [None, '{"1":"Director A"}']
         identity, axes = personality_profile(self.films, compare_ratings(self.films))
         self.assertEqual(identity[0], "The Auteur Fan")
@@ -170,7 +178,8 @@ class PersonalityTests(unittest.TestCase):
         self.assertEqual(len(axes), 5)
 
     def test_grouped_themes_and_distinct_posters(self):
-        from ui.diary_insights import compare_ratings, favorites_by_category, signature_films
+        from ui.personality import compare_ratings, signature_films
+        from ui.preferences import favorites_by_category
         self.films.loc[[1, 3, 5], "Keywords"] = ['["time travel"]', '["time loop"]', '["time machine"]']
         self.films.loc[[1, 3], "Collection"] = 100
         self.films.loc[[7, 9], "Collection"] = 200
@@ -189,7 +198,7 @@ class PersonalityTests(unittest.TestCase):
                          [r.Name for r, _ in signature_films(rated, preferences, themes)])
 
     def test_personality_matches_traits_and_signature_roles(self):
-        from ui.diary_insights import compare_ratings, personality_profile, signature_films
+        from ui.personality import compare_ratings, personality_profile, signature_films
         films = self.films.assign(Views=1, Votes=12000, Rating=4, Genres="Drama")
         films.loc[0, "Rating"] = 5
         films.loc[1, "Views"] = 12
@@ -206,7 +215,7 @@ class PersonalityTests(unittest.TestCase):
         self.assertEqual(len({row.Name for row, _ in picks}), 5)
 
     def test_contradictions_use_other_ratings_and_skip_featured_films(self):
-        from ui.diary_insights import contradictions
+        from ui.personality import contradictions
         films = self.films.assign(Genres="Drama", Rating=4.0)
         films.loc[:5, "Genres"] = "Horror"
         films.loc[:4, "Rating"] = 2

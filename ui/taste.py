@@ -1,14 +1,10 @@
 import streamlit as st
 
-from ui.diary_insights import (
-    cached_breakdown,
-    render_cinema_personality,
-    render_rating_differences,
-    render_taste,
-)
 from ui.evolution import render_evolution
 from ui.library import library_state, load_details
 from ui.people import render_people
+from ui.personality import render_cinema_personality, render_rating_differences
+from ui.preferences import cached_breakdown, render_taste
 from ui.world_cinema import render_world_cinema
 
 FIELDS = {

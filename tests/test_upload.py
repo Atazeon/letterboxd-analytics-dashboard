@@ -5,6 +5,7 @@ from unittest.mock import patch
 from zipfile import ZipFile
 
 import pandas as pd
+from dashboard_case import DashboardCase
 from streamlit.testing.v1 import AppTest
 
 from core.diary_data import add_known_metadata, normalize_diary, read_export
@@ -23,7 +24,7 @@ class Upload(io.BytesIO):
         super().__init__(buffer.getvalue())
 
 
-class DiaryTests(unittest.TestCase):
+class DiaryTests(DashboardCase):
     def test_list_named_diary_does_not_conflict_with_export(self):
         from core.export_profile import read_profile
 
@@ -171,7 +172,7 @@ class DiaryTests(unittest.TestCase):
 
     def test_missing_key_keeps_upload_usable(self):
         upload = Upload((HEADER + 'New movie,2026,,2026-12-01\n').encode())
-        with patch.dict('os.environ', {'TMDB_API_KEY':''}), patch('dotenv.load_dotenv'), patch('streamlit.file_uploader', return_value=upload):
+        with patch.dict('os.environ', {'TMDB_API_KEY':''}), patch('streamlit.file_uploader', return_value=upload):
             app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / 'dashboard.py')).run()
             app.button[0].click().run()
             self.assertFalse(app.exception)
