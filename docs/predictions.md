@@ -8,7 +8,7 @@ Recommendation cards show your predicted stars separately from TMDB’s score. M
 
 ## Confidence and ranges
 
-Confidence describes how many distinct rated films share a director, cast member or genre with the pick. Limited means fewer than 5, moderate means 5–19 and high means 20 or more. Movie Night uses the lowest count in the group. This measures the amount of history available, not the probability you’ll like a film.
+Confidence describes how many distinct rated films share a director, cast member or genre with the pick. Limited means fewer than 5. High requires at least 20 related films, including 5 that share a director, a lead cast member or at least two genres. Other predictions are moderate. Movie Night uses the lowest count in the group. This measures the amount of history available, not the probability you’ll like a film.
 
 With one to four related ratings, the estimated range extends half a star below and above the prediction, bounded by 0.5 and 5 stars.
 

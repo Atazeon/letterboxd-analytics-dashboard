@@ -67,7 +67,7 @@ def franchise_progress(profile, get, today, dates, known=None):
         try:
             key = film_key(film["title"], film["year"])
             mid = film.get("tmdb_id")
-            if known and key in known and not mid:
+            if known and key in known and (not mid or mid == known[key][0]):
                 mid, collection = known[key]
                 if key not in ratings:
                     return {"id": mid, "belongs_to_collection": {"id": collection} if collection else None}

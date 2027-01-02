@@ -29,7 +29,7 @@ def collection(movie):
 def adjust(score, ratings):
     if not ratings:
         return score
-    return int(2 * (0.75 * score + 0.25 * mean(ratings)) + 0.5) / 2
+    return round(0.75 * score + 0.25 * mean(ratings), 1)
 
 
 def compare(training, targets):

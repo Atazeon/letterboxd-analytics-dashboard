@@ -59,6 +59,7 @@ def enrich_upload(frame, state, matches, api_key, required):
     needed = frame[required].isna().any(axis=1) & frame.Year.notna()
     pending = [(name, int(year)) for name, year in frame.loc[needed, ["Name", "Year"]].itertuples(index=False)
                if (name, int(year)) not in metadata]
+    pending = list(dict.fromkeys(pending))
     previous_count = len(metadata)
     if api_key and pending and not state["error"]:
         ids = state.get("matched_ids", {})

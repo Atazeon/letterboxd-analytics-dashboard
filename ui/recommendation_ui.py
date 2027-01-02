@@ -3,6 +3,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from html import escape
 from random import randrange
+from time import time
 import re
 
 from cachetools import TTLCache
@@ -11,7 +12,7 @@ import streamlit as st
 
 from core.movie_metadata import MetadataError, parallel_lookup, title_key, tmdb_get
 from ui.recommendation_feedback import clear_feedback, save_item as record_feedback
-from core.recommendations import upcoming_releases, AGE_RATINGS, MOODS, confidence, matched_films, predict_rating, rank_watchlist, rating_history, matches_mood, movie_age_rating, random_watchlist_pick, franchise_note, recommend, recommendation_batch, watched_index
+from core.recommendations import rating_label, upcoming_releases, AGE_RATINGS, MOODS, confidence, matched_films, predict_rating, rank_watchlist, rating_history, matches_mood, movie_age_rating, random_watchlist_pick, franchise_note, recommend, recommendation_batch, watched_index
 from ui.presentation import loading_films, film_url, poster_grid, poster_limit, poster_html, poster_tile
 from core.recommendations import excluded_content, EXCLUSIONS
 from ui.pick_filters import pick_filters, WATCHLIST, DISPLAY
@@ -334,7 +335,12 @@ def progress_reporter(slot, group=False):
 
 
 def match_history(ratings, get):
-    return rating_history((movie, film["rating"]) for film, movie in matched_films(ratings, get))
+    failures = []
+    history = rating_history((movie, film["rating"]) for film, movie in matched_films(ratings, get, failures))
+    if failures and not history:
+        raise failures[0]
+    history.incomplete = bool(failures)
+    return history
 
 
 def prediction_history(profile, context, get):
@@ -342,11 +348,12 @@ def prediction_history(profile, context, get):
     if not cached or cached[0] != context:
         with loading_films(f"Comparing {len(profile['rated']):,} ratings…"):
             cached = (context, match_history(profile["rated"], get))
-            st.session_state["prediction_history"] = cached
+            if not getattr(cached[1], "incomplete", False):
+                st.session_state["prediction_history"] = cached
     return cached[1]
 
 
-def watchlist_availability(rows, watched, region, services, free, get):
+def watchlist_availability(rows, watched, region, services, free, get, cache=None):
     def lookup(mid):
         try:
             return get(f"movie/{mid}/watch/providers").get("results", {}).get(region, {})
@@ -354,7 +361,19 @@ def watchlist_availability(rows, watched, region, services, free, get):
             return None
 
     ids = list(dict.fromkeys(r["id"] for r in rows if r.get("id")))
-    listings = dict(zip(ids, parallel_lookup(lookup, ids)))
+    listings = {}
+    if cache is not None:
+        key = (region, int(time() // 3600))
+        if key not in cache:
+            cache.clear()
+        listings = cache.setdefault(key, {})
+    missing = [mid for mid in ids if mid not in listings]
+    errors = 0
+    for mid, offers in zip(missing, parallel_lookup(lookup, missing)):
+        if offers is None:
+            errors += 1
+        else:
+            listings[mid] = offers
     seen = watched_index(watched)
     subscriptions = Counter()
     counted = set()
@@ -374,12 +393,11 @@ def watchlist_availability(rows, watched, region, services, free, get):
         if (free or not services) and (offers.get("free") or offers.get("ads")):
             labels.append("Free" if offers.get("free") else "Free with ads")
         visible.append({**row, "Streaming": ", ".join(labels) or "—"})
-    return visible, subscriptions, sum(v is None for v in listings.values())
+    return visible, subscriptions, errors
 
 
 def prediction_label(row):
-    stars = row["Predicted rating"]
-    return row["Estimated range"] or (f"{stars:.1f} ★" if stars is not None else "—")
+    return rating_label(row["Predicted rating"], row["Estimated range"]) or "—"
 
 
 def prediction_tile(row, days=None):
@@ -405,17 +423,20 @@ def render_watchlist_ranking(profile, context, api_key, streaming=(None, (), Fal
     saved = st.session_state.get("watchlist_ranking")
     if not saved or saved[0] != key:
         try:
+            history = None
             rows = saved_result("watchlist")
             if rows is None:
                 history = prediction_history(profile, context, get)
                 with loading_films(f"Ranking {len(watchlist):,} watchlist films…"):
                     rows = rank_watchlist(watchlist, history, get)
-                if not any(row.get("retry") for row in rows):
+                if not getattr(history, "incomplete", False) and not any(row.get("retry") for row in rows):
                     saved_result("watchlist", rows)
             else:
                 for row in rows:
                     row["key"] = tuple(row["key"])
-            saved = st.session_state["watchlist_ranking"] = (key, rows)
+            saved = (key, rows)
+            if not getattr(history, "incomplete", False):
+                st.session_state["watchlist_ranking"] = saved
         except MetadataError:
             st.warning("Couldn’t load your ratings. Try again in a moment.")
             st.button("Retry watchlist lookup")
@@ -425,6 +446,9 @@ def render_watchlist_ranking(profile, context, api_key, streaming=(None, (), Fal
     if failed and st.button("Retry watchlist lookup"):
         history = prediction_history(profile, context, get)
         rows = rank_watchlist(failed, history, get, rows)
+        if getattr(history, "incomplete", False):
+            st.session_state.pop("watchlist_ranking", None)
+            st.rerun()
         st.session_state["watchlist_ranking"] = (key, rows)
         if not any(row.get("retry") for row in rows):
             saved_result("watchlist", rows)
@@ -436,7 +460,10 @@ def render_watchlist_ranking(profile, context, api_key, streaming=(None, (), Fal
         services, free = [], False
     if region and (services or free or compare):
         with loading_films("Checking streaming availability…"):
-            rows, counts, errors = watchlist_availability(rows, profile.get("watched", []), region, services, free, get)
+            rows, counts, errors = watchlist_availability(
+                rows, profile.get("watched", []), region, services, free, get,
+                st.session_state.setdefault("watchlist_offers", {}),
+            )
         if compare and counts:
             st.caption("Unwatched films included with each subscription · JustWatch")
             main, channels = service_menus(counts)
@@ -605,7 +632,7 @@ def show_upcoming(profile, context, api_key, dismissed, age_rating, excluded, di
         release = date.fromisoformat(movie["release_date"])
         days = (release - today).days
         countdown = "Tomorrow" if days == 1 else f"In {days} days"
-        stars = prediction.estimated_range or (f"{prediction.stars:.1f} ★" if prediction.stars else "Unranked")
+        stars = prediction.label or "Unranked"
         if display != DISPLAY[0]:
             stars = f"<details><summary>Rating</summary>{stars}</details>"
         details = f'<div class="poster-stats"><span>{release:%b %d} · {countdown}</span><b>{stars}</b></div>'
@@ -720,7 +747,7 @@ def render_recommendations(profile, context, api_key, feedback_key, choices, sim
             progress.empty()
         cache.pop("failed", None)
         history = result.get("histories", {}).get("Predicted rating")
-        if history:
+        if history and not getattr(history, "incomplete", False):
             st.session_state["prediction_history"] = (context, history)
         st.session_state[result_key] = {
             "explore_slot": randrange(3), "settings": settings, "result": result, "similar": similar, "services": services, "include_free": include_free,
@@ -882,7 +909,8 @@ def movie_card(movie, watched, api_key, region=None, prediction=None, histories=
         noun = "film" if count == 1 else "films"
         qualifier = "at least " if watched is None else ""
         suffix = " each" if watched is None else ""
-        match += f'<p class="movie-meta">{confidence(count)} confidence · {qualifier}{count} related {noun}{suffix}</p>'
+        strength = min((p.strong for p in predictions.values()), default=None)
+        match += f'<p class="movie-meta">{confidence(count, strength)} confidence · {qualifier}{count} related {noun}{suffix}</p>'
     collection = movie.get("belongs_to_collection") or {}
     if watched is not None and collection.get("id"):
         try:

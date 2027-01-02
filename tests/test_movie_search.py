@@ -42,9 +42,9 @@ class MovieSearchTests(DashboardCase):
         score = predict_rating(target, history).stars
         self.assertEqual(score, 2)
         history[1] = ("Target", 5, traits(target), None)
-        repeated, reasons, _ = predict_rating(target, history)
-        self.assertEqual(score, repeated)
-        self.assertIn("5 ★", reasons[0])
+        repeated = predict_rating(target, history)
+        self.assertEqual(score, repeated.stars)
+        self.assertIn("5 ★", repeated.reasons[0])
 
     def test_director_outweighs_genre_and_unrelated_films_do_not_count(self):
         target = movie(1, "Target", director=10)
@@ -52,10 +52,10 @@ class MovieSearchTests(DashboardCase):
         self.assertIsNone(predict_rating(target, history)[0])
         history[3] = ("Same director", 5, traits(movie(3, "Same director", director=10, genre=3)), None)
         history[4] = ("Same genre", 1, traits(movie(4, "Same genre", director=20)), None)
-        score, reasons, _ = predict_rating(target, history)
-        self.assertEqual(score, 3.9)
-        self.assertIn("Same director", reasons[0])
-        self.assertIn("2 related films", reasons[1])
+        prediction = predict_rating(target, history)
+        self.assertEqual(prediction.stars, 3.9)
+        self.assertIn("Same director", prediction.reasons[0])
+        self.assertIn("2 related films", prediction.reasons[1])
 
     def test_prediction_uses_full_rating_scale_and_excludes_self(self):
         target = movie(1, "Target")

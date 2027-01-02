@@ -264,9 +264,10 @@ class ProfileStore:
         cached = profile.pop("_matched_ids", None)
         if cached and cached["stamp"] == str(MATCHER_VERSION):
             ids = profile["_matched_ids"] = cached["data"]
-            for film in profile.get("rated", []):
-                if mid := ids.get(film_key(film["title"], film["year"])):
-                    film.setdefault("tmdb_id", mid)
+            for group in ("rated", "watched", "watchlist"):
+                for film in profile.get(group, []):
+                    if mid := ids.get(film_key(film["title"], film["year"])):
+                        film.setdefault("tmdb_id", mid)
         if get and processed != MODEL:
             self.queue_predictions(name, version, profile, records, get)
         if profile.get("_private"):

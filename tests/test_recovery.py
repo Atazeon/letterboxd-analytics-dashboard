@@ -48,7 +48,7 @@ class ProfileUpdateTests(unittest.TestCase):
             state = {"movies": {}, "error": "", "matched_ids": st.session_state["ids"]}
             enrich_upload(frame, state, st.session_state["matches"], "key", ["Runtime"])
 
-        profile = {"rated": [{"title": "Example", "year": 2001, "rating": 4}]}
+        profile = {"rated": [{"title": "Example", "year": 2001, "rating": 4}], "watched": [{"title": "Example", "year": 2001}]}
         version = self.store.save(self.name, profile, verified_email=self.email)
         with patch("ui.saved_profile_ui.profile_store", return_value=self.store), patch(
             "core.movie_metadata.fetch_movie_metadata", return_value={"TMDB_ID": 51, "Runtime": 90}
@@ -60,6 +60,7 @@ class ProfileUpdateTests(unittest.TestCase):
                 app.session_state["ids"] = saved.get("_matched_ids", {})
                 if app.session_state["ids"]:
                     self.assertEqual(saved["rated"][0]["tmdb_id"], 51)
+                    self.assertEqual(saved["watched"][0]["tmdb_id"], 51)
                 app.session_state["matches"] = matches
                 app.run(timeout=15)
                 self.assertFalse(app.exception)

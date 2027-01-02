@@ -5,7 +5,7 @@ import streamlit as st
 
 from ui.saved_profile_ui import require_current_profile
 
-from core.movie_metadata import MetadataError, film_key, movie_names, title_key, matching_movies, tmdb_get
+from core.movie_metadata import CANDIDATE_FIELDS, MetadataError, film_key, movie_names, title_key, matching_movies, tmdb_get
 from ui.recommendation_ui import movie_card, prediction_history
 from core.recommendations import predict_rating, movie_age_rating, watched_index, watched_movie
 
@@ -55,7 +55,7 @@ def viewing_history(movie, profile, diary):
 
 
 def predicted_card(movie_id, profile, context, api_key, get, diary=None):
-    movie = get(f"movie/{movie_id}", append_to_response="credits,alternative_titles,keywords,release_dates")
+    movie = get(f"movie/{movie_id}", append_to_response=CANDIDATE_FIELDS)
     history = prediction_history(profile, context, get)
     prediction = predict_rating(movie, history)
     reasons = prediction.reasons

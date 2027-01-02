@@ -2,7 +2,7 @@ import json
 import time
 import unicodedata
 import zlib
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from email.utils import parsedate_to_datetime
 from math import log10
 from threading import BoundedSemaphore, Condition, local
@@ -45,10 +45,33 @@ def retry_delay(value, fallback):
 _SEARCH_FIELDS = {"id", "title", "original_title", "release_date", "genre_ids", "popularity", "vote_count", "vote_average"}
 
 
+def _start_worker():
+    _worker.lookup = True
+
+
+_pool = ThreadPoolExecutor(max_workers=4, initializer=_start_worker)
+
+
 def parallel_lookup(function, items):
-    with ThreadPoolExecutor(max_workers=4) as pool:
-        for start in range(0, len(items), 16):
-            yield from pool.map(function, items[start:start + 16])
+    if getattr(_worker, "lookup", False):
+        yield from map(function, items)
+        return
+    pending, ready = {}, {}
+    first = submitted = 0
+    try:
+        while first < len(items):
+            while submitted < min(len(items), first + 16) and len(pending) < 4:
+                pending[_pool.submit(function, items[submitted])] = submitted
+                submitted += 1
+            done, _ = wait(pending, return_when=FIRST_COMPLETED)
+            for future in done:
+                ready[pending.pop(future)] = future
+            while first in ready:
+                yield ready.pop(first).result()
+                first += 1
+    finally:
+        for future in pending:
+            future.cancel()
 
 
 class MetadataError(Exception):

@@ -1,5 +1,6 @@
 import random
 from collections import Counter, defaultdict
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 from math import log10
 from threading import Condition
@@ -13,6 +14,7 @@ from core.movie_metadata import CANDIDATE_FIELDS, MetadataError, MovieNotFound, 
 
 MODEL = "keywords-genres-v2"
 _watchlist_lock = Condition()
+_profile_pool = ThreadPoolExecutor(max_workers=4)
 
 
 def traits(movie):
@@ -29,55 +31,105 @@ def community_rating(movie):
     return None
 
 
-def matched_films(films, get):
+def matched_films(films, get, failures=None, report=None):
     def resolve(film):
-        return rated_movie(film["title"], film["year"], get, film.get("tmdb_id"))
+        try:
+            return rated_movie(film["title"], film["year"], get, film.get("tmdb_id"))
+        except MetadataError as error:
+            if failures is None:
+                raise
+            failures.append(error)
+            return None
 
-    for film, movie in zip(films, parallel_lookup(resolve, films)):
+    for index, (film, movie) in enumerate(zip(films, parallel_lookup(resolve, films)), 1):
+        if report and (index == 1 or index % 10 == 0 or index == len(films)):
+            report("Comparing ratings", index, len(films))
         if movie:
             yield film, movie
 
 
+class RatingHistory(dict):
+    incomplete = False
+
+
 def rating_history(rated_movies):
-    history = {}
+    history = RatingHistory()
     for movie, rating in rated_movies:
         if movie:
             history.setdefault(movie["id"], (movie["title"], rating, traits(movie), community_rating(movie)))
     return history
 
 
+def rating_label(stars, estimated_range=""):
+    return estimated_range or (f"{stars:.1f} ★" if stars is not None else "")
+
+
 class Prediction(NamedTuple):
     stars: float | None
     reasons: list[str]
     related: int
+    strong: int = 0
+
+    @property
+    def confidence(self):
+        return confidence(self.related, self.strong)
+
+    @property
+    def label(self):
+        return rating_label(self.stars, self.estimated_range)
 
     @property
     def estimated_range(self):
-        if self.stars is None or confidence(self.related) != "Limited":
+        if self.stars is None or self.confidence != "Limited":
             return ""
         return f"{max(0.5, self.stars - 0.5):g}–{min(5, self.stars + 0.5):g} ★"
 
 
-def predict_rating(movie, history):
+def watchlist_index(history):
+    index = defaultdict(set)
+    rating_sum = difference_sum = samples = 0
+    for position, (_, rating, other, community) in enumerate(history.values()):
+        rating_sum += rating
+        if community is not None:
+            difference_sum += rating - community
+            samples += 1
+        for group, values in other.items():
+            for key in values:
+                index[group, key].add(position)
+    return index, list(history.items()), rating_sum, difference_sum, samples
+
+
+def predict_rating(movie, history, prepared=None):
     target = traits(movie)
     total = weighted_ratings = 0
     count = 0
-    ratings = []
-    differences = []
+    strong = 0
+    if movie["id"] in history:
+        prepared = None
+    if prepared:
+        index, items, rating_sum, difference_sum, samples = prepared
+        positions = set().union(*(index.get((group, key), ()) for group, values in target.items() for key in values))
+        entries = (items[i] for i in sorted(positions))
+    else:
+        entries = history.items()
+        rating_sum = difference_sum = samples = 0
     theme_weight = theme_difference = 0
     closest = None
     reasons = []
-    for identifier, (title, rating, other, community) in history.items():
+    for identifier, (title, rating, other, community) in entries:
         if identifier == movie["id"]:
             reasons.append(f"You rated this film {rating:g} ★. That rating is excluded from the prediction.")
             continue
-        ratings.append(rating)
+        if not prepared:
+            rating_sum += rating
         shared = {group: target[group].keys() & other[group].keys() for group in ("directors", "cast", "genres")}
         genres = target["genres"].keys() | other["genres"].keys()
         genre_overlap = len(shared["genres"]) / max(1, len(genres))
         if community is not None:
             difference = rating - community
-            differences.append(difference)
+            if not prepared:
+                difference_sum += difference
+                samples += 1
             common = target["keywords"] & other["keywords"]
             if common:
                 overlap = len(common) / len(target["keywords"] | other["keywords"])
@@ -89,6 +141,7 @@ def predict_rating(movie, history):
         weight = genre_overlap ** 2
         weight += 3 * bool(shared["directors"]) + 1.5 * len(shared["cast"])
         count += 1
+        strong += bool(shared["directors"] or shared["cast"] or len(shared["genres"]) >= 2)
         total += weight
         weighted_ratings += weight * rating
         if closest is None or weight > closest[0]:
@@ -100,11 +153,11 @@ def predict_rating(movie, history):
         if not history:
             return Prediction(None, ["No ratings matched TMDB yet. A prediction needs ratings for other films."], 0)
         return Prediction(None, reasons + ["No other rated films share a director, lead cast member or genre with this film yet."], 0)
-    average = sum(ratings) / len(ratings)
+    average = rating_sum / (len(history) - (movie["id"] in history))
     estimate = (weighted_ratings + 2 * average) / (total + 2)
     community = community_rating(movie)
-    usual_gap = sum(differences) / len(differences) if differences else 0
-    if community is not None and len(differences) >= 5:
+    usual_gap = difference_sum / samples if samples else 0
+    if community is not None and samples >= 5:
         adjusted = community + usual_gap
         estimate = 0.2 * estimate + 0.8 * min(5, max(0.5, adjusted))
         reasons.append("Uses TMDB’s average adjusted for how you usually rate films.")
@@ -113,11 +166,13 @@ def predict_rating(movie, history):
     prediction = round(min(5, max(0.5, estimate)), 1)
     noun = "film" if count == 1 else "films"
     reasons.append(closest[1])
-    reasons.append(f"{confidence(count)} confidence based on {count} related {noun}.")
-    return Prediction(prediction, reasons, count)
+    reasons.append(f"{confidence(count, strong)} confidence based on {count} related {noun}.")
+    return Prediction(prediction, reasons, count, strong)
 
 
 def rank_watchlist(watchlist, history, get, previous=()):
+    prepared = watchlist_index(history)
+
     def score(film):
         failed = False
         try:
@@ -125,7 +180,7 @@ def rank_watchlist(watchlist, history, get, previous=()):
         except MetadataError:
             failed = True
             movie = None
-        prediction = predict_rating(movie, history) if movie else None
+        prediction = predict_rating(movie, history, prepared) if movie else None
         return {
             "retry": film if failed else None,
             "runtime": movie.get("runtime") if movie else None,
@@ -152,7 +207,7 @@ def watched_index(watched):
         if film.get("tmdb_id"):
             keys.add(film["tmdb_id"])
         else:
-            keys.update((title_key(film["title"]), film["year"] + offset) for offset in (-1, 0, 1))
+            keys.add((title_key(film["title"]), film["year"]))
     return keys
 
 
@@ -165,7 +220,10 @@ def watched_movie(movie, watched):
         return False
     names = movie_names(movie)
     year = int(release[:4])
-    return any((name, year) in keys for name in names)
+    if any((name, year) in keys for name in names):
+        return True
+    aliases = names - {title_key(movie.get("title") or "")}
+    return any((name, year + offset) in keys for name in aliases for offset in (-1, 1))
 
 
 def export_film_seen(film, seen):
@@ -181,7 +239,7 @@ def features(movie):
         "directors": [(item["id"], item["name"]) for item in credits.get("crew", []) if item.get("job") == "Director"],
         "cast": [(item["id"], item["name"]) for item in credits.get("cast", [])[:5]],
         "languages": [(movie["original_language"], movie["original_language"])] if movie.get("original_language") else [],
-        "decades": [(int(movie["release_date"][:4]) // 10 * 10, "")] if movie.get("release_date", "")[:4].isdigit() else [],
+        "decades": [(int(movie["release_date"][:4]) // 10 * 10, "")] if (movie.get("release_date") or "")[:4].isdigit() else [],
     }
 
 
@@ -456,8 +514,7 @@ def rank_movies(candidates, rated_movies, mean_rating, source_links, watchlist_i
 
 
 def build_taste(ratings, positive_threshold, get, report):
-    def rated_details(film):
-        return rated_movie(film["title"], film["year"], get, film.get("tmdb_id"))
+    failures = []
 
     rated_movies = []
     matched_ids = set()
@@ -465,11 +522,8 @@ def build_taste(ratings, positive_threshold, get, report):
     candidate_ids = {}
     matched_positive_ids = set()
     ratings = sorted(ratings, key=lambda film: (film["rating"], film["date"]), reverse=True)
-    details = parallel_lookup(rated_details, ratings)
-    for index, (film, movie) in enumerate(zip(ratings, details), 1):
-        if index == 1 or index % 10 == 0 or index == len(ratings):
-            report("Comparing ratings", index, len(ratings))
-        if not movie or movie["id"] in matched_ids:
+    for film, movie in matched_films(ratings, get, failures, report):
+        if movie["id"] in matched_ids:
             continue
         matched_ids.add(movie["id"])
         rating = film["rating"]
@@ -485,7 +539,11 @@ def build_taste(ratings, positive_threshold, get, report):
             candidate_ids[entry["id"]] = entry
             if movie["title"] not in sources[entry["id"]]:
                 sources[entry["id"]].append(movie["title"])
-    return dict(ratings=rated_movies, history=rating_history(rated_movies), positive=matched_positive_ids,
+    if failures and not rated_movies:
+        raise failures[0]
+    history = rating_history(rated_movies)
+    history.incomplete = bool(failures)
+    return dict(ratings=rated_movies, history=history, positive=matched_positive_ids,
                 sources=sources, candidates=candidate_ids)
 
 
@@ -522,7 +580,11 @@ def prepare_pool(profile, get, taste, report, *, watchlist_only=False, allow_rew
         return {"movies": [], "notes": ["Your export needs at least one film rated 3 stars or higher for recommendations."]}
 
     if not taste:
-        taste.update(build_taste(ratings, positive_threshold, get, report))
+        built = build_taste(ratings, positive_threshold, get, report)
+        if built["history"].incomplete:
+            taste = built
+        else:
+            taste.update(built)
     rated_movies = taste["ratings"]
     matched_ids = taste["history"]
     matched_positive_ids = taste["positive"]
@@ -715,7 +777,7 @@ def candidate_pools(profiles, get, report, cache, streaming_region, **filters):
         pools.append(prepare_pool(profiles[0], get, cache["tastes"][0], report, **filters))
     else:
         report("Comparing profiles", 0, len(profiles))
-        for pool in parallel_lookup(prepare, range(len(profiles))):
+        for pool in _profile_pool.map(prepare, range(len(profiles))):
             pools.append(pool)
             report("Comparing profiles", len(pools), len(profiles))
     if any("notes" in pool for pool in pools):
@@ -773,7 +835,8 @@ def candidate_pools(profiles, get, report, cache, streaming_region, **filters):
         return pools
     cache.pop("responses")
     cache.pop("pending")
-    cache.update(key=key, pools=pools)
+    if not any(pool["history"].incomplete for pool in pools):
+        cache.update(key=key, pools=pools)
     return pools
 
 
@@ -945,7 +1008,9 @@ def franchise_note(movie, parts, watched):
         return f"Continue the series. You’ve already seen {title}, the previous film."
     return f"This is a later entry in the series. Consider watching {title} first."
 
-def confidence(count):
+def confidence(count, strong=None):
+    if strong is not None and strong < 5:
+        count = min(count, 19)
     return "Limited" if count < 5 else "Moderate" if count < 20 else "High"
 
 

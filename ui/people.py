@@ -96,7 +96,7 @@ def next_films(unseen, person, name, role, history, watchlist):
         genres = [{"id": g, "name": str(g)} for g in movie.get("genre_ids", [])]
         prediction = predict_rating({**movie, "genres": genres, "credits": credits}, history) if history else None
         stars = prediction.stars if prediction else None
-        score = (prediction.estimated_range or f"{stars:.1f} ★") if stars else ""
+        score = prediction.label if prediction else ""
         rows.append((movie, stars or 0, watched_movie(movie, saved), score))
     return sorted(rows, key=lambda r: (r[1], r[2], r[0].get("vote_count") or 0), reverse=True)
 
@@ -119,16 +119,20 @@ def show_credits(progress, profile, person, name, role, context, api_key, dismis
             try:
                 movie = tmdb_get(f"movie/{row[0]['id']}", api_key, append_to_response=CANDIDATE_FIELDS)
             except MetadataError:
-                return False
-            return bool(movie and movie.get("runtime") and discovery_eligible(movie))
+                return None
+            if not movie or not movie.get("runtime") or not discovery_eligible(movie):
+                return None
+            prediction = predict_rating(movie, history) if history else None
+            return movie, (prediction.stars or 0) if prediction else 0, row[2], prediction.label if prediction else ""
 
         picks = []
         for offset in range(0, min(len(rows), limit * 3), limit):
             batch = rows[offset:offset + limit]
-            picks.extend(row for row, ok in zip(batch, parallel_lookup(eligible, batch)) if ok)
+            picks.extend(filter(None, parallel_lookup(eligible, batch)))
             if len(picks) >= limit:
                 break
         if picks:
+            picks.sort(key=lambda r: (r[1], r[2], r[0].get("vote_count") or 0), reverse=True)
             st.markdown("**What to watch next**")
         if any(row[1] for row in picks):
             st.caption("Predicted ratings · Ranges indicate less certain picks")

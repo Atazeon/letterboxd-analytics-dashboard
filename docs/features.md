@@ -63,7 +63,7 @@ Rankings show eight countries by default. Select **Show all** for the full list.
 
 Choose **Directors** or **Actors**, then rank portraits by films watched, highest average (five ratings, or three if nobody qualifies) or favorites (4 stars and up). Select a portrait or search your library by name. The spotlight shows top-rated films, progress through released credits including shorts, and what to watch next. **Full filmography** includes watched and unwatched films.
 
-Predictions use your ratings, the selected credit, genres and available TMDB averages. Watchlist films win ties. Without a prediction, titles follow ranked picks in watchlist and vote-count order. Dismissed films still appear in the full filmography.
+The selected credit and genres help shortlist films. Each displayed prediction uses the same film details as Film search. Watchlist films win ties. Without a prediction, titles follow ranked picks in watchlist and vote-count order. Dismissed films still appear in the full filmography.
 
 **Favorite collaborations** shows up to three frequent partners per role with at least three shared films. Select a pair to see their films. **Find directors to explore** and **Find actors to explore** look for people behind personal recommendations, highly rated people with one or two films watched, and nearly completed filmographies among your six most watched directors. **Share People Story** exports the top five in your current ranking with your colors and optional username.
 

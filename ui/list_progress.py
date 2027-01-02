@@ -134,7 +134,8 @@ def next_films(remaining, profile, context, api_key, digest):
                 history = prediction_history(profile, context, get)
                 with loading_films(f"Ranking {len(remaining):,} films…"):
                     ranked = rank_watchlist(remaining, history, get)
-                st.session_state["list_ranking"] = key, ranked
+                if not getattr(history, "incomplete", False) and not any(row.get("retry") for row in ranked):
+                    st.session_state["list_ranking"] = key, ranked
             except MetadataError:
                 st.warning("Couldn’t load your ratings. Showing list order.")
         if ranked and not any(row["Predicted rating"] for row in ranked):
